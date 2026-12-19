@@ -1,6 +1,7 @@
 import { supabase } from "@/utils/supabaseClient";
 import { getCurrentUser } from "@/utils/auth";
 import type { Rarity } from "@/utils/pokeItems";
+import type { ProfileRead } from "@/utils/profileLoad";
 
 /** Trainer photos share the `stamp-photos` bucket the app already provisions —
  *  a second bucket would only be a second set of policies to keep in step. */
@@ -71,8 +72,14 @@ const parseItems = (raw: unknown): OwnedItem[] => {
 const parsePurchases = (raw: unknown): string[] =>
   Array.isArray(raw) ? raw.filter((entry): entry is string => typeof entry === "string") : [];
 
-export const loadProfile = async (userId: string): Promise<Profile | null> => {
-  if (!supabase) return null;
+/**
+ * Read the profile, telling "no row yet" (ok, null) apart from "the read
+ * failed" (not ok). Only the first may send someone to first-time setup; a
+ * network blip used to look the same and led setup to save a blank card over
+ * a real one. See profileLoad.ts.
+ */
+export const loadProfileResult = async (userId: string): Promise<ProfileRead<Profile>> => {
+  if (!supabase) return { ok: false };
 
   try {
     const { data, error } = await supabase
@@ -83,29 +90,77 @@ export const loadProfile = async (userId: string): Promise<Profile | null> => {
       .eq("user_id", userId)
       .maybeSingle();
 
-    if (error || !data) return null;
+    if (error) {
+      console.error("Error loading profile:", error);
+      return { ok: false };
+    }
+    if (!data) return { ok: true, profile: null };
 
     return {
-      userId: data.user_id,
-      displayName: data.display_name,
-      birthday: data.birthday,
-      trainerName: data.trainer_name,
-      avatarId: data.avatar_id,
-      teamId: data.team_id ?? null,
-      photoUrl: data.photo_url ?? null,
-      createdAt: data.created_at ?? null,
-      items: parseItems(data.items),
-      coins: typeof data.coins === "number" ? data.coins : 0,
-      purchases: parsePurchases(data.purchases),
-      cardMaterial: data.card_material ?? null,
-      cardFrame: data.card_frame ?? null,
-      cardTitle: data.card_title ?? null,
-      // Tolerant: a migration that hasn't landed yet must not blank the profile.
-      coupleId: data.couple_id ?? null,
+      ok: true,
+      profile: {
+        userId: data.user_id,
+        displayName: data.display_name,
+        birthday: data.birthday,
+        trainerName: data.trainer_name,
+        avatarId: data.avatar_id,
+        teamId: data.team_id ?? null,
+        photoUrl: data.photo_url ?? null,
+        createdAt: data.created_at ?? null,
+        items: parseItems(data.items),
+        coins: typeof data.coins === "number" ? data.coins : 0,
+        purchases: parsePurchases(data.purchases),
+        cardMaterial: data.card_material ?? null,
+        cardFrame: data.card_frame ?? null,
+        cardTitle: data.card_title ?? null,
+        // Tolerant: a migration that hasn't landed yet must not blank the profile.
+        coupleId: data.couple_id ?? null,
+      },
     };
   } catch (error) {
     console.error("Error loading profile:", error);
-    return null;
+    return { ok: false };
+  }
+};
+
+/** Null for both "no row" and "read failed". Prefer `loadProfileResult` where the difference matters. */
+export const loadProfile = async (userId: string): Promise<Profile | null> => {
+  const read = await loadProfileResult(userId);
+  return read.ok ? read.profile : null;
+};
+
+/**
+ * First-time setup's write. Inserts only: if a row already exists (setup was
+ * shown by mistake, or on two tabs), it is left untouched rather than saved
+ * over with a blank photo and styles.
+ *   "created"  the row is new
+ *   "exists"   a row was already there; reload it
+ *   "error"    nothing was saved
+ */
+export const createProfile = async (profile: Profile): Promise<"created" | "exists" | "error"> => {
+  if (!supabase) return "error";
+
+  try {
+    const { error } = await supabase.from("profiles").insert({
+      user_id: profile.userId,
+      display_name: profile.displayName,
+      birthday: profile.birthday,
+      trainer_name: profile.trainerName,
+      avatar_id: profile.avatarId,
+      team_id: profile.teamId,
+      photo_url: profile.photoUrl,
+      card_material: profile.cardMaterial,
+      card_frame: profile.cardFrame,
+      card_title: profile.cardTitle,
+    });
+    if (!error) return "created";
+    // 23505: unique violation on profiles_pkey (user_id).
+    if (error.code === "23505") return "exists";
+    console.error("Error creating profile:", error);
+    return "error";
+  } catch (error) {
+    console.error("Error creating profile:", error);
+    return "error";
   }
 };
 
