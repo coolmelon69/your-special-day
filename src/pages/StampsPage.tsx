@@ -19,6 +19,7 @@ import { playStampSound } from "@/utils/sound";
 import PhotoCaptureModal from "@/components/PhotoCaptureModal";
 import PhotoEditor from "@/components/PhotoEditor";
 import { syncCheckpointPhoto, syncSingleStamp } from "@/utils/supabaseSync";
+import OfflineSyncPill from "@/components/OfflineSyncPill";
 import { uploadPhotoToStorage } from "@/utils/photoUpload";
 import DistanceIndicator from "@/components/DistanceIndicator";
 import { XP_WEIGHTS } from "@/utils/trainerCard";
@@ -31,7 +32,7 @@ import { toast } from "sonner";
 
 const StampsPage = () => {
   const location = useLocation();
-  const { itineraryState, resetProgress, setItineraryState, addPhoto, upsertPhoto, getPhotosByCheckpoint, deletePhoto, reloadStampsFromCloud, user, claimDrop, claimReward } = useAdventure();
+  const { itineraryState, resetProgress, setItineraryState, addPhoto, upsertPhoto, getPhotosByCheckpoint, deletePhoto, reloadStampsFromCloud, user, claimDrop, claimReward, flushOffline, queuePhotoUpload } = useAdventure();
   const [isLoadingStamps, setIsLoadingStamps] = useState(false);
   const hasLoadedOnMountRef = useRef(false);
   const [selectedEvent, setSelectedEvent] = useState<ItineraryItem | null>(null);
@@ -123,23 +124,17 @@ const StampsPage = () => {
       return updated;
     });
 
-    let synced = false;
-    try {
-      synced = await syncSingleStamp(updatedItem);
-      if (synced) {
-        console.log(`Stamp ${updatedItem.title} synced successfully to Supabase`);
-      } else {
-        console.warn(`Failed to sync stamp ${updatedItem.title} to Supabase`);
-      }
-    } catch (error) {
-      console.error(`Error syncing stamp ${updatedItem.title}:`, error);
-    }
-
     playStampSound();
-    // The stamp is kept on this phone either way, but say so when it didn't
-    // reach the shared journey, so it isn't mistaken for saved.
-    if (!synced && user) {
-      toast.error("Stamped on this phone, but it didn't save online. Check your connection and try again.");
+
+    // Weak signal mode: the stamp is saved on this phone and the queue sends
+    // it (now, or once the signal is back). Give the queue a moment to pick it
+    // up, then say so if it is still waiting, so it isn't mistaken for synced.
+    if (user) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      const waiting = await flushOffline();
+      if (waiting > 0) {
+        toast("Stamped on this phone. It will sync when the signal comes back.");
+      }
     }
   };
 
@@ -244,6 +239,13 @@ const StampsPage = () => {
       // Save locally with stable ID (upsert to avoid collisions)
       await upsertPhoto(photoToSave);
 
+      // Weak signal: the upload failed, so queue it to upload once the signal
+      // is back (and keep it safe from the next cloud photo reload).
+      if (user && !storageUrl && selectedEvent) {
+        queuePhotoUpload(photoToSave, activeCheckpointKey(selectedEvent));
+        void flushOffline();
+      }
+
       // Sync photo metadata to Supabase for cross-device Memory Book
       if (user && storageUrl) {
         try {
@@ -341,6 +343,7 @@ const StampsPage = () => {
       </Helmet>
 
       <main className="overflow-x-hidden pt-16 md:pt-20">
+        <OfflineSyncPill />
         {/* Editorial hero */}
         <section className="py-14 md:py-24">
           <div className="container px-6 grid lg:grid-cols-[1.05fr_1fr] gap-12 lg:gap-20 items-center">

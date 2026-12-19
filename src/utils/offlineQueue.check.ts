@@ -179,8 +179,9 @@ test("a photo waiting to upload is kept when the cloud photo list replaces local
 });
 
 test("the cloud copy wins over the local copy of the same photo", () => {
-  const local = [{ id: "p1", checkpointId: "a" }];
-  const cloud = [{ id: "p1", checkpointId: "a", storageUrl: "https://x/1.jpg" }];
+  type P = { id: string; checkpointId: string; storageUrl?: string };
+  const local: P[] = [{ id: "p1", checkpointId: "a" }];
+  const cloud: P[] = [{ id: "p1", checkpointId: "a", storageUrl: "https://x/1.jpg" }];
   const kept = keepUnsyncedPhotos(local, cloud, new Set(["p1"]));
   assert.equal(kept.length, 1);
   assert.equal(kept[0].storageUrl, "https://x/1.jpg");

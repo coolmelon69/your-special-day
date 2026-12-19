@@ -3,15 +3,14 @@ import { initialItinerary, type ItineraryItem, type Photo } from "@/components/T
 import * as photoStorage from "@/utils/photoStorage";
 import { getAllCustomStamps, getAllCustomCoupons, getAdminSettings, saveCustomStampsToIndexedDB, saveCustomCouponsToIndexedDB } from "@/utils/adminStorage";
 import type { CustomStamp, CustomCoupon } from "@/types/admin";
-import { syncStampsProgress, loadStampsProgress, loadCustomStampsResult, loadCustomCouponsResult, loadCheckpointPhotosResult, subscribeToStampsProgress, deleteCheckpointPhoto } from "@/utils/supabaseSync";
+import { syncStampsProgress, loadStampsProgressResult, loadCustomStampsResult, loadCustomCouponsResult, loadCheckpointPhotosResult, subscribeToStampsProgress, deleteCheckpointPhoto } from "@/utils/supabaseSync";
 import { getCurrentUser, onAuthStateChange } from "@/utils/auth";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { deletePhotoFromStorage } from "@/utils/photoUpload";
-import { loadProfile, saveProfile, recordDrop, buySku, buyItem, redeemItem, type BuyItemResult, type Profile } from "@/utils/profile";
+import { loadProfile, saveProfile, buySku, buyItem, redeemItem, type BuyItemResult, type Profile } from "@/utils/profile";
 import { loadCouple, type Couple } from "@/utils/couples";
 import { rollDrop, type Drop } from "@/utils/pokeItems";
 import {
-  awardCoins,
   photoReason,
   loadCoinRewards,
   rareChanceFrom,
@@ -24,7 +23,20 @@ import TrainerOnboarding from "@/components/TrainerOnboarding";
 import LinkPartner from "@/components/LinkPartner";
 import { buildJourney, pickActivePlan, withLegacyPlan, baseKeyForPlan, LEGACY_PLAN_ID, type DatePlan } from "@/utils/datePlans";
 import { loadDatePlans } from "@/utils/datePlansSync";
-import { getActivePlanId, setActivePlanId } from "@/utils/activePlan";
+import { getActivePlanId, setActivePlanId, activeCheckpointKey } from "@/utils/activePlan";
+import { applyPendingStamps, keepUnsyncedPhotos, pendingPhotoIds } from "@/utils/offlineQueue";
+import {
+  loadQueue,
+  queueOp,
+  dropQueuedStamps,
+  flushOfflineQueue,
+  subscribeOfflineQueue,
+  currentStatus,
+  awardCoinsOrQueue,
+  recordDropOrQueue,
+  opId,
+  type OfflineStatus,
+} from "@/utils/offlineSync";
 
 // localStorage key for saving progress
 const STORAGE_KEY = "birthday-adventure-progress";
@@ -165,6 +177,12 @@ interface AdventureContextType {
   /** Re-read the balance and bag after something outside this context changed
    *  them — a mystery gift paying its coins, for one. No-op when signed out. */
   refreshProfile: () => Promise<void>;
+  /** Weak signal mode: what's saved on this phone and still waiting to sync. */
+  offlineStatus: OfflineStatus;
+  /** Try to send what's waiting now. Resolves how many items are still waiting. */
+  flushOffline: () => Promise<number>;
+  /** Queue a photo whose upload failed, so it uploads once the signal comes back. */
+  queuePhotoUpload: (photo: Photo, stampKey: string) => void;
   /** Admin escape hatch: grant coins to the signed-in trainer's balance. False means nothing changed. */
   /** Global admin switch: trainer card onboarding + /trainer-card page. */
   trainerCardEnabled: boolean;
@@ -439,7 +457,14 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
           if (!hasLoadedFromSupabase.current) {
             try {
               console.log("Loading stamps progress from Supabase for user:", user.email);
-              const supabaseItinerary = await loadStampsProgress(mergedItinerary);
+              // Weak signal: when progress can't be read, show the plan with
+              // whatever is still waiting on this phone rather than nothing.
+              const loaded = await loadStampsProgressResult(mergedItinerary);
+              const supabaseItinerary = applyPendingStamps<ItineraryItem>(
+                loaded.ok ? loaded.data : mergedItinerary,
+                loadQueue(user.id),
+                activeCheckpointKey
+              );
               console.log("Loaded stamps from Supabase, applying state. Found", supabaseItinerary.length, "stamps");
               
               // Set flag BEFORE setting state to prevent other effects from interfering
@@ -546,8 +571,12 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         // Same plan-aware journey as the initial load (this path used to drop the admin order).
         const mergedItinerary = await resolveLiveJourney(customStamps);
 
-        // Load progress from Supabase (this will merge with base)
-        const supabaseItinerary = await loadStampsProgress(mergedItinerary);
+        // Load progress from Supabase (this will merge with base). A failed
+        // read keeps what's on screen; stamps waiting on this phone stay shown.
+        const loaded = await loadStampsProgressResult(mergedItinerary);
+        if (!loaded.ok) return;
+        const supabaseItinerary = applyPendingStamps<ItineraryItem>(loaded.data, loadQueue(user.id), activeCheckpointKey);
+        initialItineraryStateRef.current = [...supabaseItinerary];
         setItineraryState(supabaseItinerary);
         
         // Update localStorage with default portion
@@ -616,27 +645,41 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       }
       
       syncTimerRef.current = setTimeout(async () => {
-        try {
-          // Capture current state at sync time (in case it changes during debounce)
-          const stateToSync = [...itineraryState];
-          
-          // Count how many stamps are checked
-          const checkedCount = stateToSync.filter(item => item.isPast).length;
-          console.log(`Syncing ${stateToSync.length} stamps to Supabase (${checkedCount} checked) - isUserAction: ${isUserAction}`);
-          
-          // Sync full itineraryState (including custom stamps) to Supabase
-          const success = await syncStampsProgress(stateToSync);
-          if (success) {
-            console.log("Stamps synced successfully to Supabase");
-            // Only update ref AFTER successful sync
-            initialItineraryStateRef.current = [...stateToSync];
-          } else {
-            console.warn("Stamps sync returned false - not updating ref, will retry on next change");
+        /* Weak signal mode: each newly collected stamp is saved on this phone
+           first and sent on its own. This used to upsert the WHOLE itinerary
+           with updated_at = now, which let a phone that had been offline push
+           "not collected" over stops the partner collected meanwhile. */
+        const stateToSync = [...itineraryState];
+        const before = new Map(
+          initialItineraryStateRef.current.map((item) => [activeCheckpointKey(item), item] as const)
+        );
+        const uncollected: string[] = [];
+        stateToSync.forEach((item, index) => {
+          const key = activeCheckpointKey(item);
+          const was = before.get(key);
+          if (item.isPast && !was?.isPast) {
+            const next = stateToSync[index + 1];
+            queueOp(user.id, {
+              id: opId("stamp", key),
+              kind: "stamp",
+              stampKey: key,
+              checkedAt: item.checkedAt || new Date().toISOString(),
+              ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
+              ...(next && next.isActive && !next.isPast ? { nextKey: activeCheckpointKey(next) } : {}),
+              at: Date.now(),
+              attempts: 0,
+            });
+          } else if (!item.isPast && was?.isPast) {
+            uncollected.push(key);
           }
+        });
+        // A reset stop must not come back from the queue.
+        if (uncollected.length > 0) dropQueuedStamps(user.id, uncollected);
+        initialItineraryStateRef.current = stateToSync;
+        try {
+          await flushOfflineQueue(user.id);
         } catch (error) {
           console.error("Error syncing stamps to Supabase:", error);
-          // Non-blocking: continue even if sync fails
-          // Don't update ref on error, so we can retry
         }
       }, 500);
     }
@@ -675,7 +718,9 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   const claimReward = useCallback(
     async (reason: string): Promise<number> => {
       if (!user) return 0;
-      const paid = await awardCoins(reason);
+      // No signal: the reward is queued and banked once the connection is back.
+      const paid = await awardCoinsOrQueue(user.id, reason);
+      if (paid === null) return 0;
       if (paid > 0) setProfile(await loadProfile(user.id));
       return paid;
     },
@@ -774,9 +819,12 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     try {
       const photosResult = await loadCheckpointPhotosResult();
       if (photosResult.ok) {
-        // Supabase is authoritative (even empty) -> clear old cache
+        // Supabase is authoritative (even empty) -> clear old cache, but keep
+        // photos taken on a weak signal that are still waiting to upload.
+        const local = await photoStorage.getAllPhotos();
+        const kept = keepUnsyncedPhotos(local, photosResult.data, pendingPhotoIds(loadQueue(user.id)));
         await photoStorage.clearAllPhotos();
-        await photoStorage.upsertPhotos(photosResult.data);
+        await photoStorage.upsertPhotos(kept);
       }
       await refreshPhotos();
     } catch (error) {
@@ -1073,8 +1121,12 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       // Build the live date plan's journey (shared with every other load path).
       const mergedItinerary = await resolveLiveJourney(customStamps);
 
-      // Load from Supabase for the current user
-      const supabaseItinerary = await loadStampsProgress(mergedItinerary);
+      // Load from Supabase for the current user. A failed read (weak signal)
+      // keeps what's on screen instead of showing every stamp as uncollected.
+      const loaded = await loadStampsProgressResult(mergedItinerary);
+      if (!loaded.ok) return;
+      const supabaseItinerary = applyPendingStamps<ItineraryItem>(loaded.data, loadQueue(user.id), activeCheckpointKey);
+      initialItineraryStateRef.current = [...supabaseItinerary];
       setItineraryState(supabaseItinerary);
 
       // Update localStorage with the loaded data (overwrite local)
@@ -1169,12 +1221,20 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       if (existing) {
         return { slug: existing.slug, rarity: existing.rarity, coins: tuning.coins[existing.rarity] };
       }
+      // Rolled on a weak signal and still waiting: show that roll, never a new one.
+      const queued = user
+        ? loadQueue(user.id).ops.find((op) => op.kind === "drop" && op.source === source)
+        : undefined;
+      if (queued && queued.kind === "drop") {
+        const rarity = queued.rarity as Drop["rarity"];
+        return { slug: queued.slug, rarity, coins: tuning.coins[rarity] };
+      }
 
       const drop = rollDrop(title, index, isFinale, Math.random, tuning);
       if (!user) return drop;
 
-      await recordDrop(source, drop.slug, drop.rarity);
-      setProfile(await loadProfile(user.id));
+      const banked = await recordDropOrQueue(user.id, source, drop.slug, drop.rarity);
+      if (banked) setProfile(await loadProfile(user.id));
       return drop;
     },
     [user, profile, dropTuning]
@@ -1234,6 +1294,64 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // in, and the RPC gates on `is_pair_owner()` server-side. A second wrapper
   // here would only be a second thing to keep in step.
 
+  // ---- Weak signal mode: send what's waiting whenever the signal may be back.
+  const [offlineStatus, setOfflineStatus] = useState<OfflineStatus>({ label: "all-synced", pending: 0 });
+
+  const flushOffline = useCallback(async (): Promise<number> => {
+    if (!user) return 0;
+    const { synced, pending } = await flushOfflineQueue(user.id);
+    if (synced > 0) {
+      // Drops and coins may have landed; photos may have new Storage URLs.
+      setProfile(await loadProfile(user.id));
+      await refreshPhotos();
+    }
+    return pending;
+  }, [user, refreshPhotos]);
+
+  const queuePhotoUpload = useCallback(
+    (photo: Photo, stampKey: string) => {
+      if (!user) return;
+      queueOp(user.id, {
+        id: `photo:${photo.id}`,
+        kind: "photo",
+        photoId: photo.id,
+        checkpointId: photo.checkpointId,
+        stampKey,
+        at: Date.now(),
+        attempts: 0,
+      });
+    },
+    [user]
+  );
+
+  useEffect(() => {
+    if (!user) {
+      setOfflineStatus({ label: "all-synced", pending: 0 });
+      return;
+    }
+    const refresh = () => setOfflineStatus(currentStatus(user.id));
+    refresh();
+    const unsubscribe = subscribeOfflineQueue(refresh);
+    const onOnline = () => void flushOffline();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void flushOffline();
+    };
+    window.addEventListener("online", onOnline);
+    document.addEventListener("visibilitychange", onVisible);
+    // Also try every 30s while anything is waiting (navigator.onLine can't
+    // tell a weak signal from a good one). Retries back off inside the queue.
+    const timer = window.setInterval(() => {
+      if (loadQueue(user.id).ops.length > 0) void flushOffline();
+    }, 30000);
+    void flushOffline();
+    return () => {
+      unsubscribe();
+      window.removeEventListener("online", onOnline);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.clearInterval(timer);
+    };
+  }, [user, flushOffline]);
+
   const needsOnboarding = trainerCardEnabled === true && !!user && profileChecked && !profile;
 
   return (
@@ -1266,6 +1384,9 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         claimReward,
         refreshProfile,
         refreshCouple,
+        offlineStatus,
+        flushOffline,
+        queuePhotoUpload,
         trainerCardEnabled: trainerCardEnabled ?? true,
         setTrainerCardEnabled,
         siteLockEnabled: siteLockEnabled ?? true,
