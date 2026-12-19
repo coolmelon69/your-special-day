@@ -73,7 +73,7 @@ await test("the editor's onSave is async and awaited", () => {
 });
 
 await test("the editor can't be closed mid-save", () => {
-  assert.match(editor, /disabled=\{isProcessing\}[\s\S]{0,200}onClick=\{onClose\}|onClick=\{onClose\}[\s\S]{0,200}disabled=\{isProcessing\}/);
+  assert.match(editor, /onClick=\{onClose\}\s*disabled=\{isSaving\}/);
 });
 
 for (const [name, src] of [["StampsPage", stampsPage], ["TimelineSection", timeline]] as const) {

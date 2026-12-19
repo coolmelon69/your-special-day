@@ -286,14 +286,22 @@ const StampsPage = () => {
       }
       
       if (selectedEvent) {
-        const checkpointId = activeCheckpointKey(selectedEvent);
-        const photos = await getPhotosByCheckpoint(checkpointId);
-        setCheckpointPhotos(photos);
+        // The photo is saved by now; a failed refresh of the list isn't a
+        // failed save, so it mustn't make the editor say it didn't save.
+        try {
+          const checkpointId = activeCheckpointKey(selectedEvent);
+          const photos = await getPhotosByCheckpoint(checkpointId);
+          setCheckpointPhotos(photos);
+        } catch (refreshError) {
+          console.warn("Saved the photo, but couldn't refresh the list:", refreshError);
+        }
       }
       setShowPhotoEditor(false);
       setCapturedPhotoSrc("");
     } catch (error) {
       console.error("Error saving photo:", error);
+      // Let the editor see it: it stays open and tells her the photo didn't save.
+      throw error;
     }
   };
 

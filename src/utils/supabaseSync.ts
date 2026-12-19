@@ -756,6 +756,7 @@ export const syncCustomStamps = async (
 
   try {
     // Convert custom stamps to database format
+    const anyFrozen = stamps.some((stamp) => !!stamp.stampKey);
     const stampRecords = stamps.map((stamp) => ({
       id: stamp.id,
       ...scopeColumns(scope),
@@ -768,6 +769,9 @@ export const syncCustomStamps = async (
       hidden: stamp.hidden ?? false,
       location: stamp.location || null,
       updated_at: new Date(stamp.updatedAt).toISOString(),
+      // Only sent once some stop has a frozen key, so this keeps working
+      // before sql/2026-12-19-custom-stamp-key.sql has been run.
+      ...(anyFrozen ? { stamp_key: stamp.stampKey ?? null } : {}),
     }));
 
     // Use upsert to insert or update records
@@ -793,6 +797,28 @@ export const syncCustomStamps = async (
     return true;
   } catch (error) {
     console.error("Error in syncCustomStamps:", error);
+    return false;
+  }
+};
+
+/**
+ * Whether custom_stamps has the stamp_key column yet
+ * (sql/2026-12-19-custom-stamp-key.sql). Renaming or retiming a stop needs it,
+ * or the frozen key would be dropped on the next load and the stop would lose
+ * its stamp and photos. Offline (no Supabase) counts as ready: the key then
+ * lives in IndexedDB with the rest of the stop.
+ */
+export const customStampKeyColumnReady = async (): Promise<boolean> => {
+  if (!isSupabaseAvailable() || !supabase) return true;
+  try {
+    const { error } = await supabase.from("custom_stamps").select("stamp_key").limit(1);
+    if (!error) return true;
+    const missingColumn =
+      error.code === "42703" || error.code === "PGRST204" || /stamp_key/.test(error.message ?? "");
+    if (!missingColumn) console.warn("Could not check custom_stamps.stamp_key:", error);
+    return !missingColumn;
+  } catch (error) {
+    console.warn("Could not check custom_stamps.stamp_key:", error);
     return false;
   }
 };
@@ -838,6 +864,7 @@ export const loadCustomStamps = async (): Promise<CustomStamp[]> => {
       isPast: record.is_past,
       hidden: record.hidden ?? false,
       location: record.location || undefined,
+      stampKey: record.stamp_key ?? undefined,
       createdAt: new Date(record.created_at).getTime(),
       updatedAt: new Date(record.updated_at).getTime(),
     }));
@@ -887,6 +914,7 @@ export const loadCustomStampsResult = async (): Promise<LoadResult<CustomStamp[]
             isPast: record.is_past,
             hidden: record.hidden ?? false,
             location: record.location || undefined,
+            stampKey: record.stamp_key ?? undefined,
             createdAt: new Date(record.created_at).getTime(),
             updatedAt: new Date(record.updated_at).getTime(),
           }));

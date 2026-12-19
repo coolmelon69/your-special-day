@@ -31,7 +31,8 @@ import {
 } from "@/utils/adminStorage";
 import { sprites, initialItinerary } from "@/components/TimelineSection";
 import type { ItineraryItem } from "@/components/TimelineSection";
-import { loadCustomStampsResult, loadGlobalAdminSettings, resetStamp, resetAllStamps } from "@/utils/supabaseSync";
+import { loadCustomStampsResult, loadGlobalAdminSettings, resetStamp, resetAllStamps, customStampKeyColumnReady } from "@/utils/supabaseSync";
+import { frozenKeyForEdit, keyForNewStamp } from "@/utils/stopKey";
 import { saveCustomStampsToIndexedDB } from "@/utils/adminStorage";
 import { getCurrentUser } from "@/utils/auth";
 import { useAdventure } from "@/contexts/AdventureContext";
@@ -582,8 +583,25 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
       return;
     }
 
+    // A stop's stamp, photos, XP and coin rewards are all filed under one key.
+    // The first time its time or title changes, freeze the key it had, so
+    // none of that is lost and its coins can't be earned a second time. A new
+    // stop that would collide with a renamed stop's old key gets its own.
+    const stampKey = editingStamp
+      ? frozenKeyForEdit(editingStamp, { time: formData.time, title: formData.title })
+      : keyForNewStamp({ time: formData.time, title: formData.title }, stamps);
+    if (stampKey && !(await customStampKeyColumnReady())) {
+      alert(
+        "Changing a stop's time or title needs a one-time database update first " +
+          "(sql/2026-12-19-custom-stamp-key.sql). Without it the stop would lose its " +
+          "stamp and photos. Other changes to the stop still save.",
+      );
+      return;
+    }
+
     try {
       const stampData: Omit<CustomStamp, "id" | "createdAt" | "updatedAt"> = {
+        ...(stampKey ? { stampKey } : {}),
         time: formData.time,
         title: formData.title,
         description: formData.description,
@@ -610,8 +628,8 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
         await addCustomStamp(stampData);
       }
 
-      // The XP override is keyed by time+title, so renaming or retiming a stamp
-      // has to carry it across rather than orphan it under the old key.
+      // The XP override is keyed by stampKeyOf, which reads the frozen key, so a
+      // rename keeps it; this still moves it if the key itself changed.
       const nextMap = { ...(trainerConfig.stampXp ?? {}) };
       if (editingStamp) delete nextMap[stampKeyOf(editingStamp)];
       const parsedXp = Number(formData.xp.trim());
