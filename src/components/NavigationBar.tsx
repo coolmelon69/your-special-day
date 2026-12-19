@@ -10,6 +10,7 @@ import {
   User,
   QrCode,
   Coffee,
+  Coins,
   Menu,
   IdCard,
   HeartHandshake,
@@ -116,19 +117,31 @@ const NavigationBar = () => {
   // account (no couple yet) runs its own journey, so it keeps the entry.
   // Menu visibility only: the admin RPCs check ownership server-side.
   const [isOwner, setIsOwner] = useState(false);
+  // Cheats need a real pair owner: `grant_coins` refuses a solo account, so
+  // unlike Admin the link isn't offered until a couple row says you own it.
+  const [isCheatOwner, setIsCheatOwner] = useState(false);
   useEffect(() => {
     if (!user) {
       setIsOwner(false);
+      setIsCheatOwner(false);
       return;
     }
     let cancelled = false;
     loadCouple()
-      .then((couple) => (couple ? isPairOwner() : true))
-      .then((owner) => {
-        if (!cancelled) setIsOwner(owner);
+      .then(async (couple) => {
+        const pairOwner = couple ? await isPairOwner() : false;
+        return { owner: couple ? pairOwner : true, pairOwner };
+      })
+      .then(({ owner, pairOwner }) => {
+        if (cancelled) return;
+        setIsOwner(owner);
+        setIsCheatOwner(pairOwner);
       })
       .catch(() => {
-        if (!cancelled) setIsOwner(false);
+        if (!cancelled) {
+          setIsOwner(false);
+          setIsCheatOwner(false);
+        }
       });
     return () => {
       cancelled = true;
@@ -159,6 +172,7 @@ const NavigationBar = () => {
     ...(trainerCardEnabled ? [{ path: "/trainer-card", label: "Profile", icon: IdCard }] : []),
     { path: "/cafes", label: "Cafés", icon: Coffee },
     ...(authenticated ? [{ path: "/admin", label: "Admin", icon: Shield }] : []),
+    ...(isCheatOwner ? [{ path: "/cheats", label: "Cheats", icon: Coins }] : []),
     // Last in the row so it reads as an invitation at the end of the set,
     // not as another place the site expects you to already know about.
     ...(showPairPrompt

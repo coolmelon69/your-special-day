@@ -1,7 +1,7 @@
 # Coin cheat page — plan (not built yet)
 
-Status: plan + test cases only. Nothing here is built, and nothing has been run
-on Supabase. Build starts on Shafeeq's yes.
+Status: page built (setter only, his pick Dec 20). The SQL has not been run
+on Supabase yet; that waits on his yes.
 
 ## Why
 
