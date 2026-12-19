@@ -111,6 +111,26 @@ export const ITEM_ACTIONS: Record<string, ItemAction> = {
 
 export const actionFor = (slug: string): ItemAction | null => ITEM_ACTIONS[slug] ?? null;
 
+/** Just the part of an `item_shop` row this file needs, so it stays free of the
+ *  Supabase client and the self-check can run under plain node. */
+type PromiseOverrides = Record<string, { action: string | null } | undefined>;
+
+/**
+ * The promise an item actually shows: the admin's custom text from the Shop
+ * manager when there is one, otherwise the built-in one above. Every screen
+ * that reads an item's promise goes through this — the shop, the Bag and the
+ * used-it fanfare — so they can't drift apart again.
+ *
+ * The teasing cover comes from the built-in entry either way: rewriting the
+ * words doesn't make a spicy coupon safe for a shared screen.
+ */
+export const resolveAction = (slug: string, overrides: PromiseOverrides | null | undefined): ItemAction | null => {
+  const builtIn = actionFor(slug);
+  const custom = overrides?.[slug]?.action?.trim();
+  if (custom) return { action: custom, spicy: builtIn?.spicy ?? false };
+  return builtIn;
+};
+
 /** Reveal toggle for the teasing coupons. Device-local on purpose: it's a
  *  "someone is looking over my shoulder" switch, not a preference worth syncing
  *  to a row her partner can read. */
