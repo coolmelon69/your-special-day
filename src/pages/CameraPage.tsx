@@ -22,7 +22,7 @@ import {
 import { isVideoFrameReady, isBlankCapture } from '@/utils/cameraCapture';
 
 const CameraPage = () => {
-  const { itineraryState, upsertPhoto, user } = useAdventure();
+  const { itineraryState, upsertPhoto, user, queuePhotoUpload, flushOffline } = useAdventure();
   const [undevelopedCount, setUndevelopedCount] = useState(0);
   const [isCapturing, setIsCapturing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,8 +120,14 @@ const CameraPage = () => {
         };
 
         await upsertPhoto(filed);
-        if (user && storageUrl && (await syncCheckpointPhoto(filed))) {
-          await upsertPhoto({ ...filed, cloudSynced: true });
+        if (user && storageUrl) {
+          if (await syncCheckpointPhoto(filed)) {
+            await upsertPhoto({ ...filed, cloudSynced: true });
+          }
+        } else if (user) {
+          // Weak signal: upload once the connection is back.
+          queuePhotoUpload(filed, selectedCheckpoint);
+          void flushOffline();
         }
         await markCameraPhotoDeveloped(photo.id);
       }
