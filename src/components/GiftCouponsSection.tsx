@@ -9,6 +9,7 @@ import VoucherModal, { FINE_PRINT } from "./VoucherModal";
 import { DisplayHeading } from "@/components/editorial";
 import { cn } from "@/lib/utils";
 import { useAdventure } from "@/contexts/AdventureContext";
+import { redeemErrorMessage } from "@/utils/couponMessages";
 import {
   loadCouponAchievements,
   subscribeToCouponAchievements,
@@ -335,7 +336,8 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
 
   const handleRedeem = async (id: number): Promise<boolean> => {
     if (!user) {
-      setRedeemError("The magic had a hiccup, try again!");
+      // Signed out is not a hiccup, and trying again can't fix it.
+      setRedeemError(redeemErrorMessage("signed-out"));
       return false;
     }
     if (processingCouponId != null) return false;
@@ -346,7 +348,7 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
       const result = await redeemCoupon(id, coupons.length, achievementData);
 
       if (result.status === "error") {
-        setRedeemError("The magic had a hiccup, try again!");
+        setRedeemError(redeemErrorMessage("failed"));
         return false;
       }
 
