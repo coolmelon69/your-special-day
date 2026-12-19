@@ -43,7 +43,7 @@ const CheatsPage = () => {
 
   const reload = useCallback(async () => {
     const result = await loadCheatBalances();
-    if (!result.ok) {
+    if ("message" in result) {
       setLoadError(result.message);
       setStatus(result.message === OWNER_ONLY_MESSAGE ? "denied" : "error");
       return;
@@ -74,7 +74,7 @@ const CheatsPage = () => {
   const ask = () => {
     setMessage(null);
     const check = validateCheatAmount(amountText);
-    if (!check.ok) {
+    if ("message" in check) {
       setMessage({ tone: "error", text: check.message });
       return;
     }
@@ -88,7 +88,7 @@ const CheatsPage = () => {
     const result = await addCheatCoins(pending, who, note);
     setBusy(false);
     setPending(null);
-    if (!result.ok) {
+    if ("message" in result) {
       setMessage({ tone: "error", text: result.message });
       return;
     }
