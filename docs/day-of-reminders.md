@@ -1,7 +1,7 @@
 # Day-of reminders: plan
 
-Status: planned, not built. Test cases are in `src/utils/dayReminders.check.ts`
-(they fail until `src/utils/dayReminders.ts` exists).
+Status: phase 1 built on branch `claude/day-of-reminders`. Test cases are in
+`src/utils/dayReminders.check.ts` (run `node src/utils/dayReminders.check.ts`).
 
 ## What it does
 
@@ -26,6 +26,7 @@ clock alone.
 - A stop's time is the free-text time the admin typed ("9:00 AM", "9am",
   "21:00"). If it can't be read, that stop gets no time reminder (a near
   reminder still works if it has a location).
+- A secret stop shows as "Mystery Stop" in its reminders until it is collected.
 - Each reminder shows once per stop per plan, stored on the device and keyed
   by the plan's progress key, so a reused plan reminds again.
 - Opening the app up to 30 minutes after a stop's time still gives one

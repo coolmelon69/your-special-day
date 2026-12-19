@@ -28,6 +28,7 @@ import { stampReason } from "@/utils/coinRewards";
 import PokeStopMarker from "@/components/PokeStopMarker";
 import { activeCheckpointKey } from "@/utils/activePlan";
 import { toast } from "sonner";
+import DayRemindersSwitch from "@/components/DayRemindersSwitch";
 
 const StampsPage = () => {
   const location = useLocation();
@@ -358,6 +359,7 @@ const StampsPage = () => {
                 Check in at each place along the way. Snap a memory, press the stamp, and
                 watch the day fill in — every checkpoint unlocks a little reward.
               </p>
+              <DayRemindersSwitch />
             </motion.div>
 
             <motion.div

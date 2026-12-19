@@ -254,4 +254,12 @@ test("TC7.4 'near' says you're close to the stop", () => {
   assert.equal(reminderText(r), "You're close to Flower Gathering");
 });
 
+test("TC7.5 a secret stop isn't named before it's collected", () => {
+  const secret = [stop("Proposal Spot", "7:00 PM", { isActive: true, is_secret: true, location: CAFE })];
+  const list = dueReminders({ plan, journey: secret, now: at(18, 50), position: NEAR_CAFE, sent: new Set() });
+  assert.deepEqual(list.map(reminderText).sort(), ["Mystery Stop starts in 10 minutes", "You're close to Mystery Stop"]);
+  // The once-only key still uses the real stop, so naming it later doesn't repeat it.
+  assert.equal(list[0].key, reminderKey(plan, secret[0], list[0].kind));
+});
+
 console.log(`dayReminders.check.ts: all ${passed} test cases passed`);
