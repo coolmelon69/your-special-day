@@ -7,7 +7,7 @@ import { syncStampsProgress, loadStampsProgress, loadCustomStampsResult, loadCus
 import { getCurrentUser, onAuthStateChange } from "@/utils/auth";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { deletePhotoFromStorage } from "@/utils/photoUpload";
-import { loadProfile, saveProfile, recordDrop, buySku, buyItem, redeemItem, type BuyItemResult, type Profile } from "@/utils/profile";
+import { loadProfileResult, createProfile, saveProfile, recordDrop, buySku, buyItem, redeemItem, type BuyItemResult, type Profile } from "@/utils/profile";
 import { loadCouple, type Couple } from "@/utils/couples";
 import { rollDrop, type Drop } from "@/utils/pokeItems";
 import {
@@ -24,7 +24,12 @@ import TrainerOnboarding from "@/components/TrainerOnboarding";
 import LinkPartner from "@/components/LinkPartner";
 import { buildJourney, pickActivePlan, withLegacyPlan, baseKeyForPlan, LEGACY_PLAN_ID, type DatePlan } from "@/utils/datePlans";
 import { loadDatePlans } from "@/utils/datePlansSync";
-import { getActivePlanId, setActivePlanId } from "@/utils/activePlan";
+import { getActivePlanId, setActivePlanId, activeCheckpointKey } from "@/utils/activePlan";
+import { changedStops, markSynced, mergeRemoteProgress } from "@/utils/progressSync";
+import { mergeCloudPhotos, photosToRetry } from "@/utils/photoMerge";
+import { nextProfile, profileGate, type ProfileRead } from "@/utils/profileLoad";
+import { nextAuthUser } from "@/utils/authUser";
+import { syncCheckpointPhoto } from "@/utils/supabaseSync";
 
 // localStorage key for saving progress
 const STORAGE_KEY = "birthday-adventure-progress";
@@ -245,6 +250,12 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileChecked, setProfileChecked] = useState(false);
   const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
+  /** The last profile read failed (not "no profile"): show a retry, never setup. */
+  const [profileLoadFailed, setProfileLoadFailed] = useState(false);
+  /** Bumped by the retry button to read the profile again. */
+  const [profileRetry, setProfileRetry] = useState(0);
+  /** Setup couldn't save: shown on the setup screen so it isn't a silent dead end. */
+  const [onboardingError, setOnboardingError] = useState<string | null>(null);
   /** Shown once, straight after the profile row is created — the earliest
    *  point `redeem_invite` can succeed. Not persisted: skipping it is meant to
    *  be free, and the trainer card page carries the same form afterwards. */
@@ -290,12 +301,31 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // Track if initial load from Supabase has completed to prevent infinite loops
   const hasLoadedFromSupabase = useRef(false);
   // Track the initial state to detect if changes are from user actions vs initial load
+  // ("initial" is historical: this is the baseline, the list as last written
+  // to or read from the cloud. Stops that differ from it are waiting to sync.)
   const initialItineraryStateRef = useRef<ItineraryItem[]>(initialItinerary);
+
+  /**
+   * Take in a fresh progress list from the cloud without dropping this
+   * phone's unsynced check-ins (see progressSync.ts).
+   */
+  const applyRemoteProgress = useCallback((remote: ItineraryItem[]) => {
+    const baseline = initialItineraryStateRef.current;
+    initialItineraryStateRef.current = [...remote];
+    setItineraryState((local) => {
+      const merged = mergeRemoteProgress(remote, local, baseline, activeCheckpointKey);
+      const defaultPortion = merged.slice(0, initialItinerary.length);
+      if (defaultPortion.length === initialItinerary.length) {
+        saveItineraryToStorage(defaultPortion);
+      }
+      return merged;
+    });
+  }, []);
 
   // Initialize user auth state and listen for changes
   useEffect(() => {
-    // Get initial user
-    getCurrentUser().then(setUser);
+    // Get initial user. Same account, same object (see authUser.ts).
+    getCurrentUser().then((initialUser) => setUser((previousUser) => nextAuthUser(previousUser, initialUser)));
 
     // Subscribe to auth changes
     const unsubscribe = onAuthStateChange((authUser) => {
@@ -304,7 +334,12 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         const nextUserId = authUser?.id ?? null;
         const userChanged = previousUserId !== nextUserId;
 
-        // Reset the load flag when user changes
+        // The hourly token refresh reports the same account as a new object.
+        // Keeping the old object stops every [user] effect from reloading
+        // (and dropping check-ins that haven't synced yet).
+        if (!userChanged) return nextAuthUser(previousUser, authUser);
+
+        // A different account (or sign-in / sign-out): load afresh.
         hasLoadedFromSupabase.current = false;
 
         // Safety reset: ensure no per-user data bleeds across accounts
@@ -356,11 +391,26 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
 
     let cancelled = false;
     setProfileChecked(false);
-    loadProfile(user.id).then((result) => {
+    setProfileLoadFailed(false);
+    // A failed read is retried a few times before the retry message shows. It
+    // is never taken as "no profile": that used to send a set-up trainer to
+    // first-time setup, which then saved a blank card over theirs.
+    const readProfile = async () => {
+      let read: ProfileRead<Profile> = { ok: false };
+      for (let attempt = 0; attempt < 3 && !cancelled; attempt++) {
+        if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+        read = await loadProfileResult(user.id);
+        if (read.ok) break;
+      }
       if (cancelled) return;
-      setProfile(result);
-      setProfileChecked(true);
-    });
+      if (read.ok) {
+        setProfile(read.profile);
+        setProfileChecked(true);
+      } else {
+        setProfileLoadFailed(true);
+      }
+    };
+    readProfile();
     loadCouple().then((result) => {
       if (cancelled) return;
       setCouple(result);
@@ -369,7 +419,13 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, profileRetry]);
+
+  /** Re-read the profile; a failed read keeps the one on screen (profileLoad.ts). */
+  const refetchProfile = useCallback(async (userId: string) => {
+    const read = await loadProfileResult(userId);
+    setProfile((current) => nextProfile(current, read));
+  }, []);
 
   // Shared-table reads and writes resolve their own scope inside
   // src/utils/supabaseSync.ts via `currentScope()` — couple-wide once linked,
@@ -548,13 +604,10 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
 
         // Load progress from Supabase (this will merge with base)
         const supabaseItinerary = await loadStampsProgress(mergedItinerary);
-        setItineraryState(supabaseItinerary);
-        
-        // Update localStorage with default portion
-        const defaultPortion = supabaseItinerary.slice(0, initialItinerary.length);
-        if (defaultPortion.length === initialItinerary.length) {
-          saveItineraryToStorage(defaultPortion);
-        }
+        // Take the cloud's list, but keep check-ins this phone hasn't written
+        // yet; they stay different from the new baseline, so the sync effect
+        // writes them next.
+        applyRemoteProgress(supabaseItinerary);
       } catch (error) {
         console.error("Error reloading stamps from realtime update:", error);
       }
@@ -572,74 +625,61 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     // `couple?.id` is included so linking re-establishes the subscription on
     // the couple-scoped filter instead of staying pinned to the pre-link
     // user-scoped one until a hard refresh.
-  }, [user, couple?.id]);
+  }, [user, couple?.id, applyRemoteProgress]);
 
-  // Save to localStorage and sync to Supabase whenever itineraryState changes
-  // Note: Only saves default stamps progress, custom stamps state is managed separately
+  // Save to localStorage and sync to Supabase whenever itineraryState changes.
+  //
+  // Only the stops that changed since the last sync (or cloud load) are
+  // written. Writing the whole list let a phone with a stale list un-check
+  // stops the partner had checked in the meantime.
   useEffect(() => {
     // Only save the default stamps portion (first N items matching initialItinerary length)
     const defaultPortion = itineraryState.slice(0, initialItinerary.length);
     if (defaultPortion.length === initialItinerary.length) {
       // Always save to localStorage (immediate, always succeeds)
       saveItineraryToStorage(defaultPortion);
-      
-      // Only sync if user is authenticated
-      if (!user) {
-        return;
-      }
-      
-      // Check if this is a user action (state changed from what we last synced)
-      // Compare the checked stamps count, not the full state (more reliable)
-      const currentCheckedCount = itineraryState.filter(item => item.isPast).length;
-      const lastSyncedCheckedCount = initialItineraryStateRef.current.filter(item => item.isPast).length;
-      const isUserAction = currentCheckedCount !== lastSyncedCheckedCount || 
-                          JSON.stringify(itineraryState.map(i => ({ time: i.time, title: i.title, isPast: i.isPast, isActive: i.isActive }))) !== 
-                          JSON.stringify(initialItineraryStateRef.current.map(i => ({ time: i.time, title: i.title, isPast: i.isPast, isActive: i.isActive })));
-      
-      console.log(`Sync effect: checkedCount=${currentCheckedCount}, lastSynced=${lastSyncedCheckedCount}, isUserAction=${isUserAction}, hasLoaded=${hasLoadedFromSupabase.current}`);
-      
-      // Don't sync initial state to Supabase (prevents overwriting with old localStorage data)
-      // But DO sync if it's a user action, even if initial load hasn't completed yet
-      if (!isUserAction && !hasLoadedFromSupabase.current) {
-        console.log("Skipping Supabase sync - this is initial state, waiting for load from Supabase");
-        // Update ref to track this as the new initial state (but don't sync)
-        initialItineraryStateRef.current = [...itineraryState];
-        return;
-      }
-      
-      // Only update ref AFTER we've determined we're going to sync
-      // This way, if sync fails, we can retry
-      
-      // Debounce Supabase sync (500ms delay to avoid too many requests)
-      if (syncTimerRef.current) {
-        clearTimeout(syncTimerRef.current);
-      }
-      
-      syncTimerRef.current = setTimeout(async () => {
-        try {
-          // Capture current state at sync time (in case it changes during debounce)
-          const stateToSync = [...itineraryState];
-          
-          // Count how many stamps are checked
-          const checkedCount = stateToSync.filter(item => item.isPast).length;
-          console.log(`Syncing ${stateToSync.length} stamps to Supabase (${checkedCount} checked) - isUserAction: ${isUserAction}`);
-          
-          // Sync full itineraryState (including custom stamps) to Supabase
-          const success = await syncStampsProgress(stateToSync);
-          if (success) {
-            console.log("Stamps synced successfully to Supabase");
-            // Only update ref AFTER successful sync
-            initialItineraryStateRef.current = [...stateToSync];
-          } else {
-            console.warn("Stamps sync returned false - not updating ref, will retry on next change");
-          }
-        } catch (error) {
-          console.error("Error syncing stamps to Supabase:", error);
-          // Non-blocking: continue even if sync fails
-          // Don't update ref on error, so we can retry
-        }
-      }, 500);
     }
+
+    // Only sync once signed in and the first cloud load has set the baseline,
+    // so the starting list is never written over the cloud's.
+    if (!user || !hasLoadedFromSupabase.current) {
+      return;
+    }
+
+    if (changedStops(initialItineraryStateRef.current, itineraryState, activeCheckpointKey).length === 0) {
+      return;
+    }
+
+    // Debounce Supabase sync (500ms delay to avoid too many requests)
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+    }
+
+    syncTimerRef.current = setTimeout(async () => {
+      // Work out the changes when the timer fires: a cloud reload may have
+      // moved the baseline during the wait.
+      const stateToSync = [...itineraryState];
+      const changes = changedStops(initialItineraryStateRef.current, stateToSync, activeCheckpointKey);
+      if (changes.length === 0) return;
+
+      try {
+        console.log(`Syncing ${changes.length} changed stamp(s) to Supabase`);
+        const success = await syncStampsProgress(changes);
+        if (success) {
+          // Only the written stops join the baseline.
+          initialItineraryStateRef.current = markSynced(
+            initialItineraryStateRef.current,
+            changes,
+            activeCheckpointKey
+          );
+        } else {
+          console.warn("Stamps sync returned false - kept as pending, will retry on next change");
+        }
+      } catch (error) {
+        console.error("Error syncing stamps to Supabase:", error);
+        // Non-blocking: the changes stay pending and go with the next sync.
+      }
+    }, 500);
 
     // Cleanup timer on unmount
     return () => {
@@ -676,16 +716,16 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     async (reason: string): Promise<number> => {
       if (!user) return 0;
       const paid = await awardCoins(reason);
-      if (paid > 0) setProfile(await loadProfile(user.id));
+      if (paid > 0) await refetchProfile(user.id);
       return paid;
     },
-    [user]
+    [user, refetchProfile]
   );
 
   const refreshProfile = useCallback(async (): Promise<void> => {
     if (!user) return;
-    setProfile(await loadProfile(user.id));
-  }, [user]);
+    await refetchProfile(user.id);
+  }, [user, refetchProfile]);
 
   // Add a photo - memoized to prevent infinite loops
   const addPhoto = useCallback(async (checkpointId: string, photoData: Omit<Photo, "id" | "timestamp">) => {
@@ -774,9 +814,25 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     try {
       const photosResult = await loadCheckpointPhotosResult();
       if (photosResult.ok) {
-        // Supabase is authoritative (even empty) -> clear old cache
-        await photoStorage.clearAllPhotos();
-        await photoStorage.upsertPhotos(photosResult.data);
+        // The cloud wins for the photos it has, but a photo it has never seen
+        // (its upload or its row failed) stays on this phone instead of being
+        // wiped with the cache. See photoMerge.ts.
+        const local = await photoStorage.getAllPhotos();
+        const merged = mergeCloudPhotos(local, photosResult.data);
+        // Write first, then remove only what the cloud says is gone, so a
+        // failed write can't leave the store empty.
+        await photoStorage.upsertPhotos(merged);
+        const keep = new Set(merged.map((photo) => photo.id));
+        for (const photo of local) {
+          if (!keep.has(photo.id)) await photoStorage.deletePhoto(photo.id);
+        }
+
+        // Uploaded photos whose cloud row failed: write the row again.
+        for (const photo of photosToRetry(merged)) {
+          if (await syncCheckpointPhoto(photo)) {
+            await photoStorage.upsertPhoto({ ...photo, cloudSynced: true });
+          }
+        }
       }
       await refreshPhotos();
     } catch (error) {
@@ -1073,19 +1129,13 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       // Build the live date plan's journey (shared with every other load path).
       const mergedItinerary = await resolveLiveJourney(customStamps);
 
-      // Load from Supabase for the current user
+      // Load from Supabase for the current user, keeping unsynced local check-ins
       const supabaseItinerary = await loadStampsProgress(mergedItinerary);
-      setItineraryState(supabaseItinerary);
-
-      // Update localStorage with the loaded data (overwrite local)
-      const defaultPortion = supabaseItinerary.slice(0, initialItinerary.length);
-      if (defaultPortion.length === initialItinerary.length) {
-        saveItineraryToStorage(defaultPortion);
-      }
+      applyRemoteProgress(supabaseItinerary);
     } catch (error) {
       console.error("Error reloading stamps from cloud:", error);
     }
-  }, [user]);
+  }, [user, applyRemoteProgress]);
 
   // Submit handler for first-login trainer onboarding
   const handleOnboardingSubmit = useCallback(async (data: { displayName: string; birthday: string; trainerName: string; avatarId: string; teamId: string }) => {
@@ -1105,17 +1155,27 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         cardFrame: null,
         cardTitle: null,
       };
-      const success = await saveProfile(newProfile);
-      if (success) {
-        // Re-read so the row's server-side `created_at` (the card's joined date) is present.
-        setProfile((await loadProfile(user.id)) ?? newProfile);
-        // Offer the link step only now. `redeem_invite` returns 'no_profile'
-        // until the row above exists, because couple_id is stamped onto it —
-        // so asking for a code any earlier would reject every valid code.
-        setShowPartnerPrompt(true);
-      } else {
+      setOnboardingError(null);
+      // Insert only: an existing card is never saved over (see createProfile).
+      const created = await createProfile(newProfile);
+      if (created === "error") {
         console.error("Failed to save trainer profile");
+        setOnboardingError("We couldn't save your trainer card. Check your connection and try again.");
+        return;
       }
+      // Re-read so the row's server-side `created_at` (the card's joined date) is present.
+      const read = await loadProfileResult(user.id);
+      if (created === "exists") {
+        // Setup was shown for an account that already has a card: keep theirs.
+        if (read.ok && read.profile) setProfile(read.profile);
+        else setOnboardingError("You already have a trainer card, but it didn't load. Try again in a moment.");
+        return;
+      }
+      setProfile(read.ok && read.profile ? read.profile : newProfile);
+      // Offer the link step only now. `redeem_invite` returns 'no_profile'
+      // until the row above exists, because couple_id is stamped onto it —
+      // so asking for a code any earlier would reject every valid code.
+      setShowPartnerPrompt(true);
     } finally {
       setIsSubmittingProfile(false);
     }
@@ -1174,40 +1234,40 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       if (!user) return drop;
 
       await recordDrop(source, drop.slug, drop.rarity);
-      setProfile(await loadProfile(user.id));
+      await refetchProfile(user.id);
       return drop;
     },
-    [user, profile, dropTuning]
+    [user, profile, dropTuning, refetchProfile]
   );
 
   const purchase = useCallback(
     async (sku: string): Promise<boolean> => {
       if (!user) return false;
       const bought = await buySku(sku);
-      if (bought) setProfile(await loadProfile(user.id));
+      if (bought) await refetchProfile(user.id);
       return bought;
     },
-    [user]
+    [user, refetchProfile]
   );
 
   const purchaseItem = useCallback(
     async (slug: string, qty = 1): Promise<BuyItemResult> => {
       if (!user) return "error";
       const result = await buyItem(slug, qty);
-      if (result === "ok") setProfile(await loadProfile(user.id));
+      if (result === "ok") await refetchProfile(user.id);
       return result;
     },
-    [user]
+    [user, refetchProfile]
   );
 
   const redeemBagItem = useCallback(
     async (source: string): Promise<boolean> => {
       if (!user) return false;
       const redeemed = await redeemItem(source);
-      if (redeemed) setProfile(await loadProfile(user.id));
+      if (redeemed) await refetchProfile(user.id);
       return redeemed;
     },
-    [user]
+    [user, refetchProfile]
   );
 
   // Called after a successful link.
@@ -1234,7 +1294,13 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // in, and the RPC gates on `is_pair_owner()` server-side. A second wrapper
   // here would only be a second thing to keep in step.
 
-  const needsOnboarding = trainerCardEnabled === true && !!user && profileChecked && !profile;
+  const needsOnboarding =
+    trainerCardEnabled === true &&
+    !!user &&
+    profileChecked &&
+    profileGate({ ok: true, profile }) === "onboarding";
+  // The profile couldn't be read: offer a retry instead of first-time setup.
+  const profileUnavailable = trainerCardEnabled === true && !!user && profileLoadFailed && !profile;
 
   return (
     <AdventureContext.Provider
@@ -1274,11 +1340,25 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         setTrainerConfig,
       }}
     >
-      {needsOnboarding ? (
+      {profileUnavailable ? (
+        <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6 text-center">
+          <p className="max-w-sm text-base">
+            We couldn't load your trainer card. Check your connection and try again.
+          </p>
+          <button
+            type="button"
+            className="min-h-11 rounded-full bg-primary px-6 py-2 text-primary-foreground"
+            onClick={() => setProfileRetry((n) => n + 1)}
+          >
+            Try again
+          </button>
+        </div>
+      ) : needsOnboarding ? (
         <TrainerOnboarding
           onSubmit={handleOnboardingSubmit}
           isSubmitting={isSubmittingProfile}
           userId={user?.id}
+          error={onboardingError}
         />
       ) : showPartnerPrompt && !couple ? (
         // One step past onboarding, never a gate: the profile row already

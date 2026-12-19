@@ -19,6 +19,8 @@ interface TrainerOnboardingProps {
   isSubmitting: boolean;
   /** Only used to preview the card's trainer ID on the last step. */
   userId?: string | null;
+  /** Why the last save didn't go through, shown above the buttons. */
+  error?: string | null;
 }
 
 /** One question per screen. The three text fields were one scrolling form before;
@@ -30,7 +32,7 @@ type Step = (typeof STEPS)[number];
  *  a nickname and short enough that the card never has to shrink its type. */
 const NAME_LIMIT = 24;
 
-const TrainerOnboarding = ({ onSubmit, isSubmitting, userId }: TrainerOnboardingProps) => {
+const TrainerOnboarding = ({ onSubmit, isSubmitting, userId, error }: TrainerOnboardingProps) => {
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState(1);
@@ -313,6 +315,12 @@ const TrainerOnboarding = ({ onSubmit, isSubmitting, userId }: TrainerOnboarding
               )}
             </motion.div>
           </AnimatePresence>
+
+          {error && step === "reveal" && !isSubmitting && (
+            <p role="alert" className="mt-6 text-sm text-destructive">
+              {error}
+            </p>
+          )}
 
           <div className="sticky bottom-0 mt-8 flex items-center gap-3 bg-background pb-2 pt-4">
             {index > 0 && (
