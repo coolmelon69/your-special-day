@@ -1,7 +1,7 @@
 # Coin cheat page — plan
 
-Status: page built (setter only, his pick Dec 20). The SQL has not been run
-on Supabase yet; that waits on his yes.
+Status: page built (setter only, his pick Dec 20). Database update run on
+Supabase Dec 20 (his yes); DB tests passed except DB-10 (waits on coin lock-down).
 
 ## Why
 
