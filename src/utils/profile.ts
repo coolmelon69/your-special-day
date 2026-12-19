@@ -1,5 +1,7 @@
 import { supabase } from "@/utils/supabaseClient";
 import { getCurrentUser } from "@/utils/auth";
+import { prepareDataUrlForUpload } from "@/utils/imageUploadPrep";
+import { extensionFor } from "@/utils/uploadGuard";
 import type { Rarity } from "@/utils/pokeItems";
 
 /** Trainer photos share the `stamp-photos` bucket the app already provisions —
@@ -261,16 +263,19 @@ export const uploadTrainerPhoto = async (dataURL: string): Promise<string | null
   if (!user) return null;
 
   try {
-    const mime = dataURL.split(",")[0].match(/:(.*?);/)?.[1] ?? "image/jpeg";
-    const binary = atob(dataURL.split(",")[1]);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    // Type allowlist, size cap and downscale (see uploadGuard.ts). This path used
+    // to upload whatever the file input handed over, with its own mime type.
+    const prepared = await prepareDataUrlForUpload(dataURL);
+    if (prepared.ok === false) {
+      console.warn("Trainer photo refused before upload:", prepared.message);
+      return null;
+    }
 
     // Timestamped so a replacement never serves the previous portrait from cache.
-    const path = `${user.id}/trainer/portrait-${Date.now()}.jpg`;
+    const path = `${user.id}/trainer/portrait-${Date.now()}.${extensionFor(prepared.type)}`;
     const { error } = await supabase.storage
       .from(PHOTO_BUCKET)
-      .upload(path, new Blob([bytes], { type: mime }), { contentType: mime, upsert: true });
+      .upload(path, prepared.blob, { contentType: prepared.type, upsert: true });
     if (error) {
       console.error("Error uploading trainer photo:", error);
       return null;

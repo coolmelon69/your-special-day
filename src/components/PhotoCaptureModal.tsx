@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Camera, Upload, X, AlertCircle } from "lucide-react";
 import { compressImage } from "@/utils/photoProcessing";
+import { ACCEPT_IMAGE_TYPES, checkImageFile } from "@/utils/uploadGuard";
 
 interface PhotoCaptureModalProps {
   isOpen: boolean;
@@ -95,8 +96,11 @@ const PhotoCaptureModal = ({
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setError("Please select an image file.");
+    // "image/*" let SVG and GIF through, and nothing capped the size.
+    const check = checkImageFile(file);
+    if (check.ok === false) {
+      setError(check.message);
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
 
@@ -236,7 +240,7 @@ const PhotoCaptureModal = ({
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept={ACCEPT_IMAGE_TYPES}
                     onChange={handleFileUpload}
                     className="hidden"
                   />

@@ -10,6 +10,8 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/u
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSavePlace } from "@/hooks/useCafes";
 import { uploadPhotoToStorage } from "@/utils/photoUpload";
+import { prepareImageFile } from "@/utils/imageUploadPrep";
+import { ACCEPT_IMAGE_TYPES } from "@/utils/uploadGuard";
 import { slugify } from "@/utils/cafeRanking";
 import { localityFromAddress, type CafePlaceMatch } from "@/utils/cafePlaces";
 import StarRating from "./StarRating";
@@ -111,12 +113,13 @@ const PlaceSheet = ({
     if (!file) return;
     setIsUploading(true);
     try {
-      const dataURL = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = () => reject(new Error("Could not read that file"));
-        reader.readAsDataURL(file);
-      });
+      // Refuses non-photos and huge files, then scales down and re-encodes.
+      const prepared = await prepareImageFile(file);
+      if (prepared.ok === false) {
+        toast.error(prepared.message);
+        return;
+      }
+      const dataURL = prepared.dataURL;
       const photoId = `${slugify(form.name) || "place"}-${Date.now()}`;
       const url = await uploadPhotoToStorage(dataURL, "cafes", photoId);
       if (!url) {
@@ -336,7 +339,7 @@ const PlaceSheet = ({
           <input
             id="cafe-photo"
             type="file"
-            accept="image/*"
+            accept={ACCEPT_IMAGE_TYPES}
             className="sr-only"
             disabled={isUploading}
             onChange={(event) => {

@@ -12,6 +12,8 @@
 
 import { supabase, isSupabaseAvailable } from "@/utils/supabaseClient";
 import { getCurrentUser } from "@/utils/auth";
+import { prepareDataUrlForUpload, prepareImageFile } from "@/utils/imageUploadPrep";
+import { extensionFor } from "@/utils/uploadGuard";
 
 const BUCKET = "stamp-photos";
 
@@ -30,44 +32,14 @@ const MAX_EDGE = 1400;
  *
  *  A phone photo is 4–12MB and every one of those bytes has to travel twice
  *  (up to storage, back down into the sheet preview) before anything prints.
- *  The canvas pass is the cheapest place to stop that. */
-export const fileToPrintDataURL = (file: File): Promise<string | null> =>
-  new Promise((resolve) => {
-    const reader = new FileReader();
-
-    reader.onerror = () => resolve(null);
-    reader.onload = () => {
-      const img = new Image();
-
-      img.onerror = () => resolve(null);
-      img.onload = () => {
-        const scale = Math.min(1, MAX_EDGE / Math.max(img.width, img.height));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return resolve(null);
-
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        /* 0.9 rather than the usual 0.8: this one ends up on paper, where
-           JPEG mush in a flat sky is visible in a way it isn't on screen. */
-        resolve(canvas.toDataURL("image/jpeg", 0.9));
-      };
-
-      img.src = reader.result as string;
-    };
-
-    reader.readAsDataURL(file);
-  });
-
-const dataURLtoBlob = (dataURL: string): Blob => {
-  const [head, body] = dataURL.split(",");
-  const mime = head.match(/:(.*?);/)?.[1] ?? "image/jpeg";
-  const bytes = atob(body);
-  const buf = new Uint8Array(bytes.length);
-  for (let i = 0; i < bytes.length; i++) buf[i] = bytes.charCodeAt(i);
-  return new Blob([buf], { type: mime });
+ *  The canvas pass is the cheapest place to stop that. It now goes through the
+ *  shared upload guard, so a non-photo (SVG, GIF, PDF) or a huge file is
+ *  refused before it is decoded, and the result is capped like every upload.
+ *  0.9 rather than the usual 0.85: this one ends up on paper, where JPEG mush
+ *  in a flat sky is visible in a way it isn't on screen. */
+export const fileToPrintDataURL = async (file: File): Promise<string | null> => {
+  const prepared = await prepareImageFile(file, { maxEdge: MAX_EDGE, quality: 0.9 });
+  return prepared.ok ? prepared.dataURL : null;
 };
 
 /**
@@ -88,12 +60,18 @@ export const uploadGiftPrintImage = async (
   if (!user) return null;
 
   try {
-    const path = `${user.id}/gift-print/${giftId}-${slot}.jpg`;
+    const prepared = await prepareDataUrlForUpload(dataURL);
+    if (prepared.ok === false) {
+      console.warn("Gift print image refused before upload:", prepared.message);
+      return null;
+    }
+
+    const path = `${user.id}/gift-print/${giftId}-${slot}.${extensionFor(prepared.type)}`;
 
     const { error } = await supabase.storage
       .from(BUCKET)
-      .upload(path, dataURLtoBlob(dataURL), {
-        contentType: "image/jpeg",
+      .upload(path, prepared.blob, {
+        contentType: prepared.type,
         upsert: true,
       });
 
