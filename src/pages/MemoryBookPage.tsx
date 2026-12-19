@@ -289,7 +289,7 @@ const MemoryBookPage = () => {
                   whileTap={!isDownloading ? { scale: 0.98 } : {}}
                 >
                   <Download size={16} />
-                  {isDownloading ? "Generating…" : "Download PDF"}
+                  {isDownloading ? "Generating…" : "Download (HTML)"}
                 </motion.button>
               </div>
             </div>

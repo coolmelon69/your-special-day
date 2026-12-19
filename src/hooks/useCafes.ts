@@ -4,6 +4,10 @@ import { uniqueSlug } from "@/utils/cafeRanking";
 import { applyScope, scopeColumns, type Scope } from "@/utils/coupleScope";
 import { currentScope } from "@/utils/supabaseSync";
 import type { CafeCategory, CafePlace, NewCafePlace } from "@/types/cafes";
+import { useAdventure } from "@/contexts/AdventureContext";
+
+/** Signed-in user id for query keys, so one account never sees another's cached cafes. */
+const useCafeOwnerKey = (): string => useAdventure().user?.id ?? "signed-out";
 
 export const cafeKeys = {
   all: ["cafes"] as const,
@@ -42,9 +46,10 @@ const cafeScope = async (): Promise<Scope> => {
   return scope;
 };
 
-export const useCafeCategories = () =>
-  useQuery({
-    queryKey: cafeKeys.categories,
+export const useCafeCategories = () => {
+  const owner = useCafeOwnerKey();
+  return useQuery({
+    queryKey: [...cafeKeys.categories, owner],
     queryFn: async (): Promise<CafeCategory[]> => {
       const scope = await cafeScope();
       const { data, error } = await applyScope(
@@ -57,6 +62,7 @@ export const useCafeCategories = () =>
       return data ?? [];
     },
   });
+};
 
 /** Reuses the categories list rather than firing a second query for one row. */
 export const useCafeCategoryBySlug = (slug: string | undefined) => {
@@ -73,9 +79,10 @@ export const useCafeCategoryBySlug = (slug: string | undefined) => {
  * warehouse — fetching it whole keeps the index card stats free and avoids a
  * query per category.
  */
-export const useAllCafePlaces = () =>
-  useQuery({
-    queryKey: cafeKeys.places,
+export const useAllCafePlaces = () => {
+  const owner = useCafeOwnerKey();
+  return useQuery({
+    queryKey: [...cafeKeys.places, owner],
     queryFn: async (): Promise<CafePlace[]> => {
       const scope = await cafeScope();
       const { data, error } = await applyScope(db().from("cafe_places").select("*"), scope);
@@ -83,6 +90,7 @@ export const useAllCafePlaces = () =>
       return data ?? [];
     },
   });
+};
 
 /** Places for one category, sliced from the single places query. */
 export const useCafePlaces = (categoryId: string | undefined) => {
@@ -181,11 +189,11 @@ export const useSavePlace = () => {
     },
     onMutate: async (place) => {
       await queryClient.cancelQueries({ queryKey: cafeKeys.places });
-      const previous = queryClient.getQueryData<CafePlace[]>(cafeKeys.places);
-      if (previous && place.id) {
-        queryClient.setQueryData<CafePlace[]>(
-          cafeKeys.places,
-          previous.map((row) =>
+      // Places are cached per signed-in user, so patch every cached list.
+      const previous = queryClient.getQueriesData<CafePlace[]>({ queryKey: cafeKeys.places });
+      if (place.id) {
+        queryClient.setQueriesData<CafePlace[]>({ queryKey: cafeKeys.places }, (rows) =>
+          rows?.map((row) =>
             // `id` is re-pinned from the row so the spread cannot widen it to
             // `string | undefined` — NewCafePlace declares it optional.
             row.id === place.id ? ({ ...row, ...place, id: row.id } as CafePlace) : row
@@ -195,7 +203,7 @@ export const useSavePlace = () => {
       return { previous };
     },
     onError: (_error, _place, context) => {
-      if (context?.previous) queryClient.setQueryData(cafeKeys.places, context.previous);
+      context?.previous.forEach(([key, rows]) => queryClient.setQueryData(key, rows));
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: cafeKeys.places }),
   });

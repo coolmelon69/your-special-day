@@ -8,7 +8,7 @@ import { HelmetProvider } from "react-helmet-async";
 import { AdventureProvider, useAdventure } from "@/contexts/AdventureContext";
 import NavigationBar from "@/components/NavigationBar";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import HomePage from "./pages/HomePage";
 import StampsPage from "./pages/StampsPage";
 import CouponsPage from "./pages/CouponsPage";
@@ -138,14 +138,17 @@ const App = () => (
         <TooltipProvider>
           <Toaster />
           <Sonner />
-          <BrowserRouter
-            future={{
-              v7_startTransition: true,
-              v7_relativeSplatPath: true,
-            }}
-          >
-            <SiteGate />
-          </BrowserRouter>
+          {/* Honour the OS "reduce motion" setting for every framer-motion animation. */}
+          <MotionConfig reducedMotion="user">
+            <BrowserRouter
+              future={{
+                v7_startTransition: true,
+                v7_relativeSplatPath: true,
+              }}
+            >
+              <SiteGate />
+            </BrowserRouter>
+          </MotionConfig>
         </TooltipProvider>
       </QueryClientProvider>
     </HelmetProvider>

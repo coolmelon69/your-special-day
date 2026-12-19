@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Lock, Trophy, Heart, Compass } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { ItineraryItem } from "./TimelineSection";
 import TicketVoucher from "./TicketVoucher";
 import GiftClaimSlip from "./GiftClaimSlip";
@@ -536,12 +537,12 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
           <p className="mb-8 mt-4 text-lg text-muted-foreground">
             Every stamp you press prints one more ticket into the book.
           </p>
-          <a
-            href="/stamps"
+          <Link
+            to="/stamps"
             className="inline-flex items-center justify-center rounded-[10px] border border-primary bg-primary px-5 py-3 font-medium text-primary-foreground transition-all hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             Back to your stamps
-          </a>
+          </Link>
         </motion.div>
       </div>
     </section>

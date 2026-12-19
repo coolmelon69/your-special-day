@@ -198,13 +198,13 @@ const ScanQRPage = () => {
         <div className="absolute inset-0">
           {/* Dark overlay sections to create square cutout */}
           {/* Top section */}
-          <div className="absolute top-0 left-0 right-0 h-[calc((100vh-256px)/2)] md:h-[calc((100vh-320px)/2)] bg-black/60" />
+          <div className="absolute top-0 left-0 right-0 h-[calc((100%-256px)/2)] md:h-[calc((100%-320px)/2)] bg-black/60" />
           {/* Bottom section */}
-          <div className="absolute bottom-0 left-0 right-0 h-[calc((100vh-256px)/2)] md:h-[calc((100vh-320px)/2)] bg-black/60" />
+          <div className="absolute bottom-0 left-0 right-0 h-[calc((100%-256px)/2)] md:h-[calc((100%-320px)/2)] bg-black/60" />
           {/* Left section */}
-          <div className="absolute top-[calc((100vh-256px)/2)] md:top-[calc((100vh-320px)/2)] left-0 w-[calc((100vw-256px)/2)] md:w-[calc((100vw-320px)/2)] h-64 md:h-80 bg-black/60" />
+          <div className="absolute top-[calc((100%-256px)/2)] md:top-[calc((100%-320px)/2)] left-0 w-[calc((100%-256px)/2)] md:w-[calc((100%-320px)/2)] h-64 md:h-80 bg-black/60" />
           {/* Right section */}
-          <div className="absolute top-[calc((100vh-256px)/2)] md:top-[calc((100vh-320px)/2)] right-0 w-[calc((100vw-256px)/2)] md:w-[calc((100vw-320px)/2)] h-64 md:h-80 bg-black/60" />
+          <div className="absolute top-[calc((100%-256px)/2)] md:top-[calc((100%-320px)/2)] right-0 w-[calc((100%-256px)/2)] md:w-[calc((100%-320px)/2)] h-64 md:h-80 bg-black/60" />
 
           {/* Viewfinder frame */}
           <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-64 h-64 md:w-80 md:h-80 z-10">
@@ -252,9 +252,10 @@ const ScanQRPage = () => {
         {/* Close Button */}
         <button
           onClick={handleClose}
+          aria-label="Close scanner"
           className="absolute top-4 right-4 w-12 h-12 flex items-center justify-center bg-black/50 hover:bg-black/70 rounded-full text-white transition-colors z-10"
         >
-          <X className="w-6 h-6" />
+          <X className="w-6 h-6" aria-hidden="true" />
         </button>
       </div>,
         document.body
