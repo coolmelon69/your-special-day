@@ -1,8 +1,8 @@
 import { useState, useRef, useEffect } from "react";
+import { ACCEPT_IMAGE_TYPES, checkImageFile } from "@/utils/uploadGuard";
 import { motion, AnimatePresence } from "framer-motion";
 import { Camera, Upload, X, AlertCircle } from "lucide-react";
 import { compressImage } from "@/utils/photoProcessing";
-import { ACCEPT_IMAGE_TYPES, checkImageFile } from "@/utils/uploadGuard";
 
 interface PhotoCaptureModalProps {
   isOpen: boolean;
