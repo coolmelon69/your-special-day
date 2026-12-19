@@ -1,4 +1,4 @@
-# Coin cheat page — plan (not built yet)
+# Coin cheat page — plan
 
 Status: page built (setter only, his pick Dec 20). The SQL has not been run
 on Supabase yet; that waits on his yes.
