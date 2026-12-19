@@ -306,7 +306,7 @@ test("the database's coupon number matches the app's for every kind of id", asyn
     "",
     "9f1c2d3e-4b5a-6789-abcd-ef0123456789",
     "x".repeat(500),
-    "Zoo Day 🦁".replace(/[^\x00-\x7f]/g, ""),
+    "Zoo Day",
   ];
   for (let i = 0; i < 300; i++) ids.push(`custom-${Math.floor(Math.random() * 1e13)}-${i}`);
   for (const id of ids) {
