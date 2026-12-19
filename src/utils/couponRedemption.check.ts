@@ -11,8 +11,14 @@
 import assert from "node:assert/strict";
 import {
   redeemWith,
+  redeemCouponWith,
+  resolveScannedCoupon,
+  couponKey,
+  convertCouponId,
+  serverCouponNumber,
   type CouponRow,
   type RedemptionStore,
+  type ServerRedeem,
   type WriteOutcome,
 } from "./couponRedemption.ts";
 import type { AchievementData } from "./achievementData.ts";
@@ -206,6 +212,143 @@ test("a load that throws counts as a failed load", async () => {
   const result = await redeemWith(throwing, 2, 10);
   assert.equal(result.status, "load_failed");
   assert.equal(s.writes.length, 0);
+});
+
+// ---- #11: paid coupons charge coins, on the server ----
+
+const serverSays = (answer: ServerRedeem) => {
+  const calls: Array<{ key: string; total: number }> = [];
+  return {
+    calls,
+    server: async (key: string, total: number) => {
+      calls.push({ key, total });
+      return answer;
+    },
+  };
+};
+
+const priced = { id: "custom-abc", priceCoins: 40 };
+const free = { id: 2 as number | string };
+
+test("a priced coupon is redeemed through the server, which takes the coins", async () => {
+  const s = makeStore({ ...empty(), redeemedCouponIds: [1] });
+  const srv = serverSays({
+    status: "redeemed",
+    data: { ...empty(), redeemedCouponIds: [1, convertCouponId("custom-abc")] },
+  });
+  const result = await redeemCouponWith({ store: s.store, server: srv.server }, priced, 5);
+  assert.equal(result.status, "redeemed");
+  assert.deepEqual(srv.calls, [{ key: "custom:custom-abc", total: 5 }]);
+  assert.equal(s.writes.length, 0, "the browser never writes a paid redeem itself");
+});
+
+test("not enough coins: nothing is redeemed", async () => {
+  const s = makeStore({ ...empty(), redeemedCouponIds: [1] });
+  const srv = serverSays({ status: "not_enough_coins" });
+  const result = await redeemCouponWith({ store: s.store, server: srv.server }, priced, 5);
+  assert.equal(result.status, "not_enough_coins");
+  assert.equal(s.writes.length, 0);
+  assert.deepEqual(s.row?.data.redeemedCouponIds, [1]);
+});
+
+test("a priced coupon is refused, not given free, before the database update", async () => {
+  const s = makeStore({ ...empty(), redeemedCouponIds: [1] });
+  const srv = serverSays({ status: "missing" });
+  const result = await redeemCouponWith({ store: s.store, server: srv.server }, priced, 5);
+  assert.equal(result.status, "needs_update");
+  assert.equal(s.writes.length, 0);
+});
+
+test("a free coupon still redeems before the database update", async () => {
+  const s = makeStore({ ...empty(), redeemedCouponIds: [1] });
+  const srv = serverSays({ status: "missing" });
+  const result = await redeemCouponWith({ store: s.store, server: srv.server }, free, 5);
+  assert.equal(result.status, "redeemed");
+  assert.deepEqual(s.row?.data.redeemedCouponIds, [1, 2]);
+});
+
+test("a free coupon goes through the server once it exists", async () => {
+  const s = makeStore({ ...empty(), redeemedCouponIds: [1] });
+  const srv = serverSays({ status: "redeemed", data: { ...empty(), redeemedCouponIds: [1, 2] } });
+  const result = await redeemCouponWith({ store: s.store, server: srv.server }, free, 5);
+  assert.equal(result.status, "redeemed");
+  assert.deepEqual(srv.calls, [{ key: "default:2", total: 5 }]);
+  assert.equal(s.writes.length, 0);
+});
+
+test("a server error is not retried as a free browser write", async () => {
+  const s = makeStore({ ...empty(), redeemedCouponIds: [1] });
+  const srv = serverSays({ status: "error" });
+  const result = await redeemCouponWith({ store: s.store, server: srv.server }, free, 5);
+  assert.equal(result.status, "error");
+  assert.equal(s.writes.length, 0);
+});
+
+test("the server's unknown and already answers pass through", async () => {
+  const s = makeStore(null);
+  const unknown = await redeemCouponWith(
+    { store: s.store, server: serverSays({ status: "unknown_coupon" }).server }, priced, 5);
+  assert.equal(unknown.status, "unknown_coupon");
+  const already = await redeemCouponWith(
+    { store: s.store, server: serverSays({ status: "already", data: empty() }).server }, priced, 5);
+  assert.equal(already.status, "already");
+});
+
+test("coupon keys name default and custom coupons apart", async () => {
+  assert.equal(couponKey(3), "default:3");
+  assert.equal(couponKey("custom-1734567890123"), "custom:custom-1734567890123");
+});
+
+test("the database's coupon number matches the app's for every kind of id", async () => {
+  const ids = [
+    "custom-1734567890123",
+    "a",
+    "",
+    "9f1c2d3e-4b5a-6789-abcd-ef0123456789",
+    "x".repeat(500),
+    "Zoo Day 🦁".replace(/[^\x00-\x7f]/g, ""),
+  ];
+  for (let i = 0; i < 300; i++) ids.push(`custom-${Math.floor(Math.random() * 1e13)}-${i}`);
+  for (const id of ids) {
+    assert.equal(serverCouponNumber(`custom:${id}`), convertCouponId(id), `id ${id}`);
+  }
+  assert.equal(serverCouponNumber("default:2"), 2);
+});
+
+// ---- #11: a QR scan redeems only a real coupon from the book ----
+
+const book = [
+  { id: 1, requiredStamps: 1 },
+  { id: 2, requiredStamps: 2 },
+  { id: "custom-abc", requiredStamps: 1, priceCoins: 40 },
+];
+
+test("a scanned number that isn't in the book is refused", async () => {
+  assert.equal(resolveScannedCoupon(99, book, 10).status, "unknown");
+  assert.equal(resolveScannedCoupon(12345, book, 10).status, "unknown");
+});
+
+test("a scanned coupon still locked by stamps is refused", async () => {
+  assert.equal(resolveScannedCoupon(2, book, 1).status, "locked");
+});
+
+test("a scanned custom coupon resolves to that coupon, with the book's price", async () => {
+  const r = resolveScannedCoupon(convertCouponId("custom-abc"), book, 1);
+  assert.equal(r.status, "ok");
+  if (r.status === "ok") {
+    assert.equal(r.coupon.id, "custom-abc");
+    assert.equal(r.coupon.priceCoins, 40);
+  }
+});
+
+test("a scanned default coupon resolves when unlocked", async () => {
+  const r = resolveScannedCoupon(1, book, 1);
+  assert.equal(r.status, "ok");
+});
+
+test("a scan with a non-number id is refused", async () => {
+  assert.equal(resolveScannedCoupon("1" as unknown as number, book, 10).status, "unknown");
+  assert.equal(resolveScannedCoupon(Number.NaN, book, 10).status, "unknown");
 });
 
 let failures = 0;
