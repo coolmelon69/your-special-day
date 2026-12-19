@@ -8,6 +8,7 @@ import type {
   WrappedStats,
 } from "../types/wrapped.ts";
 import { MOCK_STATS } from "../components/wrapped/copy.ts";
+import { activeCheckpointKey } from "./activePlan.ts";
 
 const EARTH_RADIUS_KM = 6371;
 const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -24,11 +25,11 @@ export const haversineKm = (a: Coord, b: Coord): number => {
 };
 
 /**
- * The photo-to-checkpoint key. Must stay in step with TimelineSection.tsx,
- * which builds it as `${selectedEvent.time}-${selectedEvent.title}`.
+ * The photo-to-checkpoint key for a stop in the live date plan. The original
+ * plan keeps `${time}-${title}`; other plans prefix their id (activePlan.ts).
  */
 export const checkpointKey = (stamp: Pick<StampLike, "time" | "title">): string =>
-  `${stamp.time}-${stamp.title}`;
+  activeCheckpointKey(stamp);
 
 /** Stamps that have been checked in, oldest first. */
 export const collectedStamps = (items: StampLike[]): StampLike[] =>

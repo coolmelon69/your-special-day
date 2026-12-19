@@ -11,6 +11,7 @@ import { XP_WEIGHTS } from "@/utils/trainerCard";
 import { fetchItemDetails, type ItemDetails, type Drop } from "@/utils/pokeItems";
 import PokeStopRevealModal from "./PokeStopRevealModal";
 import { stampReason } from "@/utils/coinRewards";
+import { activeCheckpointKey } from "@/utils/activePlan";
 
 // Utility function to calculate distance between two coordinates (Haversine formula)
 const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
@@ -891,7 +892,7 @@ const [pendingReveal, setPendingReveal] = useState<{
   // Load photos for selected checkpoint
   useEffect(() => {
     if (selectedEvent) {
-      const checkpointId = `${selectedEvent.time}-${selectedEvent.title}`;
+      const checkpointId = activeCheckpointKey(selectedEvent);
       getPhotosByCheckpoint(checkpointId).then(setCheckpointPhotos);
     }
   }, [selectedEvent, getPhotosByCheckpoint]);
@@ -990,7 +991,7 @@ const [pendingReveal, setPendingReveal] = useState<{
     try {
       await addPhoto(photoData.checkpointId, photoData);
       if (selectedEvent) {
-        const checkpointId = `${selectedEvent.time}-${selectedEvent.title}`;
+        const checkpointId = activeCheckpointKey(selectedEvent);
         const photos = await getPhotosByCheckpoint(checkpointId);
         setCheckpointPhotos(photos);
       }
@@ -1010,7 +1011,7 @@ const [pendingReveal, setPendingReveal] = useState<{
       setDeletingPhotoId(photoId);
       await deletePhoto(photoId);
       if (selectedEvent) {
-        const checkpointId = `${selectedEvent.time}-${selectedEvent.title}`;
+        const checkpointId = activeCheckpointKey(selectedEvent);
         const photos = await getPhotosByCheckpoint(checkpointId);
         setCheckpointPhotos(photos);
       }
@@ -1682,7 +1683,7 @@ const [pendingReveal, setPendingReveal] = useState<{
       {selectedEvent && capturedPhotoSrc && (
         <PhotoEditor
           photoSrc={capturedPhotoSrc}
-          checkpointId={`${selectedEvent.time}-${selectedEvent.title}`}
+          checkpointId={activeCheckpointKey(selectedEvent)}
           onSave={handlePhotoSave}
           onClose={() => {
             setShowPhotoEditor(false);

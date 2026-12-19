@@ -1,5 +1,6 @@
 import type { Photo } from "@/components/TimelineSection";
 import type { ItineraryItem } from "@/components/TimelineSection";
+import { activeCheckpointKey } from "@/utils/activePlan";
 
 export interface MemoryBookPage {
   checkpoint: ItineraryItem;
@@ -44,8 +45,9 @@ const convertImageToDataURL = async (imageUrl: string): Promise<string> => {
 // The canonical id a Photo uses to point at an itinerary stop.
 // Every writer of `Photo.checkpointId` must go through this — a photo stored under
 // any other shape silently never lands on a memory book page.
+// It carries the live date plan, so the same stop in two plans keeps two sets of photos.
 export const checkpointKey = (checkpoint: Pick<ItineraryItem, "time" | "title">): string =>
-  `${checkpoint.time}-${checkpoint.title}`;
+  activeCheckpointKey(checkpoint);
 
 // Generate memory book pages grouped by checkpoint
 export const generateMemoryBookPages = (

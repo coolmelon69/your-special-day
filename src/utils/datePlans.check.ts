@@ -209,6 +209,16 @@ test("TC4.6 a plan with everything disabled gives an empty journey", () => {
   assert.equal(buildJourney({ defaults, customStamps: [], plan }).length, 0);
 });
 
+test("TC4.7 a plan can leave out a custom stop without hiding it from other plans", () => {
+  const plan = createPlan({ name: "No movie", excludedStops: ["custom:c1"], now: NOW });
+  const titles = buildJourney({ defaults, customStamps: customs, plan }).map((s) => s.title);
+  assert.ok(!titles.includes("Movie Night"));
+  assert.ok(titles.includes("Dessert Run"));
+  const copy = duplicatePlan(plan, { now: NOW });
+  assert.deepEqual(copy.excludedStops, ["custom:c1"]);
+  assert.ok(buildJourney({ defaults, customStamps: customs, plan: source }).some((s) => s.title === "Movie Night"));
+});
+
 // --- 5. Moving today's single journey over --------------------------------------
 test("TC5.1 the current settings become one plan that looks the same", () => {
   const plan = planFromLegacySettings(

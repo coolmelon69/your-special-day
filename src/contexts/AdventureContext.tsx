@@ -22,9 +22,45 @@ import { loadTrainerCardConfig } from "@/utils/supabaseSync";
 import { loadClaimedGifts, giftToCoupon } from "@/utils/mysteryGifts";
 import TrainerOnboarding from "@/components/TrainerOnboarding";
 import LinkPartner from "@/components/LinkPartner";
+import { buildJourney, pickActivePlan, withLegacyPlan, baseKeyForPlan, LEGACY_PLAN_ID, type DatePlan } from "@/utils/datePlans";
+import { loadDatePlans } from "@/utils/datePlansSync";
+import { getActivePlanId, setActivePlanId } from "@/utils/activePlan";
 
 // localStorage key for saving progress
 const STORAGE_KEY = "birthday-adventure-progress";
+
+// Each date plan keeps its own local copy; the original plan keeps the old key.
+const itineraryStorageKey = (): string => {
+  const planId = getActivePlanId();
+  return planId === LEGACY_PLAN_ID ? STORAGE_KEY : `${STORAGE_KEY}:${planId}`;
+};
+
+/** Listener the provider registers so it can show which plan is live. */
+let onLivePlanResolved: ((plan: DatePlan) => void) | null = null;
+
+/**
+ * The one place the journey is assembled: pick the live date plan, point the
+ * checkpoint keys at it, and build its stops in its order. Every load path
+ * (first load, realtime reload, cloud reload, reset) goes through here.
+ */
+const resolveLiveJourney = async (customStamps: CustomStamp[]): Promise<ItineraryItem[]> => {
+  let settings: { stampOrder?: string[]; disabledDefaultStamps?: string[] } = {};
+  try {
+    settings = await getAdminSettings();
+  } catch (settingsError) {
+    console.warn("Could not load admin settings, using defaults:", settingsError);
+  }
+  const { plans: saved, liveId } = await loadDatePlans();
+  const plans = withLegacyPlan(saved, settings);
+  const plan = pickActivePlan(plans, liveId) ?? plans[0];
+  setActivePlanId(plan.id);
+  onLivePlanResolved?.(plan);
+  return buildJourney({ defaults: initialItinerary, customStamps, plan }) as ItineraryItem[];
+};
+
+/** Only the live plan's photos; other plans keep theirs for when they're live again. */
+const photosForLivePlan = (all: Photo[]): Photo[] =>
+  all.filter((photo) => baseKeyForPlan({ id: getActivePlanId() }, photo.checkpointId) !== null);
 
 // Utility functions for localStorage operations
 const loadItineraryFromStorage = (): ItineraryItem[] | null => {
@@ -33,7 +69,7 @@ const loadItineraryFromStorage = (): ItineraryItem[] | null => {
       return null;
     }
     
-    const saved = localStorage.getItem(STORAGE_KEY);
+    const saved = localStorage.getItem(itineraryStorageKey());
     if (!saved) {
       return null;
     }
@@ -74,7 +110,7 @@ const saveItineraryToStorage = (itinerary: ItineraryItem[]): void => {
       return;
     }
     
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(itinerary));
+    localStorage.setItem(itineraryStorageKey(), JSON.stringify(itinerary));
   } catch (error) {
     console.error("Error saving itinerary to localStorage:", error);
     // Handle quota exceeded error gracefully
@@ -99,6 +135,8 @@ interface AdventureContextType {
   refreshCoupons: () => Promise<void>;
   reloadStampsFromCloud: () => Promise<void>;
   reloadPhotosFromCloud: () => Promise<void>;
+  /** The date plan the journey is showing; null until the first load picks it. */
+  livePlan: DatePlan | null;
   user: SupabaseUser | null;
   profile: Profile | null;
   /** The signed-in trainer's couple row, null while solo. Loaded alongside the
@@ -159,6 +197,15 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   
   // Photos state
   const [photos, setPhotos] = useState<Photo[]>([]);
+
+  // Which saved date plan is live. Set by resolveLiveJourney on every load.
+  const [livePlan, setLivePlan] = useState<DatePlan | null>(null);
+  useEffect(() => {
+    onLivePlanResolved = setLivePlan;
+    return () => {
+      onLivePlanResolved = null;
+    };
+  }, []);
   
   // Coupons state - initialize with defaults
   const [coupons, setCoupons] = useState<CouponType[]>(() => [
@@ -343,30 +390,6 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
 
     const loadCustomStamps = async () => {
       try {
-        // Load settings to get disabled default stamps and optional stamp order
-        let disabledTitles: string[] = [];
-        let stampOrder: string[] = [];
-        try {
-          const settings = await getAdminSettings();
-          disabledTitles = settings.disabledDefaultStamps || [];
-          stampOrder = settings.stampOrder ?? [];
-        } catch (settingsError) {
-          console.warn("Could not load admin settings, using defaults:", settingsError);
-          // Continue with empty disabled list
-        }
-        
-        // Filter out disabled default stamps
-        // When user is authenticated, use initialItinerary (fresh defaults) as base
-        // Supabase data will override these values. Only use localStorage as fallback when not authenticated.
-        const baseItinerary = initialItinerary.filter(
-          (stamp) => !disabledTitles.includes(stamp.title)
-        );
-        
-        // If all default stamps are disabled, that's fine - we'll show only custom stamps (if any)
-        // Don't fall back to showing all stamps - respect the admin's decision
-        if (baseItinerary.length === 0) {
-          console.log("All default stamps are disabled by admin settings");
-        }
         
         // Load custom stamps ONLY if user is authenticated
         // When logged out, show only default stamps
@@ -406,63 +429,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
            check-in, not merely greyed out. Deleting stays a separate, harsher
            button in the panel. */
         customStamps = customStamps.filter((stamp) => !stamp.hidden);
-        
-        let mergedItinerary: ItineraryItem[];
-        const convertedCustomStamps: ItineraryItem[] = customStamps.map((stamp) => ({
-          time: stamp.time,
-          title: stamp.title,
-          description: stamp.description,
-          sprite: stamp.sprite,
-          isActive: false,
-          isPast: stamp.isPast,
-          location: stamp.location,
-        }));
-
-        if (stampOrder.length > 0) {
-          // Build itinerary in admin-defined order (stampOrder: "default:Title" | "custom:id")
-          const baseByTitle = new Map(baseItinerary.map((s) => [s.title, s]));
-          const convertedById = new Map(customStamps.map((s, i) => [s.id, convertedCustomStamps[i]]));
-          const seen = new Set<string>();
-          mergedItinerary = [];
-          for (const key of stampOrder) {
-            if (key.startsWith("default:")) {
-              const title = key.slice(8);
-              const stamp = baseByTitle.get(title);
-              if (stamp) {
-                mergedItinerary.push(stamp);
-                seen.add(key);
-              }
-            } else if (key.startsWith("custom:")) {
-              const id = key.slice(7);
-              const stamp = convertedById.get(id);
-              if (stamp) {
-                mergedItinerary.push(stamp);
-                seen.add(key);
-              }
-            }
-          }
-          // Append any stamps not in stampOrder (defaults first, then custom)
-          for (const s of baseItinerary) {
-            if (!seen.has(`default:${s.title}`)) mergedItinerary.push(s);
-          }
-          for (let i = 0; i < convertedCustomStamps.length; i++) {
-            const id = customStamps[i]?.id;
-            if (id != null && !seen.has(`custom:${id}`)) mergedItinerary.push(convertedCustomStamps[i]);
-          }
-        } else if (convertedCustomStamps.length > 0) {
-          // Legacy: defaults first, then custom (no stampOrder)
-          const existingStampsMap = new Map<string, ItineraryItem>();
-          baseItinerary.forEach((stamp) => {
-            existingStampsMap.set(`${stamp.time}-${stamp.title}`, stamp);
-          });
-          convertedCustomStamps.forEach((stamp) => {
-            const key = `${stamp.time}-${stamp.title}`;
-            if (!existingStampsMap.has(key)) existingStampsMap.set(key, stamp);
-          });
-          mergedItinerary = Array.from(existingStampsMap.values());
-        } else {
-          mergedItinerary = baseItinerary;
-        }
+        // Build the live date plan's journey: its stops, its order, its exclusions.
+        const mergedItinerary = await resolveLiveJourney(customStamps);
 
         // Load from Supabase and merge (Supabase takes precedence - last-write-wins)
         // Only load if user is authenticated
@@ -551,21 +519,6 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       
       try {
         // Reload stamps similar to how we do in the initial load
-        // Load settings to get disabled default stamps
-        let disabledTitles: string[] = [];
-        try {
-          const settings = await getAdminSettings();
-          disabledTitles = settings.disabledDefaultStamps || [];
-        } catch (settingsError) {
-          console.warn("Could not load admin settings:", settingsError);
-        }
-
-        // Filter out disabled default stamps
-        // Use initialItinerary (fresh defaults) as base - Supabase will override state
-        const baseItinerary = initialItinerary.filter(
-          (stamp) => !disabledTitles.includes(stamp.title)
-        );
-
         // Load custom stamps
         let customStamps: any[] = [];
         try {
@@ -590,37 +543,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
            check-in, not merely greyed out. Deleting stays a separate, harsher
            button in the panel. */
         customStamps = customStamps.filter((stamp) => !stamp.hidden);
-
-        // Merge base itinerary with custom stamps
-        let mergedItinerary: ItineraryItem[];
-        if (customStamps.length > 0) {
-          const convertedCustomStamps: ItineraryItem[] = customStamps.map((stamp) => ({
-            time: stamp.time,
-            title: stamp.title,
-            description: stamp.description,
-            sprite: stamp.sprite,
-            isActive: false,
-            isPast: stamp.isPast,
-            location: stamp.location,
-          }));
-          
-          const existingStampsMap = new Map<string, ItineraryItem>();
-          baseItinerary.forEach(stamp => {
-            const key = `${stamp.time}-${stamp.title}`;
-            existingStampsMap.set(key, stamp);
-          });
-          
-          convertedCustomStamps.forEach(stamp => {
-            const key = `${stamp.time}-${stamp.title}`;
-            if (!existingStampsMap.has(key)) {
-              existingStampsMap.set(key, stamp);
-            }
-          });
-          
-          mergedItinerary = Array.from(existingStampsMap.values());
-        } else {
-          mergedItinerary = baseItinerary;
-        }
+        // Same plan-aware journey as the initial load (this path used to drop the admin order).
+        const mergedItinerary = await resolveLiveJourney(customStamps);
 
         // Load progress from Supabase (this will merge with base)
         const supabaseItinerary = await loadStampsProgress(mergedItinerary);
@@ -729,16 +653,16 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   const refreshPhotos = useCallback(async () => {
     try {
       const allPhotos = await photoStorage.getAllPhotos();
-      setPhotos(allPhotos);
+      setPhotos(photosForLivePlan(allPhotos));
     } catch (error) {
       console.error("Error refreshing photos:", error);
     }
   }, []);
 
-  // Load photos on mount
+  // Load photos on mount, and again whenever a different date plan goes live
   useEffect(() => {
     refreshPhotos();
-  }, [refreshPhotos]);
+  }, [refreshPhotos, livePlan?.id]);
 
   /**
    * Claim a non-drop coin payout — a level tier reached, a checkpoint
@@ -809,7 +733,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // Get all photos - memoized to prevent infinite loops
   const getAllPhotos = useCallback(async (): Promise<Photo[]> => {
     try {
-      return await photoStorage.getAllPhotos();
+      return photosForLivePlan(await photoStorage.getAllPhotos());
     } catch (error) {
       console.error("Error getting all photos:", error);
       return [];
@@ -1053,10 +977,10 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     if (window.confirm("Are you sure you want to reset all progress? This cannot be undone.")) {
       try {
         if (typeof window !== "undefined" && window.localStorage) {
-          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(itineraryStorageKey());
         }
         
-        // Load settings to get disabled default stamps
+        // Load settings to get disabled default stamps (used by the fallback below)
         let disabledTitles: string[] = [];
         try {
           const settings = await getAdminSettings();
@@ -1065,33 +989,14 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
           console.warn("Could not load admin settings for reset, using defaults:", settingsError);
         }
         
-        // Reset defaults and reload custom stamps
+        // Reset the live plan's journey (its stops, in its order) to uncollected
         getAllCustomStamps().then(async (allCustomStamps) => {
-          const customStamps = allCustomStamps.filter((stamp) => !stamp.hidden);
-          // Filter out disabled default stamps
-          const resetDefaults = initialItinerary
-            .filter((stamp) => !disabledTitles.includes(stamp.title))
-            .map((item, index) => ({
-              ...item,
-              isActive: index === 0,
-              isPast: false,
-            }));
-          
-          let resetItinerary: ItineraryItem[];
-          if (customStamps.length > 0) {
-            const convertedCustomStamps: ItineraryItem[] = customStamps.map((stamp) => ({
-              time: stamp.time,
-              title: stamp.title,
-              description: stamp.description,
-              sprite: stamp.sprite,
-              isActive: false,
-              isPast: false,
-              location: stamp.location,
-            }));
-            resetItinerary = [...resetDefaults, ...convertedCustomStamps];
-          } else {
-            resetItinerary = resetDefaults;
-          }
+          const journey = await resolveLiveJourney(allCustomStamps);
+          const resetItinerary: ItineraryItem[] = journey.map((item, index) => ({
+            ...item,
+            isActive: index === 0,
+            isPast: false,
+          }));
           
           setItineraryState(resetItinerary);
           
@@ -1141,21 +1046,6 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     }
 
     try {
-      // Load settings to get disabled default stamps and stamp order
-      let disabledTitles: string[] = [];
-      let stampOrder: string[] = [];
-      try {
-        const settings = await getAdminSettings();
-        disabledTitles = settings.disabledDefaultStamps || [];
-        stampOrder = settings.stampOrder ?? [];
-      } catch (settingsError) {
-        console.warn("Could not load admin settings, using defaults:", settingsError);
-      }
-
-      const baseItinerary = initialItinerary.filter(
-        (stamp) => !disabledTitles.includes(stamp.title)
-      );
-
       // Load custom stamps from Supabase (overwrite local when user logs in)
       let customStamps: any[] = [];
       try {
@@ -1180,52 +1070,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
          check-in, not merely greyed out. Deleting stays a separate, harsher
          button in the panel. */
       customStamps = customStamps.filter((stamp) => !stamp.hidden);
-
-      const convertedCustomStamps: ItineraryItem[] = customStamps.map((stamp) => ({
-        time: stamp.time,
-        title: stamp.title,
-        description: stamp.description,
-        sprite: stamp.sprite,
-        isActive: false,
-        isPast: stamp.isPast,
-        location: stamp.location,
-      }));
-
-      let mergedItinerary: ItineraryItem[];
-      if (stampOrder.length > 0) {
-        const baseByTitle = new Map(baseItinerary.map((s) => [s.title, s]));
-        const convertedById = new Map(customStamps.map((s, i) => [s.id, convertedCustomStamps[i]]));
-        const seen = new Set<string>();
-        mergedItinerary = [];
-        for (const key of stampOrder) {
-          if (key.startsWith("default:")) {
-            const title = key.slice(8);
-            const stamp = baseByTitle.get(title);
-            if (stamp) {
-              mergedItinerary.push(stamp);
-              seen.add(key);
-            }
-          } else if (key.startsWith("custom:")) {
-            const id = key.slice(7);
-            const stamp = convertedById.get(id);
-            if (stamp) {
-              mergedItinerary.push(stamp);
-              seen.add(key);
-            }
-          }
-        }
-        for (const s of baseItinerary) {
-          if (!seen.has(`default:${s.title}`)) mergedItinerary.push(s);
-        }
-        for (let i = 0; i < convertedCustomStamps.length; i++) {
-          const id = customStamps[i]?.id;
-          if (id != null && !seen.has(`custom:${id}`)) mergedItinerary.push(convertedCustomStamps[i]);
-        }
-      } else if (convertedCustomStamps.length > 0) {
-        mergedItinerary = [...baseItinerary, ...convertedCustomStamps];
-      } else {
-        mergedItinerary = baseItinerary;
-      }
+      // Build the live date plan's journey (shared with every other load path).
+      const mergedItinerary = await resolveLiveJourney(customStamps);
 
       // Load from Supabase for the current user
       const supabaseItinerary = await loadStampsProgress(mergedItinerary);
@@ -1406,6 +1252,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         coupons,
         refreshCoupons,
         reloadStampsFromCloud,
+        livePlan,
         reloadPhotosFromCloud,
         user,
         profile,

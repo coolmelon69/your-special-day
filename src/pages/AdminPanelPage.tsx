@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { Settings, CheckSquare, Gift, IdCard, LogOut, Shield, Sparkles, Store, PackageOpen } from "lucide-react";
 import ProtectedRoute from "@/components/admin/ProtectedRoute";
-import StampsManager from "@/components/admin/StampsManager";
+import DatePlansManager from "@/components/admin/DatePlansManager";
 import CouponsManager from "@/components/admin/CouponsManager";
 import MysteryGiftsManager from "@/components/admin/MysteryGiftsManager";
 import AdminSettings from "@/components/admin/AdminSettings";
@@ -98,7 +98,7 @@ const AdminPanelPage = () => {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
               >
-                {activeTab === "stamps" && <StampsManager />}
+                {activeTab === "stamps" && <DatePlansManager />}
                 {activeTab === "coupons" && <CouponsManager />}
                 {activeTab === "gifts" && <MysteryGiftsManager />}
                 {activeTab === "shop" && <ShopManager />}
