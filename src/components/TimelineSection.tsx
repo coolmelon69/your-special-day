@@ -1050,7 +1050,7 @@ const [pendingReveal, setPendingReveal] = useState<{
     if (!item.location) {
       setLocationError(null);
       setPendingReveal({ eventIndex, variant: "coins", item: null, drop: null, coins: 0 });
-      claimReward(stampReason(`${item.time}-${item.title}`)).then((paid) => {
+      claimReward(stampReason(activeCheckpointKey(item))).then((paid) => {
         setPendingReveal((prev) =>
           prev && prev.eventIndex === eventIndex ? { ...prev, coins: paid } : prev,
         );
@@ -1085,7 +1085,7 @@ const [pendingReveal, setPendingReveal] = useState<{
 
       // The last checkpoint of the journey always drops a rare — see rollDrop.
       const isFinale = eventIndex === itineraryState.length - 1;
-      claimDrop(`${item.time}-${item.title}`, item.title, eventIndex, isFinale).then((drop) => {
+      claimDrop(activeCheckpointKey(item), item.title, eventIndex, isFinale).then((drop) => {
         setPendingReveal((prev) => (prev && prev.eventIndex === eventIndex ? { ...prev, drop, coins: drop.coins } : prev));
         fetchItemDetails(drop.slug).then((details) => {
           setPendingReveal((prev) => (prev && prev.eventIndex === eventIndex ? { ...prev, item: details } : prev));

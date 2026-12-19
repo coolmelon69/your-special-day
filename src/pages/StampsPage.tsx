@@ -26,6 +26,7 @@ import { fetchItemDetails, type ItemDetails, type Drop } from "@/utils/pokeItems
 import PokeStopRevealModal from "@/components/PokeStopRevealModal";
 import { stampReason } from "@/utils/coinRewards";
 import PokeStopMarker from "@/components/PokeStopMarker";
+import { activeCheckpointKey } from "@/utils/activePlan";
 
 const StampsPage = () => {
   const location = useLocation();
@@ -98,7 +99,7 @@ const StampsPage = () => {
   // Load photos for selected checkpoint
   useEffect(() => {
     if (selectedEvent) {
-      const checkpointId = `${selectedEvent.time}-${selectedEvent.title}`;
+      const checkpointId = activeCheckpointKey(selectedEvent);
       getPhotosByCheckpoint(checkpointId).then(setCheckpointPhotos);
     }
   }, [selectedEvent, getPhotosByCheckpoint]);
@@ -146,7 +147,7 @@ const StampsPage = () => {
     if (!item.location) {
       setLocationError(null);
       setPendingReveal({ eventIndex, variant: "coins", item: null, drop: null, coins: 0 });
-      claimReward(stampReason(`${item.time}-${item.title}`)).then((paid) => {
+      claimReward(stampReason(activeCheckpointKey(item))).then((paid) => {
         setPendingReveal((prev) =>
           prev && prev.eventIndex === eventIndex ? { ...prev, coins: paid } : prev,
         );
@@ -179,7 +180,7 @@ const StampsPage = () => {
 
       // The last checkpoint of the journey always drops a rare — see rollDrop.
       const isFinale = eventIndex === itineraryState.length - 1;
-      claimDrop(`${item.time}-${item.title}`, item.title, eventIndex, isFinale).then((drop) => {
+      claimDrop(activeCheckpointKey(item), item.title, eventIndex, isFinale).then((drop) => {
         setPendingReveal((prev) => (prev && prev.eventIndex === eventIndex ? { ...prev, drop, coins: drop.coins } : prev));
         fetchItemDetails(drop.slug).then((details) => {
           setPendingReveal((prev) => (prev && prev.eventIndex === eventIndex ? { ...prev, item: details } : prev));
@@ -278,7 +279,7 @@ const StampsPage = () => {
       }
       
       if (selectedEvent) {
-        const checkpointId = `${selectedEvent.time}-${selectedEvent.title}`;
+        const checkpointId = activeCheckpointKey(selectedEvent);
         const photos = await getPhotosByCheckpoint(checkpointId);
         setCheckpointPhotos(photos);
       }
@@ -298,7 +299,7 @@ const StampsPage = () => {
       setDeletingPhotoId(photoId);
       await deletePhoto(photoId);
       if (selectedEvent) {
-        const checkpointId = `${selectedEvent.time}-${selectedEvent.title}`;
+        const checkpointId = activeCheckpointKey(selectedEvent);
         const photos = await getPhotosByCheckpoint(checkpointId);
         setCheckpointPhotos(photos);
       }
@@ -738,7 +739,7 @@ const StampsPage = () => {
         {selectedEvent && capturedPhotoSrc && (
           <PhotoEditor
             photoSrc={capturedPhotoSrc}
-            checkpointId={`${selectedEvent.time}-${selectedEvent.title}`}
+            checkpointId={activeCheckpointKey(selectedEvent)}
             onSave={handlePhotoSave}
             onClose={() => {
               setShowPhotoEditor(false);
