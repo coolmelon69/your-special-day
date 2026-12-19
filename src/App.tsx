@@ -29,6 +29,13 @@ import LockscreenPage from "./pages/LockscreenPage";
 import TrainerCardPage from "./pages/TrainerCardPage";
 import PrintGiftsPage from "./pages/PrintGiftsPage";
 import { isSiteUnlocked } from "@/utils/adminAuth";
+import { useDayReminders } from "@/hooks/useDayReminders";
+
+// Day-of reminders run app-wide while the site is open (see useDayReminders).
+const DayReminders = () => {
+  useDayReminders();
+  return null;
+};
 
 
 const queryClient = new QueryClient();
@@ -109,6 +116,9 @@ const SiteContent = ({
     <>
       <ErrorBoundary>
         <NavigationBar />
+      </ErrorBoundary>
+      <ErrorBoundary>
+        <DayReminders />
       </ErrorBoundary>
       <ErrorBoundary resetKeys={[location.pathname]}>
         <AnimatedRoutes />
