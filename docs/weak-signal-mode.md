@@ -1,4 +1,4 @@
-# Weak signal mode: plan (not built yet)
+# Weak signal mode
 
 Goal: on a date in a mall basement or anywhere with bad data, collecting a
 stamp, taking a photo and getting the drop/coins all still work. Everything is
@@ -6,7 +6,7 @@ saved on the phone first and sent to Supabase once the connection comes back.
 No progress is lost, and the partner's phone is never overwritten with stale
 data.
 
-Built on top of `claude/multiple-date-plans` (stamp keys carry the plan id).
+Built on top of main (date plans are merged, stamp keys carry the plan id).
 No database change is needed: the queue lives on the phone, and it writes to
 the same `stamps_progress`, `checkpoint_photos`, Storage bucket and coin/drop
 calls the app already uses.
@@ -96,9 +96,25 @@ stale phone can never push "not collected" for a stamp it didn't touch.
   basements can give a poor fix.
 - Shop, coupons, resets and admin edits while offline.
 
+## Built (Dec 20 2026, branch claude/weak-signal-mode)
+
+- `src/utils/offlineQueue.ts`: the pure rules above. 43 test cases pass.
+- `src/utils/offlineSync.ts`: saves the queue in localStorage per user and
+  sends it to Supabase. Photos go through the same `uploadPhotoToStorage` as
+  online saves, so any upload checks apply to queued photos too.
+- `AdventureContext`: per-stamp queue replaces the bulk upsert; failed
+  progress reads keep the screen; cloud photo reloads keep waiting photos;
+  drops and coins queue on no signal; flush triggers; `offlineStatus`.
+- `StampsPage` / `CameraPage`: queue failed photo uploads; toast when a stamp
+  is still waiting; `OfflineSyncPill` on the stamps page.
+- Not done: the manual phone checks below (no browser here), and coins in the
+  reveal still read 0 while they wait (the pill shows them as waiting).
+- Known limit: "reset after collect wins" compares the server's time with the
+  phone's clock, so a phone clock that is far off can tip that one case.
+
 ## Test cases
 
-Automated (pure rules, written first, fail until `offlineQueue.ts` exists):
+Automated (pure rules, written first, then built to pass):
 
     node src/utils/offlineQueue.check.ts
 

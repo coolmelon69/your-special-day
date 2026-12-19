@@ -10,7 +10,7 @@
 import { supabase, isSupabaseAvailable } from "./supabaseClient";
 import { currentScope, applyScope, scopeColumns, scopeConflict } from "./supabaseSync";
 import * as photoStorage from "./photoStorage";
-import { STORAGE_BUCKET, dataURLtoBlob } from "./photoUpload";
+import { uploadPhotoToStorage } from "./photoUpload";
 import {
   emptyQueue,
   enqueue,
@@ -121,13 +121,10 @@ const executors: Executors = {
 
     let storageUrl = photo.storageUrl;
     if (!storageUrl) {
-      const fileName = `${scope.userId}/${op.stampKey.replace(/[^a-zA-Z0-9-_]/g, "_")}/${photo.id}.jpg`;
-      const { error } = await supabase.storage
-        .from(STORAGE_BUCKET)
-        .upload(fileName, dataURLtoBlob(photo.src), { contentType: "image/jpeg", upsert: true });
-      if (error) return failure(error as MaybeError);
-      storageUrl = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(fileName).data?.publicUrl;
-      if (!storageUrl) return failure({ message: "no public url" }, 500);
+      // Same upload (and any checks it does) as a photo saved with signal.
+      // It reports failure only as null, so that counts as "try again later".
+      storageUrl = (await uploadPhotoToStorage(photo.src, op.stampKey, photo.id)) ?? undefined;
+      if (!storageUrl) return { ok: false, error: { message: "photo upload failed" } };
       await photoStorage.upsertPhoto({ ...photo, storageUrl });
     }
 

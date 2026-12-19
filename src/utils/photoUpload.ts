@@ -3,12 +3,12 @@
 import { supabase, isSupabaseAvailable } from "./supabaseClient";
 import { getCurrentUser } from "./auth";
 
-export const STORAGE_BUCKET = "stamp-photos"; // Supabase Storage bucket name
+const STORAGE_BUCKET = "stamp-photos"; // Supabase Storage bucket name
 
 /**
  * Convert data URL to Blob
  */
-export const dataURLtoBlob = (dataURL: string): Blob => {
+const dataURLtoBlob = (dataURL: string): Blob => {
   const arr = dataURL.split(",");
   const mime = arr[0].match(/:(.*?);/)?.[1] || "image/jpeg";
   const bstr = atob(arr[1]);
