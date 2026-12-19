@@ -29,6 +29,8 @@ import {
   nextRetryDelay,
   syncStatus,
   flushQueue,
+  reconcileAfterFlush,
+  removeStamps,
   type QueueState,
   type QueuedOp,
   type RemoteStampRow,
@@ -349,6 +351,43 @@ test("an op still inside its retry wait is not sent yet", async () => {
   assert.deepEqual(calls, []);
   await flushQueue(queueOf(waiting), okAll(calls), T0 + 9000);
   assert.deepEqual(calls, ["stamp:a"]);
+});
+
+
+// ------------------------------------------- added with the build (Dec 19)
+
+test("the next stop to light up survives a save and load round trip", () => {
+  const q = queueOf(stampOp("a", T0, { nextKey: "b" } as Partial<QueuedOp>));
+  const back = parseQueue(serializeQueue(q)).ops[0] as Extract<QueuedOp, { kind: "stamp" }>;
+  assert.equal(back.nextKey, "b");
+});
+
+test("resetting stops removes their queued stamps, so they don't come back", () => {
+  const q = queueOf(stampOp("a", T0), stampOp("b", T0), photoOp("p1", "a", T0));
+  const after = removeStamps(q, ["a"]);
+  assert.deepEqual(after.ops.map((o) => o.id).sort(), ["photo:p1", "stamp:b:" + T0]);
+});
+
+test("after a flush, ops that were sent are gone and new ones added meanwhile stay", () => {
+  const sent = queueOf(stampOp("a", T0));
+  const result = emptyQueue(); // "a" went through
+  const latest = enqueue(sent, stampOp("b", T0 + 5)); // "b" collected during the flush
+  const next = reconcileAfterFlush(sent, result, latest);
+  assert.deepEqual(next.ops.map((o) => (o as Extract<QueuedOp, { kind: "stamp" }>).stampKey), ["b"]);
+});
+
+test("after a flush, a failed op keeps its new retry count", () => {
+  const sent = queueOf(stampOp("a", T0));
+  const result: QueueState = { ops: [{ ...sent.ops[0], attempts: 1, lastTriedAt: T0 } as QueuedOp] };
+  const next = reconcileAfterFlush(sent, result, sent);
+  assert.equal(next.ops[0].attempts, 1);
+});
+
+test("after a flush, an op changed during the flush is kept in its new form", () => {
+  const sent = queueOf(stampOp("a", T0));
+  const latest = enqueue(sent, stampOp("a", T0 + 9, { imageUrl: "https://x/new.jpg" } as Partial<QueuedOp>));
+  const next = reconcileAfterFlush(sent, emptyQueue(), latest);
+  assert.equal((next.ops[0] as Extract<QueuedOp, { kind: "stamp" }>).imageUrl, "https://x/new.jpg");
 });
 
 Promise.all(pending).then(
