@@ -27,6 +27,9 @@ const ProgressBars = ({ count, index, duration, paused, onComplete }: ProgressBa
   if (renderedIndex !== index) {
     setRenderedIndex(index);
     setElapsed(0);
+    // Forget the last expiry too, so a slide revisited after it timed out
+    // auto-advances again.
+    firedFor.current = -1;
   }
 
   useEffect(() => {

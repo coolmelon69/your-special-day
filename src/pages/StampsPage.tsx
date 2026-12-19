@@ -27,6 +27,7 @@ import PokeStopRevealModal from "@/components/PokeStopRevealModal";
 import { stampReason } from "@/utils/coinRewards";
 import PokeStopMarker from "@/components/PokeStopMarker";
 import { activeCheckpointKey } from "@/utils/activePlan";
+import { toast } from "sonner";
 
 const StampsPage = () => {
   const location = useLocation();
@@ -122,9 +123,10 @@ const StampsPage = () => {
       return updated;
     });
 
+    let synced = false;
     try {
-      const success = await syncSingleStamp(updatedItem);
-      if (success) {
+      synced = await syncSingleStamp(updatedItem);
+      if (synced) {
         console.log(`Stamp ${updatedItem.title} synced successfully to Supabase`);
       } else {
         console.warn(`Failed to sync stamp ${updatedItem.title} to Supabase`);
@@ -134,6 +136,11 @@ const StampsPage = () => {
     }
 
     playStampSound();
+    // The stamp is kept on this phone either way, but say so when it didn't
+    // reach the shared journey, so it isn't mistaken for saved.
+    if (!synced && user) {
+      toast.error("Stamped on this phone, but it didn't save online. Check your connection and try again.");
+    }
   };
 
   const handleMarkAsDone = (eventIndex: number) => {

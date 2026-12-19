@@ -773,6 +773,7 @@ export const downloadMemoryBook = (html: string, filename = "memory-book.html"):
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  // Revoking straight after click() can cancel the download in Safari.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 

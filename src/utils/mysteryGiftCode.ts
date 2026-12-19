@@ -92,3 +92,13 @@ export const extractGiftCode = (scanned: string): string | null => {
  * `mysteryGifts.ts`, where that function can be imported.
  */
 export const giftKey = (giftId: string): string => `gift:${giftId}`;
+
+/** `claim_mystery_gift` caps a gift's coins at this. */
+export const MAX_GIFT_COINS = 500;
+
+/** Coins to show on the reveal: whole, never negative, never above the cap. */
+export const giftCoinsToShow = (coins: number | null | undefined): number => {
+  const whole = Math.floor(Number(coins ?? 0));
+  if (!Number.isFinite(whole)) return 0;
+  return Math.min(MAX_GIFT_COINS, Math.max(0, whole));
+};

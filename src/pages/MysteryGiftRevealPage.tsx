@@ -8,6 +8,7 @@ import { playStampSound } from "@/utils/sound";
 import PokeCoin from "@/components/PokeCoin";
 import { useAdventure } from "@/contexts/AdventureContext";
 import type { MysteryGiftPayload } from "@/utils/mysteryGifts";
+import { giftCoinsToShow } from "@/utils/mysteryGiftCode";
 
 /* THESIS — a mystery gift is a sealed envelope, not a loot box. It was
    written by hand, sealed with wax and left somewhere she'd find it; the
@@ -50,7 +51,7 @@ const MysteryGiftRevealPage = () => {
   const { refreshProfile } = useAdventure();
   /** What the card paid on top of its coupon. Read before the guard below so
    *  the hooks that follow run on every render, gift or not. */
-  const coinsPaid = Math.max(0, Math.floor(state?.payload?.coins ?? 0));
+  const coinsPaid = giftCoinsToShow(state?.payload?.coins);
 
   /** sealed → breaking (wax + flap) → open (ticket rising) → the envelope goes. */
   const [isBreaking, setIsBreaking] = useState(false);
