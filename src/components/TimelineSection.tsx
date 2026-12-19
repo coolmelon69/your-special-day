@@ -1587,7 +1587,7 @@ const [pendingReveal, setPendingReveal] = useState<{
                                   handleDeletePhoto(photo.id);
                                 }}
                                 disabled={deletingPhotoId === photo.id}
-                                className="absolute top-1 right-1 w-6 h-6 flex items-center justify-center bg-[hsl(0_70%_50%)] border-2 border-[hsl(0_60%_40%)] text-white hover:bg-[hsl(260_60%_75%)] transition-all opacity-0 group-hover:opacity-100 disabled:opacity-50 disabled:cursor-wait"
+                                className="absolute top-1 right-1 w-6 h-6 flex items-center justify-center bg-[hsl(0_70%_50%)] border-2 border-[hsl(0_60%_40%)] text-white hover:bg-[hsl(260_60%_75%)] transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-50 disabled:cursor-wait"
                                 title="Delete photo"
                               >
                                 {deletingPhotoId === photo.id ? (

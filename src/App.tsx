@@ -97,15 +97,23 @@ const SiteContent = ({
   onUnlock: () => void;
 }) => {
   const { siteLockEnabled } = useAdventure();
+  const location = useLocation();
   const locked = siteLockEnabled && passwordLocked;
 
+  // The nav sits outside the page's boundary, so one page crashing leaves the
+  // nav on screen and she can still get to every other page. The boundary
+  // clears itself on navigation; "Try again" remounts the page.
   return locked ? (
     <LockscreenPage onUnlock={onUnlock} />
   ) : (
-    <ErrorBoundary>
-      <NavigationBar />
-      <AnimatedRoutes />
-    </ErrorBoundary>
+    <>
+      <ErrorBoundary>
+        <NavigationBar />
+      </ErrorBoundary>
+      <ErrorBoundary resetKeys={[location.pathname]}>
+        <AnimatedRoutes />
+      </ErrorBoundary>
+    </>
   );
 };
 

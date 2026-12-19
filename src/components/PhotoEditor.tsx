@@ -6,6 +6,7 @@ import type { Photo, Sticker } from "@/components/TimelineSection";
 import { applyFilter, type FilterPreset, getAllFilters, getFilterName } from "@/utils/pixelFilters";
 import { applyFrame, type FramePreset, getAllFrames, getFrameName } from "@/utils/pixelFrames";
 import { createCanvasFromImage, canvasToDataURL } from "@/utils/photoProcessing";
+import { createLatestGate } from "@/utils/latestGate";
 import StickerPicker, { type StickerType, stickerComponents } from "./StickerPicker";
 import { Slider } from "@/components/ui/slider";
 import { useAdventure } from "@/contexts/AdventureContext";
@@ -170,7 +171,12 @@ const PhotoEditor = ({ photoSrc, checkpointId, onSave, onClose }: PhotoEditorPro
   /** True from Save until the save has finished; the editor can't close meanwhile. */
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [previewSrc, setPreviewSrc] = useState<string>(photoSrc);
+  /** Bumped after each drawn preview so the sticker overlay re-measures. It
+   *  used to hold a JPEG of the preview, encoded on every change and never shown. */
+  const [previewVersion, setPreviewVersion] = useState(0);
+  /** Drops a slow preview render that finishes after a newer one started, so
+   *  the canvas never steps back to an older filter or frame. */
+  const previewGate = useRef(createLatestGate()).current;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [selectedSticker, setSelectedSticker] = useState<Sticker | null>(null);
@@ -188,10 +194,17 @@ const PhotoEditor = ({ photoSrc, checkpointId, onSave, onClose }: PhotoEditorPro
     setFilterIntensity(100);
   }, [selectedFilter]);
 
-  // Render preview when filter, frame, stickers, or intensity change
+  // Render preview when filter, frame, or intensity change. Stickers aren't
+  // drawn on the canvas while editing (they live on the overlay), so moving one
+  // doesn't re-run the filter pipeline. A short wait means dragging the
+  // intensity slider renders once it settles, not on every step.
   useEffect(() => {
-    renderPreview();
-  }, [selectedFilter, filterIntensity, selectedFrame, stickers, photoSrc]);
+    const timer = window.setTimeout(() => {
+      void renderPreview();
+    }, 120);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedFilter, filterIntensity, selectedFrame, photoSrc]);
 
   // Update overlay when canvas size changes
   useEffect(() => {
@@ -226,9 +239,10 @@ const PhotoEditor = ({ photoSrc, checkpointId, onSave, onClose }: PhotoEditorPro
     return () => {
       resizeObserver.disconnect();
     };
-  }, [previewSrc]);
+  }, [previewVersion]);
 
   const renderPreview = async () => {
+    const token = previewGate.next();
     try {
       setIsProcessing(true);
       let canvas = await createCanvasFromImage(photoSrc);
@@ -250,8 +264,9 @@ const PhotoEditor = ({ photoSrc, checkpointId, onSave, onClose }: PhotoEditorPro
       // Don't draw stickers on canvas during editing - they're rendered on the overlay instead
       // Stickers will only be drawn on canvas when saving
 
-      const dataURL = canvasToDataURL(canvas);
-      setPreviewSrc(dataURL);
+      // A newer render started while this one ran: its result is out of date.
+      if (!previewGate.isLatest(token)) return;
+
       if (canvasRef.current) {
         const displayCtx = canvasRef.current.getContext("2d");
         if (displayCtx) {
@@ -260,10 +275,11 @@ const PhotoEditor = ({ photoSrc, checkpointId, onSave, onClose }: PhotoEditorPro
           displayCtx.drawImage(canvas, 0, 0);
         }
       }
+      setPreviewVersion((v) => v + 1);
     } catch (error) {
       console.error("Error rendering preview:", error);
     } finally {
-      setIsProcessing(false);
+      if (previewGate.isLatest(token)) setIsProcessing(false);
     }
   };
 

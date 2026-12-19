@@ -4,6 +4,7 @@ import { Check, Copy, X } from "lucide-react";
 import QRCode from "react-qr-code";
 import type { Coupon } from "./GiftCouponsSection";
 import { cn } from "@/lib/utils";
+import { FOCUSABLE_SELECTOR, nextTrapIndex } from "@/utils/focusTrap";
 
 /* The ticket, pulled out of the book and opened. Same material world as
    TicketVoucher: security stock, guilloché head, perforated counterfoil
@@ -67,7 +68,16 @@ const VoucherModal = ({
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  // Escape to close, scroll lock, and focus handoff while open.
+  // The latest isProcessing and onClose, read by the key handler below. They
+  // used to be the effect's dependencies, so every change (redeeming starts,
+  // the parent re-renders with a new onClose) ran the cleanup, which sent focus
+  // back to the page, and then pulled it into the dialog again.
+  const onCloseRef = useRef(onClose);
+  const isProcessingRef = useRef(isProcessing);
+  onCloseRef.current = onClose;
+  isProcessingRef.current = isProcessing;
+
+  // Escape to close, Tab kept inside, scroll lock, and focus handoff: once per open.
   useEffect(() => {
     if (!isOpen) return;
 
@@ -78,7 +88,19 @@ const VoucherModal = ({
     document.body.style.overflow = "hidden";
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isProcessing) onClose();
+      if (e.key === "Escape" && !isProcessingRef.current) {
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== "Tab" || !panelRef.current) return;
+      const focusable = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      );
+      const current = focusable.indexOf(document.activeElement as HTMLElement);
+      const target = nextTrapIndex(focusable.length, current, e.shiftKey);
+      if (target === null) return;
+      e.preventDefault();
+      focusable[target]?.focus();
     };
     window.addEventListener("keydown", onKeyDown);
 
@@ -87,7 +109,7 @@ const VoucherModal = ({
       document.body.style.overflow = previousOverflow;
       restoreFocusRef.current?.focus?.();
     };
-  }, [isOpen, isProcessing, onClose]);
+  }, [isOpen]);
 
   // Reset per-ticket UI state whenever a different ticket is opened.
   useEffect(() => {
@@ -161,14 +183,14 @@ const VoucherModal = ({
               onClick={onClose}
               disabled={isProcessing}
               aria-label="Close ticket"
-              className="absolute right-4 top-5 z-10 grid h-9 w-9 place-items-center rounded-full border border-[hsl(var(--stock-shade))] bg-[hsl(var(--stock))] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              className="absolute right-3 top-4 z-10 grid h-11 w-11 place-items-center rounded-full border border-[hsl(var(--stock-shade))] bg-[hsl(var(--stock))] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
               <X className="h-4 w-4" />
             </button>
 
             {/* ─── the ticket ─── */}
             <div className="relative flex-1 px-6 pb-8 pt-9 sm:px-9 sm:pb-10 sm:pt-11">
-              <header className="flex items-center gap-3 pr-11">
+              <header className="flex items-center gap-3 pr-14">
                 <span className="font-mono text-[11px] tracking-[0.16em] text-muted-foreground">
                   Nº {String(serial ?? coupon.id).padStart(3, "0")}
                 </span>

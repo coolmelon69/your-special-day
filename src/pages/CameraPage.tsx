@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Camera, Image as ImageIcon, AlertCircle, X, Trash2, ArrowLeft, Upload } from 'lucide-react';
 import { saveCameraPhoto, getUndevelopedPhotosCount, getAllCameraPhotos, deleteCameraPhoto, markCameraPhotoDeveloped, type CameraPhoto } from '@/utils/adminStorage';
@@ -10,17 +9,31 @@ import { syncCheckpointPhoto } from '@/utils/supabaseSync';
 import type { Photo } from '@/components/TimelineSection';
 import { toast } from 'sonner';
 import { openCamera, requestBackCamera } from '@/utils/cameraSession';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { isVideoFrameReady, isBlankCapture } from '@/utils/cameraCapture';
 
 const CameraPage = () => {
-  const navigate = useNavigate();
   const { itineraryState, upsertPhoto, user } = useAdventure();
   const [undevelopedCount, setUndevelopedCount] = useState(0);
   const [isCapturing, setIsCapturing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasSnapped, setHasSnapped] = useState(false);
+  /** Set once the video has a frame to draw. The shutter waits for it. */
+  const [cameraReady, setCameraReady] = useState(false);
   const [showGallery, setShowGallery] = useState(false);
   const [photos, setPhotos] = useState<CameraPhoto[]>([]);
   const [selectedPhoto, setSelectedPhoto] = useState<CameraPhoto | null>(null);
+  /** Photo waiting on "Delete this photo?". Deleting a roll photo can't be undone. */
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [showPromoteModal, setShowPromoteModal] = useState(false);
   const [selectedCheckpoint, setSelectedCheckpoint] = useState<string>('');
@@ -126,6 +139,11 @@ const CameraPage = () => {
 
   const handleCapture = async () => {
     if (!videoRef.current || error) return;
+    // Too early: the camera has no frame yet, and the capture would be blank.
+    if (!isVideoFrameReady(videoRef.current)) {
+      toast.error("Camera is still starting, try again in a moment");
+      return;
+    }
 
     setIsCapturing(true);
     setHasSnapped(true);
@@ -148,6 +166,10 @@ const CameraPage = () => {
       if (context) {
         context.drawImage(video, 0, 0);
         const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        if (isBlankCapture(dataUrl)) {
+          toast.error("That photo came out empty, try again");
+          return;
+        }
         
         await saveCameraPhoto(dataUrl);
         toast.success("Photo captured!");
@@ -188,6 +210,7 @@ const CameraPage = () => {
                 ref={videoRef} 
                 autoPlay 
                 playsInline 
+                onLoadedData={() => setCameraReady(true)}
                 className="w-full h-full object-cover" 
               />
               <div 
@@ -213,7 +236,7 @@ const CameraPage = () => {
           <Button
             size="lg"
             className="w-20 h-20 rounded-full bg-yellow-500 hover:bg-yellow-400 text-black shadow-[0_0_20px_rgba(234,179,8,0.3)] transition-transform active:scale-95 flex items-center justify-center"
-            disabled={isCapturing || !!error}
+            disabled={isCapturing || !!error || !cameraReady}
             onClick={handleCapture}
           >
             <Camera className="w-8 h-8" />
@@ -326,15 +349,18 @@ const CameraPage = () => {
           </div>
           <div className="absolute top-4 right-4 flex items-center gap-2">
             <button
-              onClick={(e) => { e.stopPropagation(); handleDeletePhoto(selectedPhoto.id); }}
-              className="flex items-center gap-2 px-3 py-2 bg-red-500/20 text-red-400 rounded-lg text-sm"
+              onClick={(e) => { e.stopPropagation(); setPendingDeleteId(selectedPhoto.id); }}
+              className="flex min-h-[44px] items-center gap-2 px-3 py-2 bg-red-500/20 text-red-400 rounded-lg text-sm"
             >
               <Trash2 className="w-4 h-4" />
               Delete
             </button>
+            {/* Closes the photo and goes back to the roll. It used to leave the
+                camera page for home. */}
             <button
-              onClick={(e) => { e.stopPropagation(); navigate('/'); }}
-              className="p-2 text-white/70 hover:text-white"
+              onClick={(e) => { e.stopPropagation(); setSelectedPhoto(null); }}
+              aria-label="Close photo"
+              className="grid h-11 w-11 place-items-center text-white/70 hover:text-white"
             >
               <X className="w-6 h-6" />
             </button>
@@ -351,6 +377,35 @@ const CameraPage = () => {
           </p>
         </div>
       )}
+
+      {/* Rendered here, not inside the viewer: React events bubble out of a
+          portal to its parent, and the viewer closes on any click. */}
+      <AlertDialog
+        open={pendingDeleteId !== null}
+        onOpenChange={(open) => { if (!open) setPendingDeleteId(null); }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this photo?</AlertDialogTitle>
+            <AlertDialogDescription>
+              It will be removed from your camera roll. This can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                const id = pendingDeleteId;
+                setPendingDeleteId(null);
+                if (id) void handleDeletePhoto(id);
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

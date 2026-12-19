@@ -465,14 +465,18 @@ const StampsPage = () => {
         <AnimatePresence>
           {selectedEvent && (
             <motion.div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4"
+              // Scrolls when the card is taller than the screen (small phones, a
+              // stop with photos). my-auto on the card centres it when it fits
+              // and lets it start at the top when it doesn't; items-center here
+              // pushed a tall card's top, and its close button, off screen.
+              className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain p-4"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
             >
               {/* Backdrop */}
               <div 
-                className="absolute inset-0 bg-[hsl(0_0%_0%)] bg-opacity-70"
+                className="fixed inset-0 bg-[hsl(0_0%_0%)] bg-opacity-70"
                 onClick={() => {
                   setSelectedEvent(null);
                   setLocationError(null);
@@ -481,7 +485,7 @@ const StampsPage = () => {
               
               {/* Modal */}
               <motion.div
-                className="relative w-full max-w-md"
+                className="relative my-auto w-full max-w-md"
                 initial={{ scale: 0.8, y: 20 }}
                 animate={{ scale: 1, y: 0 }}
                 exit={{ scale: 0.8, y: 20 }}
@@ -494,9 +498,10 @@ const StampsPage = () => {
                       setSelectedEvent(null);
                       setLocationError(null);
                     }}
-                    className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground hover:border-foreground transition-colors"
+                    aria-label="Close"
+                    className="absolute top-3 right-3 w-11 h-11 flex items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground hover:border-foreground transition-colors"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-5 h-5" />
                   </button>
 
                   {/* Content */}
@@ -619,7 +624,7 @@ const StampsPage = () => {
                                   handleDeletePhoto(photo.id);
                                 }}
                                 disabled={deletingPhotoId === photo.id}
-                                className="absolute top-1 right-1 w-6 h-6 flex items-center justify-center rounded-full bg-destructive text-destructive-foreground hover:brightness-110 transition-all opacity-0 group-hover:opacity-100 disabled:opacity-50 disabled:cursor-wait"
+                                className="absolute top-1 right-1 w-6 h-6 flex items-center justify-center rounded-full bg-destructive text-destructive-foreground hover:brightness-110 transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-50 disabled:cursor-wait"
                                 title="Delete photo"
                               >
                                 {deletingPhotoId === photo.id ? (

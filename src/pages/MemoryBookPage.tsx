@@ -360,7 +360,7 @@ const MemoryBookPage = () => {
                           <motion.button
                             onClick={(e) => { e.stopPropagation(); handleDeletePhoto(photo.id, false); }}
                             disabled={deletingPhotoId === photo.id}
-                            className="absolute top-2 left-2 z-10 bg-destructive text-destructive-foreground p-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed shadow-sm no-print"
+                            className="absolute top-2 left-2 z-10 bg-destructive text-destructive-foreground p-1.5 rounded-lg [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed shadow-sm no-print"
                             whileHover={{ scale: 1.1 }}
                             whileTap={{ scale: 0.9 }}
                             title="Delete photo"
