@@ -172,4 +172,5 @@ begin
 end $$;
 
 revoke all on function public.redeem_coupon(text, integer) from public;
+revoke all on function public.redeem_coupon(text, integer) from anon;
 grant execute on function public.redeem_coupon(text, integer) to authenticated;

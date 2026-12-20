@@ -46,4 +46,7 @@ $$;
 revoke all on function public.increment_ai_usage(uuid, date, integer) from public;
 revoke all on function public.increment_ai_usage(uuid, date, integer) from anon;
 revoke all on function public.increment_ai_usage(uuid, date, integer) from authenticated;
+-- Seal the table from direct client access too (Supabase grants new tables to
+-- anon/authenticated by default; only the service role should reach it).
+revoke all on table public.ai_usage from anon, authenticated;
 -- service_role keeps execute via its bypass; no grant needed.

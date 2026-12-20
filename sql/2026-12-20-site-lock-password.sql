@@ -108,3 +108,8 @@ grant execute on function public.verify_site_lock(text) to anon, authenticated;
 revoke all on function public.site_lock_is_set() from public;
 revoke all on function public.site_lock_is_set() from anon;
 grant execute on function public.site_lock_is_set() to authenticated;
+
+-- Seal the hash table from direct client access (RLS already blocks rows, but
+-- Supabase grants new tables to anon/authenticated by default). Only the
+-- SECURITY DEFINER functions above touch it.
+revoke all on table public.site_lock from anon, authenticated;
