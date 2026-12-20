@@ -4,6 +4,7 @@ import {
   CheckSquare,
   Gift,
   BookOpen,
+  BookHeart,
   Shield,
   LogIn,
   LogOut,
@@ -28,6 +29,7 @@ import { getCurrentUser, signOut, onAuthStateChange } from "@/utils/auth";
 import { isPairOwner, loadCouple } from "@/utils/couples";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { useShopOpen } from "@/hooks/useShopOpen";
+import { useDiaryUnread } from "@/hooks/useDiary";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import {
   DropdownMenu,
@@ -86,6 +88,9 @@ const NavigationBar = () => {
    *  entries are untouched — the shop closing is not a lockout. */
   const shopOpen = useShopOpen();
   const profileTabs = shopOpen ? PROFILE_TABS : PROFILE_TABS.filter((t) => t.tab !== "shop");
+  /** A rose dot on Diary when the partner has written since you last opened it.
+   *  Shared query key with the diary page, so this costs no extra round trip. */
+  const { hasUnread: diaryUnread } = useDiaryUnread();
 
   /** The pairing form lives on /trainer-card, so the prompt is a route, not a
    *  modal. Hidden once you're standing on that page — the form is already in
@@ -156,6 +161,7 @@ const NavigationBar = () => {
     { path: "/coupons", label: "Coupons", icon: Gift },
     { path: "/scan-qr", label: "Scan QR", icon: QrCode },
     { path: "/memory-book", label: "Memory Book", icon: BookOpen },
+    { path: "/diary", label: "Diary", icon: BookHeart },
     ...(trainerCardEnabled ? [{ path: "/trainer-card", label: "Profile", icon: IdCard }] : []),
     { path: "/cafes", label: "Cafés", icon: Coffee },
     ...(authenticated ? [{ path: "/admin", label: "Admin", icon: Shield }] : []),
@@ -197,6 +203,18 @@ const NavigationBar = () => {
                       without a pill or a dot the rest of the row would answer. */}
                   {item.accent && <Icon className="h-4 w-4" aria-hidden />}
                   {item.label}
+                  {/* Unread mark. Absolute, so it never shifts the set, and
+                      aria-hidden so the link's accessible name stays "Diary".
+                      The testid moves to the sheet's copy while the sheet is
+                      open — the dot is one thing, and only one of the two
+                      lists is the live one at a time. */}
+                  {item.path === "/diary" && diaryUnread && (
+                    <span
+                      data-testid={isMenuOpen ? undefined : "diary-unread-dot"}
+                      aria-hidden
+                      className="absolute -right-2.5 top-1 h-1.5 w-1.5 rounded-full bg-rose"
+                    />
+                  )}
                   {isActive && (
                     <motion.span
                       className="absolute inset-x-0 bottom-0 h-px bg-primary"
@@ -354,6 +372,13 @@ const NavigationBar = () => {
                               }`}
                             />
                             {item.label}
+                            {item.path === "/diary" && diaryUnread && (
+                              <span
+                                data-testid="diary-unread-dot"
+                                aria-hidden
+                                className="h-2 w-2 shrink-0 rounded-full bg-rose"
+                              />
+                            )}
                           </NavLink>
                         </SheetClose>
                       </li>
