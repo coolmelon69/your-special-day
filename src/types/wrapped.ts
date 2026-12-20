@@ -21,6 +21,7 @@ export interface Point {
 export interface StampLike {
   time: string;
   title: string;
+  stampKey?: string;
   checkedAt?: string | null;
   location?: Coord & { radius: number };
 }
