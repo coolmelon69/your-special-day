@@ -162,7 +162,7 @@ const MemoryBookPage = () => {
         // Only photos already in Storage have a cloud row worth updating; local-only captures
         // would push their whole data URL into the metadata table.
         if (user && photo.storageUrl) {
-          await syncCheckpointPhoto(filed);
+          if (await syncCheckpointPhoto(filed)) await upsertPhoto({ ...filed, cloudSynced: true });
         }
         developedIds.add(photo.id);
       }

@@ -121,11 +121,13 @@ const CameraPage = () => {
           storageUrl,
           timestamp: photo.timestamp,
           isDeveloped: true,
+          // Uploaded but no cloud row yet: a cloud reload keeps it and retries the row.
+          cloudSynced: storageUrl ? false : undefined,
         };
 
         await upsertPhoto(filed);
-        if (user && storageUrl) {
-          await syncCheckpointPhoto(filed);
+        if (user && storageUrl && (await syncCheckpointPhoto(filed))) {
+          await upsertPhoto({ ...filed, cloudSynced: true });
         }
         await markCameraPhotoDeveloped(photo.id);
       }

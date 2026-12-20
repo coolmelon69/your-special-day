@@ -239,6 +239,8 @@ const StampsPage = () => {
         id: photoId,
         timestamp,
         storageUrl,
+        // Uploaded but no cloud row yet: a cloud reload keeps it and retries the row.
+        cloudSynced: storageUrl ? false : undefined,
       };
 
       // Save locally with stable ID (upsert to avoid collisions)
@@ -247,7 +249,9 @@ const StampsPage = () => {
       // Sync photo metadata to Supabase for cross-device Memory Book
       if (user && storageUrl) {
         try {
-          await syncCheckpointPhoto(photoToSave);
+          if (await syncCheckpointPhoto(photoToSave)) {
+            await upsertPhoto({ ...photoToSave, cloudSynced: true });
+          }
         } catch (err) {
           console.warn("Failed to sync checkpoint photo metadata:", err);
         }

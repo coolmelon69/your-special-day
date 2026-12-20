@@ -193,6 +193,9 @@ export type Photo = {
   stickers?: Sticker[]; // Array of sticker overlays
   caption?: string;
   isDeveloped?: boolean;
+  /** True once the cloud row is known to exist; false when the upload worked
+   *  but the row failed. A cloud reload keeps a photo the cloud hasn't seen. */
+  cloudSynced?: boolean;
 };
 
 // Export types for use in other components
