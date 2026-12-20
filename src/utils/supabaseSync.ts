@@ -9,11 +9,9 @@ import { activeCheckpointKey, getActivePlanId } from "./activePlan";
 import { progressRowsForPlan } from "./datePlans";
 import { getSignedPhotoUrls, storagePathFromValue } from "./signedPhoto";
 
-export interface AchievementData {
-  redeemedCouponIds: number[];
-  achievementsUnlocked: string[];
-  achievementTimestamps: Record<string, number>;
-}
+export type { AchievementData } from "./achievementData";
+import type { AchievementData } from "./achievementData";
+import type { LoadOutcome, ServerRedeem, WriteOutcome } from "./couponRedemption";
 
 export type LoadResult<T> = { ok: true; data: T } | { ok: false };
 
@@ -729,6 +727,144 @@ export const loadCouponAchievements = async (): Promise<{
   }
 };
 
+const rowToAchievementData = (row: {
+  redeemed_coupon_ids?: number[] | null;
+  achievements_unlocked?: string[] | null;
+  achievement_timestamps?: Record<string, number> | null;
+}): AchievementData => ({
+  redeemedCouponIds: row.redeemed_coupon_ids || [],
+  achievementsUnlocked: row.achievements_unlocked || [],
+  achievementTimestamps: row.achievement_timestamps || {},
+});
+
+/**
+ * Load the caller's coupon row for a redeem. Unlike `loadCouponAchievements`,
+ * this tells "no row yet" (`ok: true, data: null`) apart from "the read
+ * failed" (`ok: false`), because a redeem must never write after a failed
+ * read. `version` is the row's raw `updated_at`, used to make the save
+ * conditional.
+ */
+export const loadCouponRowForRedeem = async (): Promise<LoadOutcome> => {
+  if (!isSupabaseAvailable() || !supabase) return { ok: false };
+
+  const scope = await currentScope();
+  if (!scope) return { ok: false };
+
+  try {
+    const { data, error } = await applyScope(
+      supabase.from("coupon_achievements").select("*"),
+      scope
+    ).maybeSingle();
+
+    if (error) {
+      console.error("Error loading coupon row for redeem:", error);
+      return { ok: false };
+    }
+    if (!data) return { ok: true, data: null };
+    if (typeof data.updated_at !== "string") return { ok: false };
+
+    return {
+      ok: true,
+      data: { data: rowToAchievementData(data), version: data.updated_at },
+    };
+  } catch (error) {
+    console.error("Error in loadCouponRowForRedeem:", error);
+    return { ok: false };
+  }
+};
+
+/**
+ * Save the coupon row only if nobody else has written it since we read it:
+ * an update that matches the `updated_at` we loaded, or an insert when there
+ * was no row. Zero rows updated, or a duplicate on insert, is a "conflict":
+ * the caller re-reads and adds its coupon to the newer list.
+ */
+export const saveCouponRowIfUnchanged = async (
+  next: AchievementData,
+  expectedVersion: string | null
+): Promise<WriteOutcome> => {
+  if (!isSupabaseAvailable() || !supabase) return "error";
+
+  const scope = await currentScope();
+  if (!scope) return "error";
+
+  const values = {
+    redeemed_coupon_ids: next.redeemedCouponIds,
+    achievements_unlocked: next.achievementsUnlocked,
+    achievement_timestamps: next.achievementTimestamps,
+    updated_at: new Date().toISOString(),
+  };
+
+  try {
+    if (expectedVersion === null) {
+      const { error } = await supabase
+        .from("coupon_achievements")
+        .insert({ ...scopeColumns(scope), ...values });
+      if (!error) return "ok";
+      // 23505: unique violation, so another device created the row first.
+      if (error.code === "23505") return "conflict";
+      console.error("Error creating coupon row:", error);
+      return "error";
+    }
+
+    const { data, error } = await applyScope(
+      supabase.from("coupon_achievements").update(values),
+      scope
+    )
+      .eq("updated_at", expectedVersion)
+      .select("updated_at");
+
+    if (error) {
+      console.error("Error saving coupon row:", error);
+      return "error";
+    }
+    return data && data.length > 0 ? "ok" : "conflict";
+  } catch (error) {
+    console.error("Error in saveCouponRowIfUnchanged:", error);
+    return "error";
+  }
+};
+
+/**
+ * Redeem through `redeem_coupon` (sql/2026-12-19-coupon-redeem.sql), which
+ * checks the coupon, takes its coin price and adds it to the list in one step.
+ * "missing" means that function isn't installed yet.
+ */
+export const callRedeemCouponRpc = async (
+  key: string,
+  totalCoupons: number
+): Promise<ServerRedeem> => {
+  if (!isSupabaseAvailable() || !supabase) return { status: "error" };
+
+  try {
+    const { data, error } = await supabase.rpc("redeem_coupon", {
+      p_coupon_key: key,
+      p_total_coupons: totalCoupons,
+    });
+
+    if (error) {
+      // 42883: undefined function; PGRST202: not in PostgREST's schema cache.
+      if (error.code === "42883" || error.code === "PGRST202") return { status: "missing" };
+      console.error("Error in redeem_coupon:", error);
+      return { status: "error" };
+    }
+
+    const status = data?.status;
+    if ((status === "redeemed" || status === "already") && data.data) {
+      return { status, data: rowToAchievementData({
+        redeemed_coupon_ids: data.data.redeemedCouponIds,
+        achievements_unlocked: data.data.achievementsUnlocked,
+        achievement_timestamps: data.data.achievementTimestamps,
+      }) };
+    }
+    if (status === "not_enough_coins" || status === "unknown_coupon") return { status };
+    return { status: "error" };
+  } catch (error) {
+    console.error("Error calling redeem_coupon:", error);
+    return { status: "error" };
+  }
+};
+
 /**
  * Merge local and remote achievement data
  * Uses last-write-wins strategy based on updated_at timestamp
@@ -1024,16 +1160,29 @@ export const syncCustomCoupons = async (
       required_stamps: coupon.requiredStamps,
       category: coupon.category || null,
       hidden: coupon.hidden ?? false,
+      price_coins: coupon.priceCoins && coupon.priceCoins > 0 ? coupon.priceCoins : 0,
       updated_at: new Date(coupon.updatedAt).toISOString(),
     }));
 
+    const upsertCoupons = (records: Array<Record<string, unknown>>) =>
+      supabase!
+        .from("custom_coupons")
+        .upsert(records, {
+          onConflict: scopeConflict(scope, "id"),
+        })
+        .select();
+
     // Use upsert to insert or update records
-    const { data, error } = await supabase
-      .from("custom_coupons")
-      .upsert(couponRecords, {
-        onConflict: scopeConflict(scope, "id"),
-      })
-      .select();
+    let { data, error } = await upsertCoupons(couponRecords);
+
+    // Before sql/2026-12-19-coupon-redeem.sql runs there is no price_coins
+    // column. Save everything else rather than failing the whole sync.
+    if (error && error.code === "PGRST204" && /price_coins/.test(error.message ?? "")) {
+      console.warn("custom_coupons.price_coins missing: run sql/2026-12-19-coupon-redeem.sql");
+      ({ data, error } = await upsertCoupons(
+        couponRecords.map(({ price_coins: _price, ...rest }) => rest)
+      ));
+    }
 
     if (error) {
       console.error("Error syncing custom coupons:", error);
@@ -1094,6 +1243,7 @@ export const loadCustomCoupons = async (): Promise<CustomCoupon[]> => {
       requiredStamps: record.required_stamps,
       category: record.category || undefined,
       hidden: record.hidden ?? false,
+      priceCoins: record.price_coins > 0 ? record.price_coins : undefined,
       createdAt: new Date(record.created_at).getTime(),
       updatedAt: new Date(record.updated_at).getTime(),
     }));
@@ -1142,6 +1292,7 @@ export const loadCustomCouponsResult = async (): Promise<LoadResult<CustomCoupon
             requiredStamps: record.required_stamps,
             category: record.category || undefined,
             hidden: record.hidden ?? false,
+            priceCoins: record.price_coins > 0 ? record.price_coins : undefined,
             createdAt: new Date(record.created_at).getTime(),
             updatedAt: new Date(record.updated_at).getTime(),
           }));
