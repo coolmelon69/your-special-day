@@ -20,6 +20,7 @@ import { currentScope } from "./supabaseSync";
 import { applyScope, scopeColumns, type Scope } from "./coupleScope";
 import { compressImage, dataURLtoBlob } from "./photoProcessing";
 import { MAX_PHOTOS, diaryPhotoPath, sortEntries, validateDraft } from "./diaryValidation";
+import { getSignedPhotoUrls } from "./signedPhoto";
 import type {
   DiaryEntry,
   DiaryEntryDraft,
@@ -133,12 +134,8 @@ const uploadPhoto = async (
       return null;
     }
 
-    const { data } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(path);
-    if (!data?.publicUrl) {
-      console.error("Failed to get public URL for diary photo:", path);
-      return null;
-    }
-    return data.publicUrl;
+    // Private bucket: store the object path, signed at render time.
+    return path;
   } catch (err) {
     console.error("Error in uploadPhoto:", err);
     return null;
@@ -265,7 +262,13 @@ export const listEntries = async (): Promise<DiaryEntry[]> => {
     if (rows.length === 0) return [];
 
     const reactions = await loadReactions(rows.map((row) => row.id));
-    return sortEntries(rows.map((row) => rowToEntry(row, reactions.get(row.id) ?? [])));
+    const entries = sortEntries(rows.map((row) => rowToEntry(row, reactions.get(row.id) ?? [])));
+    // Private bucket: sign each stored photo path (or old public URL) for viewing.
+    const flat = entries.flatMap((e) => e.photos);
+    const signed = await getSignedPhotoUrls(supabase, flat);
+    let k = 0;
+    for (const e of entries) e.photos = e.photos.map(() => signed[k++] ?? flat[k - 1]).filter((u): u is string => !!u);
+    return entries;
   } catch (err) {
     console.error("Error in listEntries:", err);
     return [];

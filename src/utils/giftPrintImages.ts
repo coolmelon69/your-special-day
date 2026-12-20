@@ -80,13 +80,10 @@ export const uploadGiftPrintImage = async (
       return null;
     }
 
-    const publicUrl = supabase.storage.from(BUCKET).getPublicUrl(path).data?.publicUrl;
-    if (!publicUrl) return null;
-
-    /* The path never changes, so a browser that has seen the old file will
-       keep showing it. The cache-buster is what makes a replacement visible
-       in the sheet preview straight away. */
-    return `${publicUrl}?v=${Date.now()}`;
+    /* Private bucket: store the object path. A fresh signed URL is produced on
+       read (see signedPhoto.ts), so a replacement shows straight away without a
+       cache-buster and nothing is public. */
+    return path;
   } catch (e) {
     console.error("Error uploading gift print image:", e);
     return null;

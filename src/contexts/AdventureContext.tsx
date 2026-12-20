@@ -24,6 +24,8 @@ import LinkPartner from "@/components/LinkPartner";
 import { buildJourney, pickActivePlan, withLegacyPlan, baseKeyForPlan, LEGACY_PLAN_ID, type DatePlan } from "@/utils/datePlans";
 import { loadDatePlans } from "@/utils/datePlansSync";
 import { getActivePlanId, setActivePlanId, activeCheckpointKey } from "@/utils/activePlan";
+import { getSignedPhotoUrl, storagePathFromValue } from "@/utils/signedPhoto";
+import { supabase as supabaseClient } from "@/utils/supabaseClient";
 import { changedStops, markSynced, mergeRemoteProgress } from "@/utils/progressSync";
 import { mergeCloudPhotos, photosToRetry } from "@/utils/photoMerge";
 import { nextProfile, profileGate, type ProfileRead } from "@/utils/profileLoad";
@@ -1268,6 +1270,20 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   const updateProfile = useCallback(
     async (patch: Partial<Omit<Profile, "userId" | "createdAt" | "items" | "coins" | "purchases">>): Promise<boolean> => {
       if (!user || !profile) return false;
+      // A new trainer photo arrives as an object path. Persist the path (never a
+      // signed, expiring URL), then show a freshly signed one in memory so the
+      // card updates at once without waiting for a reload.
+      if (patch.photoUrl !== undefined && patch.photoUrl !== null) {
+        const path = storagePathFromValue(patch.photoUrl) ?? patch.photoUrl;
+        const success = await saveProfile({ ...profile, ...patch, photoUrl: path });
+        if (success) {
+          const signed = await getSignedPhotoUrl(supabaseClient, path);
+          setProfile({ ...profile, ...patch, photoUrl: signed ?? patch.photoUrl });
+        } else {
+          console.error("Failed to update trainer profile");
+        }
+        return success;
+      }
       const next: Profile = { ...profile, ...patch };
       const success = await saveProfile(next);
       if (success) setProfile(next);
