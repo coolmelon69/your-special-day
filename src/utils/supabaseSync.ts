@@ -7,6 +7,7 @@ import type { CustomWrappedSlide, WrappedTemplateCopy } from "@/types/admin";
 import type { TrainerCardConfig } from "./trainerCard";
 import { activeCheckpointKey, getActivePlanId } from "./activePlan";
 import { progressRowsForPlan } from "./datePlans";
+import { getSignedPhotoUrls, storagePathFromValue } from "./signedPhoto";
 
 export interface AchievementData {
   redeemedCouponIds: number[];
@@ -108,6 +109,8 @@ export const syncCheckpointPhoto = async (photo: Photo): Promise<boolean> => {
     console.warn("No storageUrl/src available to sync checkpoint photo");
     return false;
   }
+  // Persist the object path, never a signed (expiring) or public URL.
+  const storageValue = storagePathFromValue(storageUrl) ?? storageUrl;
 
   try {
     const createdAtIso =
@@ -117,7 +120,7 @@ export const syncCheckpointPhoto = async (photo: Photo): Promise<boolean> => {
       ...scopeColumns(scope),
       photo_id: photo.id,
       checkpoint_id: photo.checkpointId,
-      storage_url: storageUrl,
+      storage_url: storageValue,
       caption: photo.caption || null,
       filter: photo.filter || null,
       frame: photo.frame || null,
@@ -173,16 +176,22 @@ export const loadCheckpointPhotos = async (): Promise<Photo[]> => {
       return [];
     }
 
-    return data.map((row: any) => {
-      const storageUrl = row.storage_url as string;
+    // stamp-photos is private: turn each stored path/old-public-URL into a
+    // short-lived signed URL the owner or partner can open. Falls back to the
+    // stored value while the bucket is still public during rollout.
+    const signed = await getSignedPhotoUrls(supabase, data.map((row: any) => row.storage_url as string));
+
+    return data.map((row: any, i: number) => {
+      const stored = row.storage_url as string;
+      const viewable = signed[i] ?? stored;
       const createdAt = row.created_at ? new Date(row.created_at).getTime() : Date.now();
 
       return {
         id: row.photo_id as string,
         checkpointId: row.checkpoint_id as string,
-        // For cross-device render, use the remote URL as `src` (MemoryBook can also prefer storageUrl).
-        src: storageUrl,
-        storageUrl,
+        // For cross-device render, use the signed remote URL as `src`.
+        src: viewable,
+        storageUrl: viewable,
         timestamp: createdAt,
         caption: row.caption || undefined,
         filter: row.filter || undefined,
@@ -223,18 +232,24 @@ export const loadCheckpointPhotosResult = async (): Promise<LoadResult<Photo[]>>
       return { ok: false };
     }
 
+    const signed =
+      !data || data.length === 0
+        ? []
+        : await getSignedPhotoUrls(supabase, data.map((row: any) => row.storage_url as string));
+
     const photos =
       !data || data.length === 0
         ? []
-        : data.map((row: any) => {
-            const storageUrl = row.storage_url as string;
+        : data.map((row: any, i: number) => {
+            const stored = row.storage_url as string;
+            const viewable = signed[i] ?? stored;
             const createdAt = row.created_at ? new Date(row.created_at).getTime() : Date.now();
 
             return {
               id: row.photo_id as string,
               checkpointId: row.checkpoint_id as string,
-              src: storageUrl,
-              storageUrl,
+              src: viewable,
+              storageUrl: viewable,
               timestamp: createdAt,
               caption: row.caption || undefined,
               filter: row.filter || undefined,
@@ -317,7 +332,7 @@ export const syncSingleStamp = async (
       is_active: stampItem.isActive,
       is_past: stampItem.isPast,
       checked_at: checkedAt,
-      image_url: stampItem.imageUrl || null, // Include image URL from Supabase Storage
+      image_url: (stampItem.imageUrl ? (storagePathFromValue(stampItem.imageUrl) ?? stampItem.imageUrl) : null), // object path, not a signed/public URL
       updated_at: now,
     };
 
@@ -378,7 +393,7 @@ export const syncStampsProgress = async (
       is_active: item.isActive,
       is_past: item.isPast,
       checked_at: item.isPast ? (item.checkedAt || now) : null, // Preserve existing checked_at or set to now if newly checked
-      image_url: item.imageUrl || null, // Include image URL from Supabase Storage
+      image_url: (item.imageUrl ? (storagePathFromValue(item.imageUrl) ?? item.imageUrl) : null), // object path, not a signed/public URL
       updated_at: now,
     }));
 
@@ -474,15 +489,17 @@ export const loadStampsProgressResult = async (
 
     console.log(`Loaded ${data.length} stamp records from Supabase:`, data.map(r => ({ key: r.stamp_key, isPast: r.is_past, isActive: r.is_active })));
 
+    // Sign each stored image path (or old public URL) for the owner/partner.
+    const signedImages = await getSignedPhotoUrls(supabase, data.map((record) => record.image_url as string | null));
     // Create a map of stamp_key -> stamp data from Supabase
     const supabaseStampsMap = new Map(
-      data.map((record) => [
+      data.map((record, i) => [
         record.stamp_key,
         {
           isActive: record.is_active,
           isPast: record.is_past,
           checkedAt: record.checked_at || null, // Include checked_at timestamp from database
-          imageUrl: record.image_url || null, // Include image URL from Supabase Storage
+          imageUrl: signedImages[i] ?? record.image_url ?? null, // signed URL for render
           updatedAt: new Date(record.updated_at).getTime(),
         },
       ])

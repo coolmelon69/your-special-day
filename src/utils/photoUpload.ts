@@ -61,18 +61,10 @@ export const uploadPhotoToStorage = async (
       return null;
     }
 
-    // Get public URL
-    const { data: urlData } = supabase.storage
-      .from(STORAGE_BUCKET)
-      .getPublicUrl(fileName);
-
-    if (!urlData?.publicUrl) {
-      console.error("Failed to get public URL for uploaded photo");
-      return null;
-    }
-
-    console.log(`Photo uploaded successfully: ${urlData.publicUrl}`);
-    return urlData.publicUrl;
+    // Private bucket: store the object path. It is turned into a short-lived
+    // signed URL at render time (see signedPhoto.ts), so nothing public leaks.
+    console.log(`Photo uploaded successfully: ${fileName}`);
+    return fileName;
   } catch (error) {
     console.error("Error in uploadPhotoToStorage:", error);
     return null;

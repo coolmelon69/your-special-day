@@ -4,6 +4,7 @@ import { prepareDataUrlForUpload } from "@/utils/imageUploadPrep";
 import { extensionFor } from "@/utils/uploadGuard";
 import type { Rarity } from "@/utils/pokeItems";
 import type { ProfileRead } from "@/utils/profileLoad";
+import { getSignedPhotoUrl } from "./signedPhoto";
 
 /** Trainer photos share the `stamp-photos` bucket the app already provisions —
  *  a second bucket would only be a second set of policies to keep in step. */
@@ -98,6 +99,9 @@ export const loadProfileResult = async (userId: string): Promise<ProfileRead<Pro
     }
     if (!data) return { ok: true, profile: null };
 
+    // Private bucket: sign the stored path (or old public URL) for viewing.
+    const signedPhotoUrl = await getSignedPhotoUrl(supabase, data.photo_url ?? null);
+
     return {
       ok: true,
       profile: {
@@ -107,7 +111,7 @@ export const loadProfileResult = async (userId: string): Promise<ProfileRead<Pro
         trainerName: data.trainer_name,
         avatarId: data.avatar_id,
         teamId: data.team_id ?? null,
-        photoUrl: data.photo_url ?? null,
+        photoUrl: signedPhotoUrl ?? data.photo_url ?? null,
         createdAt: data.created_at ?? null,
         items: parseItems(data.items),
         coins: typeof data.coins === "number" ? data.coins : 0,
@@ -336,7 +340,8 @@ export const uploadTrainerPhoto = async (dataURL: string): Promise<string | null
       return null;
     }
 
-    return supabase.storage.from(PHOTO_BUCKET).getPublicUrl(path).data?.publicUrl ?? null;
+    // Private bucket: store the path; signed for the owner/partner at render time.
+    return path;
   } catch (error) {
     console.error("Error uploading trainer photo:", error);
     return null;
