@@ -11,6 +11,7 @@ import { XP_WEIGHTS } from "@/utils/trainerCard";
 import { fetchItemDetails, type ItemDetails, type Drop } from "@/utils/pokeItems";
 import PokeStopRevealModal from "./PokeStopRevealModal";
 import { stampReason } from "@/utils/coinRewards";
+import { activeCheckpointKey } from "@/utils/activePlan";
 
 // Utility function to calculate distance between two coordinates (Haversine formula)
 const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
@@ -891,7 +892,7 @@ const [pendingReveal, setPendingReveal] = useState<{
   // Load photos for selected checkpoint
   useEffect(() => {
     if (selectedEvent) {
-      const checkpointId = `${selectedEvent.time}-${selectedEvent.title}`;
+      const checkpointId = activeCheckpointKey(selectedEvent);
       getPhotosByCheckpoint(checkpointId).then(setCheckpointPhotos);
     }
   }, [selectedEvent, getPhotosByCheckpoint]);
@@ -990,7 +991,7 @@ const [pendingReveal, setPendingReveal] = useState<{
     try {
       await addPhoto(photoData.checkpointId, photoData);
       if (selectedEvent) {
-        const checkpointId = `${selectedEvent.time}-${selectedEvent.title}`;
+        const checkpointId = activeCheckpointKey(selectedEvent);
         const photos = await getPhotosByCheckpoint(checkpointId);
         setCheckpointPhotos(photos);
       }
@@ -1010,7 +1011,7 @@ const [pendingReveal, setPendingReveal] = useState<{
       setDeletingPhotoId(photoId);
       await deletePhoto(photoId);
       if (selectedEvent) {
-        const checkpointId = `${selectedEvent.time}-${selectedEvent.title}`;
+        const checkpointId = activeCheckpointKey(selectedEvent);
         const photos = await getPhotosByCheckpoint(checkpointId);
         setCheckpointPhotos(photos);
       }
@@ -1049,7 +1050,7 @@ const [pendingReveal, setPendingReveal] = useState<{
     if (!item.location) {
       setLocationError(null);
       setPendingReveal({ eventIndex, variant: "coins", item: null, drop: null, coins: 0 });
-      claimReward(stampReason(`${item.time}-${item.title}`)).then((paid) => {
+      claimReward(stampReason(activeCheckpointKey(item))).then((paid) => {
         setPendingReveal((prev) =>
           prev && prev.eventIndex === eventIndex ? { ...prev, coins: paid } : prev,
         );
@@ -1084,7 +1085,7 @@ const [pendingReveal, setPendingReveal] = useState<{
 
       // The last checkpoint of the journey always drops a rare — see rollDrop.
       const isFinale = eventIndex === itineraryState.length - 1;
-      claimDrop(`${item.time}-${item.title}`, item.title, eventIndex, isFinale).then((drop) => {
+      claimDrop(activeCheckpointKey(item), item.title, eventIndex, isFinale).then((drop) => {
         setPendingReveal((prev) => (prev && prev.eventIndex === eventIndex ? { ...prev, drop, coins: drop.coins } : prev));
         fetchItemDetails(drop.slug).then((details) => {
           setPendingReveal((prev) => (prev && prev.eventIndex === eventIndex ? { ...prev, item: details } : prev));
@@ -1574,7 +1575,7 @@ const [pendingReveal, setPendingReveal] = useState<{
                                   handleDeletePhoto(photo.id);
                                 }}
                                 disabled={deletingPhotoId === photo.id}
-                                className="absolute top-1 right-1 w-6 h-6 flex items-center justify-center bg-[hsl(0_70%_50%)] border-2 border-[hsl(0_60%_40%)] text-white hover:bg-[hsl(260_60%_75%)] transition-all opacity-0 group-hover:opacity-100 disabled:opacity-50 disabled:cursor-wait"
+                                className="absolute top-1 right-1 w-6 h-6 flex items-center justify-center bg-[hsl(0_70%_50%)] border-2 border-[hsl(0_60%_40%)] text-white hover:bg-[hsl(260_60%_75%)] transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-50 disabled:cursor-wait"
                                 title="Delete photo"
                               >
                                 {deletingPhotoId === photo.id ? (
@@ -1682,7 +1683,7 @@ const [pendingReveal, setPendingReveal] = useState<{
       {selectedEvent && capturedPhotoSrc && (
         <PhotoEditor
           photoSrc={capturedPhotoSrc}
-          checkpointId={`${selectedEvent.time}-${selectedEvent.title}`}
+          checkpointId={activeCheckpointKey(selectedEvent)}
           onSave={handlePhotoSave}
           onClose={() => {
             setShowPhotoEditor(false);

@@ -8,7 +8,7 @@ import { HelmetProvider } from "react-helmet-async";
 import { AdventureProvider, useAdventure } from "@/contexts/AdventureContext";
 import NavigationBar from "@/components/NavigationBar";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import HomePage from "./pages/HomePage";
 import StampsPage from "./pages/StampsPage";
 import CouponsPage from "./pages/CouponsPage";
@@ -99,15 +99,23 @@ const SiteContent = ({
   onUnlock: () => void;
 }) => {
   const { siteLockEnabled } = useAdventure();
+  const location = useLocation();
   const locked = siteLockEnabled && passwordLocked;
 
+  // The nav sits outside the page's boundary, so one page crashing leaves the
+  // nav on screen and she can still get to every other page. The boundary
+  // clears itself on navigation; "Try again" remounts the page.
   return locked ? (
     <LockscreenPage onUnlock={onUnlock} />
   ) : (
-    <ErrorBoundary>
-      <NavigationBar />
-      <AnimatedRoutes />
-    </ErrorBoundary>
+    <>
+      <ErrorBoundary>
+        <NavigationBar />
+      </ErrorBoundary>
+      <ErrorBoundary resetKeys={[location.pathname]}>
+        <AnimatedRoutes />
+      </ErrorBoundary>
+    </>
   );
 };
 
@@ -140,14 +148,17 @@ const App = () => (
         <TooltipProvider>
           <Toaster />
           <Sonner />
-          <BrowserRouter
-            future={{
-              v7_startTransition: true,
-              v7_relativeSplatPath: true,
-            }}
-          >
-            <SiteGate />
-          </BrowserRouter>
+          {/* Honour the OS "reduce motion" setting for every framer-motion animation. */}
+          <MotionConfig reducedMotion="user">
+            <BrowserRouter
+              future={{
+                v7_startTransition: true,
+                v7_relativeSplatPath: true,
+              }}
+            >
+              <SiteGate />
+            </BrowserRouter>
+          </MotionConfig>
         </TooltipProvider>
       </QueryClientProvider>
     </HelmetProvider>

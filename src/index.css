@@ -1777,3 +1777,16 @@
     }
   }
 }
+
+/* iPhone zooms the page in when a focused field's text is under 16px, and the
+   login and editor fields were 14px. On touch screens no field drops under
+   16px, so nothing zooms; pinch zoom still works because the viewport tag is
+   left alone. !important because the fields set their size with utility
+   classes (text-sm), which outrank a plain element selector. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}

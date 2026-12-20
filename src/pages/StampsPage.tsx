@@ -26,6 +26,8 @@ import { fetchItemDetails, type ItemDetails, type Drop } from "@/utils/pokeItems
 import PokeStopRevealModal from "@/components/PokeStopRevealModal";
 import { stampReason } from "@/utils/coinRewards";
 import PokeStopMarker from "@/components/PokeStopMarker";
+import { activeCheckpointKey } from "@/utils/activePlan";
+import { toast } from "sonner";
 
 const StampsPage = () => {
   const location = useLocation();
@@ -98,7 +100,7 @@ const StampsPage = () => {
   // Load photos for selected checkpoint
   useEffect(() => {
     if (selectedEvent) {
-      const checkpointId = `${selectedEvent.time}-${selectedEvent.title}`;
+      const checkpointId = activeCheckpointKey(selectedEvent);
       getPhotosByCheckpoint(checkpointId).then(setCheckpointPhotos);
     }
   }, [selectedEvent, getPhotosByCheckpoint]);
@@ -121,9 +123,10 @@ const StampsPage = () => {
       return updated;
     });
 
+    let synced = false;
     try {
-      const success = await syncSingleStamp(updatedItem);
-      if (success) {
+      synced = await syncSingleStamp(updatedItem);
+      if (synced) {
         console.log(`Stamp ${updatedItem.title} synced successfully to Supabase`);
       } else {
         console.warn(`Failed to sync stamp ${updatedItem.title} to Supabase`);
@@ -133,6 +136,11 @@ const StampsPage = () => {
     }
 
     playStampSound();
+    // The stamp is kept on this phone either way, but say so when it didn't
+    // reach the shared journey, so it isn't mistaken for saved.
+    if (!synced && user) {
+      toast.error("Stamped on this phone, but it didn't save online. Check your connection and try again.");
+    }
   };
 
   const handleMarkAsDone = (eventIndex: number) => {
@@ -146,7 +154,7 @@ const StampsPage = () => {
     if (!item.location) {
       setLocationError(null);
       setPendingReveal({ eventIndex, variant: "coins", item: null, drop: null, coins: 0 });
-      claimReward(stampReason(`${item.time}-${item.title}`)).then((paid) => {
+      claimReward(stampReason(activeCheckpointKey(item))).then((paid) => {
         setPendingReveal((prev) =>
           prev && prev.eventIndex === eventIndex ? { ...prev, coins: paid } : prev,
         );
@@ -179,7 +187,7 @@ const StampsPage = () => {
 
       // The last checkpoint of the journey always drops a rare — see rollDrop.
       const isFinale = eventIndex === itineraryState.length - 1;
-      claimDrop(`${item.time}-${item.title}`, item.title, eventIndex, isFinale).then((drop) => {
+      claimDrop(activeCheckpointKey(item), item.title, eventIndex, isFinale).then((drop) => {
         setPendingReveal((prev) => (prev && prev.eventIndex === eventIndex ? { ...prev, drop, coins: drop.coins } : prev));
         fetchItemDetails(drop.slug).then((details) => {
           setPendingReveal((prev) => (prev && prev.eventIndex === eventIndex ? { ...prev, item: details } : prev));
@@ -278,7 +286,7 @@ const StampsPage = () => {
       }
       
       if (selectedEvent) {
-        const checkpointId = `${selectedEvent.time}-${selectedEvent.title}`;
+        const checkpointId = activeCheckpointKey(selectedEvent);
         const photos = await getPhotosByCheckpoint(checkpointId);
         setCheckpointPhotos(photos);
       }
@@ -298,7 +306,7 @@ const StampsPage = () => {
       setDeletingPhotoId(photoId);
       await deletePhoto(photoId);
       if (selectedEvent) {
-        const checkpointId = `${selectedEvent.time}-${selectedEvent.title}`;
+        const checkpointId = activeCheckpointKey(selectedEvent);
         const photos = await getPhotosByCheckpoint(checkpointId);
         setCheckpointPhotos(photos);
       }
@@ -445,14 +453,18 @@ const StampsPage = () => {
         <AnimatePresence>
           {selectedEvent && (
             <motion.div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4"
+              // Scrolls when the card is taller than the screen (small phones, a
+              // stop with photos). my-auto on the card centres it when it fits
+              // and lets it start at the top when it doesn't; items-center here
+              // pushed a tall card's top, and its close button, off screen.
+              className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain p-4"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
             >
               {/* Backdrop */}
               <div 
-                className="absolute inset-0 bg-[hsl(0_0%_0%)] bg-opacity-70"
+                className="fixed inset-0 bg-[hsl(0_0%_0%)] bg-opacity-70"
                 onClick={() => {
                   setSelectedEvent(null);
                   setLocationError(null);
@@ -461,7 +473,7 @@ const StampsPage = () => {
               
               {/* Modal */}
               <motion.div
-                className="relative w-full max-w-md"
+                className="relative my-auto w-full max-w-md"
                 initial={{ scale: 0.8, y: 20 }}
                 animate={{ scale: 1, y: 0 }}
                 exit={{ scale: 0.8, y: 20 }}
@@ -474,9 +486,10 @@ const StampsPage = () => {
                       setSelectedEvent(null);
                       setLocationError(null);
                     }}
-                    className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground hover:border-foreground transition-colors"
+                    aria-label="Close"
+                    className="absolute top-3 right-3 w-11 h-11 flex items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground hover:border-foreground transition-colors"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-5 h-5" />
                   </button>
 
                   {/* Content */}
@@ -599,7 +612,7 @@ const StampsPage = () => {
                                   handleDeletePhoto(photo.id);
                                 }}
                                 disabled={deletingPhotoId === photo.id}
-                                className="absolute top-1 right-1 w-6 h-6 flex items-center justify-center rounded-full bg-destructive text-destructive-foreground hover:brightness-110 transition-all opacity-0 group-hover:opacity-100 disabled:opacity-50 disabled:cursor-wait"
+                                className="absolute top-1 right-1 w-6 h-6 flex items-center justify-center rounded-full bg-destructive text-destructive-foreground hover:brightness-110 transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-50 disabled:cursor-wait"
                                 title="Delete photo"
                               >
                                 {deletingPhotoId === photo.id ? (
@@ -738,7 +751,7 @@ const StampsPage = () => {
         {selectedEvent && capturedPhotoSrc && (
           <PhotoEditor
             photoSrc={capturedPhotoSrc}
-            checkpointId={`${selectedEvent.time}-${selectedEvent.title}`}
+            checkpointId={activeCheckpointKey(selectedEvent)}
             onSave={handlePhotoSave}
             onClose={() => {
               setShowPhotoEditor(false);

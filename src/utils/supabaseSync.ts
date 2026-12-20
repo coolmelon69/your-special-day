@@ -5,6 +5,8 @@ import type { Photo } from "@/components/TimelineSection";
 import type { CustomStamp, CustomCoupon, AdminSettings } from "@/types/admin";
 import type { CustomWrappedSlide, WrappedTemplateCopy } from "@/types/admin";
 import type { TrainerCardConfig } from "./trainerCard";
+import { activeCheckpointKey, getActivePlanId } from "./activePlan";
+import { progressRowsForPlan } from "./datePlans";
 
 export interface AchievementData {
   redeemedCouponIds: number[];
@@ -311,7 +313,7 @@ export const syncSingleStamp = async (
 
     const stampRecord = {
       ...scopeColumns(scope),
-      stamp_key: `${stampItem.time}-${stampItem.title}`,
+      stamp_key: activeCheckpointKey(stampItem),
       is_active: stampItem.isActive,
       is_past: stampItem.isPast,
       checked_at: checkedAt,
@@ -372,7 +374,7 @@ export const syncStampsProgress = async (
     // Convert itineraryState to individual stamp records
     const stampRecords = itineraryState.map((item) => ({
       ...scopeColumns(scope),
-      stamp_key: `${item.time}-${item.title}`,
+      stamp_key: activeCheckpointKey(item),
       is_active: item.isActive,
       is_past: item.isPast,
       checked_at: item.isPast ? (item.checkedAt || now) : null, // Preserve existing checked_at or set to now if newly checked
@@ -487,7 +489,8 @@ export const loadStampsProgress = async (
     // Merge base itinerary with Supabase data
     // Use Supabase data if it exists (last-write-wins based on updated_at)
     const mergedItinerary = baseItinerary.map((item) => {
-      const stampKey = `${item.time}-${item.title}`;
+      // Keyed by the live date plan, so another plan's progress never leaks in.
+      const stampKey = activeCheckpointKey(item);
       const supabaseData = supabaseStampsMap.get(stampKey);
 
       if (supabaseData) {
@@ -540,17 +543,34 @@ export const resetStamp = async (stampKey: string): Promise<boolean> => {
   }
 };
 
-/** Un-collect every stamp for the current user. */
-export const resetAllStamps = async (): Promise<boolean> => {
+/**
+ * Un-collect every stamp in one date plan (the live one by default). Other
+ * plans keep their progress, so an old plan's history survives a reset.
+ */
+export const resetAllStamps = async (planId: string = getActivePlanId()): Promise<boolean> => {
   if (!isSupabaseAvailable() || !supabase) return false;
   const scope = await currentScope();
   if (!scope) return false;
 
   try {
+    const { data: rows, error: readError } = await applyScope(
+      supabase.from("stamps_progress").select("stamp_key"),
+      scope
+    ).limit(5000);
+    if (readError) {
+      console.error("Error reading stamps before reset:", readError);
+      return false;
+    }
+    const keys = progressRowsForPlan((rows ?? []) as { stamp_key: string }[], { id: planId }).map(
+      (r) => r.stamp_key
+    );
+    if (keys.length === 0) return true;
+
     const { error } = await applyScope(
       supabase
         .from("stamps_progress")
-        .update({ is_past: false, checked_at: null, image_url: null, updated_at: new Date().toISOString() }),
+        .update({ is_past: false, checked_at: null, image_url: null, updated_at: new Date().toISOString() })
+        .in("stamp_key", keys),
       scope
     );
 

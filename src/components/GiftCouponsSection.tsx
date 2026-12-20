@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Lock, Trophy, Heart, Compass } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { ItineraryItem } from "./TimelineSection";
 import TicketVoucher from "./TicketVoucher";
 import GiftClaimSlip from "./GiftClaimSlip";
@@ -8,6 +9,7 @@ import VoucherModal, { FINE_PRINT } from "./VoucherModal";
 import { DisplayHeading } from "@/components/editorial";
 import { cn } from "@/lib/utils";
 import { useAdventure } from "@/contexts/AdventureContext";
+import { redeemErrorMessage } from "@/utils/couponMessages";
 import {
   loadCouponAchievements,
   subscribeToCouponAchievements,
@@ -334,7 +336,8 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
 
   const handleRedeem = async (id: number): Promise<boolean> => {
     if (!user) {
-      setRedeemError("The magic had a hiccup, try again!");
+      // Signed out is not a hiccup, and trying again can't fix it.
+      setRedeemError(redeemErrorMessage("signed-out"));
       return false;
     }
     if (processingCouponId != null) return false;
@@ -345,7 +348,7 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
       const result = await redeemCoupon(id, coupons.length, achievementData);
 
       if (result.status === "error") {
-        setRedeemError("The magic had a hiccup, try again!");
+        setRedeemError(redeemErrorMessage("failed"));
         return false;
       }
 
@@ -536,12 +539,12 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
           <p className="mb-8 mt-4 text-lg text-muted-foreground">
             Every stamp you press prints one more ticket into the book.
           </p>
-          <a
-            href="/stamps"
+          <Link
+            to="/stamps"
             className="inline-flex items-center justify-center rounded-[10px] border border-primary bg-primary px-5 py-3 font-medium text-primary-foreground transition-all hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             Back to your stamps
-          </a>
+          </Link>
         </motion.div>
       </div>
     </section>

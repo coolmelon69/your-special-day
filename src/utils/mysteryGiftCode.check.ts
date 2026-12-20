@@ -18,6 +18,8 @@ import {
   giftQRValue,
   extractGiftCode,
   giftKey,
+  MAX_GIFT_COINS,
+  giftCoinsToShow,
 } from "./mysteryGiftCode.ts";
 
 // ---- generation ----
@@ -94,5 +96,14 @@ assert.equal(extractGiftCode("   "), null, "whitespace is not a code");
 const ids = codes.slice(0, 5000).map((c) => giftKey(c));
 assert.equal(new Set(ids).size, ids.length, "distinct gifts key distinctly");
 assert.ok(giftKey("abc").startsWith("gift:"), "gift keys stay clear of custom-coupon uuids");
+
+// The reveal must never show more coins than claim_mystery_gift pays.
+assert.equal(MAX_GIFT_COINS, 500, "the cap matches the database's");
+assert.equal(giftCoinsToShow(5000), 500, "an over-authored gift shows the cap");
+assert.equal(giftCoinsToShow(120), 120, "a normal gift shows its coins");
+assert.equal(giftCoinsToShow(12.9), 12, "coins are whole");
+assert.equal(giftCoinsToShow(-5), 0, "never negative");
+assert.equal(giftCoinsToShow(undefined), 0, "coupon-only gifts show none");
+assert.equal(giftCoinsToShow(Number.NaN), 0, "junk shows none");
 
 console.log("mysteryGiftCode.check.ts: all assertions passed");

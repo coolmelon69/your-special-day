@@ -26,6 +26,7 @@ import { isAuthenticated, isSiteUnlocked } from "@/utils/adminAuth";
 import { hasSiteAccess } from "@/utils/siteAccess";
 import AuthModal from "./AuthModal";
 import { getCurrentUser, signOut, onAuthStateChange } from "@/utils/auth";
+import { isPairOwner, loadCouple } from "@/utils/couples";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { useShopOpen } from "@/hooks/useShopOpen";
 import { useDiaryUnread } from "@/hooks/useDiary";
@@ -115,6 +116,29 @@ const NavigationBar = () => {
       unsubscribe();
     };
   }, []);
+
+  // Only the couple's owner gets the Admin entry in the account menu. A solo
+  // account (no couple yet) runs its own journey, so it keeps the entry.
+  // Menu visibility only: the admin RPCs check ownership server-side.
+  const [isOwner, setIsOwner] = useState(false);
+  useEffect(() => {
+    if (!user) {
+      setIsOwner(false);
+      return;
+    }
+    let cancelled = false;
+    loadCouple()
+      .then((couple) => (couple ? isPairOwner() : true))
+      .then((owner) => {
+        if (!cancelled) setIsOwner(owner);
+      })
+      .catch(() => {
+        if (!cancelled) setIsOwner(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -207,17 +231,19 @@ const NavigationBar = () => {
           <div className="flex items-center gap-2">
             {user ? (
               <DropdownMenu>
-                <DropdownMenuTrigger className={CHROME_BUTTON}>
-                  <User className="h-4 w-4" />
+                <DropdownMenuTrigger className={CHROME_BUTTON} aria-label="Account menu">
+                  <User className="h-4 w-4" aria-hidden />
                   <span className="hidden max-w-[140px] truncate sm:inline">
                     {user.email || "Account"}
                   </span>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-[180px]">
-                  <DropdownMenuItem onSelect={() => navigate("/admin")}>
-                    <Shield className="mr-2 h-4 w-4" />
-                    Admin
-                  </DropdownMenuItem>
+                  {isOwner && (
+                    <DropdownMenuItem onSelect={() => navigate("/admin")}>
+                      <Shield className="mr-2 h-4 w-4" />
+                      Admin
+                    </DropdownMenuItem>
+                  )}
                   <DropdownMenuItem
                     onSelect={(e) => {
                       e.preventDefault();

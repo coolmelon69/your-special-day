@@ -38,6 +38,7 @@ import { useAdventure } from "@/contexts/AdventureContext";
 import { stampKeyOf, type TrainerCardConfig } from "@/utils/trainerCard";
 import { syncTrainerCardConfig } from "@/utils/supabaseSync";
 import { Pill } from "@/components/editorial";
+import { LEGACY_PLAN_ID, planProgressKey, setPlanStops, type DatePlan } from "@/utils/datePlans";
 
 const AVAILABLE_SPRITES = Object.keys(sprites);
 
@@ -246,7 +247,16 @@ function SortableStampRow({
   );
 }
 
-const StampsManager = () => {
+type StampsManagerProps = {
+  /** The date plan whose stops, order and visibility this list edits.
+   *  The original plan (or none) edits the shared admin settings, as before. */
+  plan?: DatePlan | null;
+  /** Called after a plan's stops change, with the saved plan. */
+  onPlanChange?: (plan: DatePlan) => Promise<void> | void;
+};
+
+const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) => {
+  const isLegacyPlan = !plan || plan.id === LEGACY_PLAN_ID;
   const { trainerConfig, setTrainerConfig } = useAdventure();
   /** Input text per stamp key while typing; committed to the config on blur. */
   const [xpDraft, setXpDraft] = useState<Record<string, string>>({});
@@ -255,6 +265,8 @@ const StampsManager = () => {
   const [stamps, setStamps] = useState<CustomStamp[]>([]);
   const [disabledDefaultStamps, setDisabledDefaultStamps] = useState<string[]>([]);
   const [stampOrder, setStampOrder] = useState<string[]>([]);
+  /** "custom:<id>" stops this plan leaves out (only for plans other than the original). */
+  const [excludedStops, setExcludedStops] = useState<string[]>([]);
   const [activeStampId, setActiveStampId] = useState<string | null>(null);
   const [editingStamp, setEditingStamp] = useState<CustomStamp | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -276,7 +288,15 @@ const StampsManager = () => {
 
   useEffect(() => {
     loadData();
-  }, []);
+    // Reload when the admin switches which plan they're editing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan?.id]);
+
+  /** Save a change to this plan's stops (plans other than the original). */
+  const savePlanStops = async (stops: { stopOrder?: string[]; disabledDefaults?: string[]; excludedStops?: string[] }) => {
+    if (!plan || isLegacyPlan) return;
+    await onPlanChange?.(setPlanStops(plan, stops));
+  };
 
   // Adopt the config once it arrives from Supabase, without stomping on
   // whatever the admin is mid-way through typing.
@@ -332,8 +352,15 @@ const StampsManager = () => {
       
       // Update UI immediately with local data
       setStamps(loadedStamps);
-      setDisabledDefaultStamps(settings.disabledDefaultStamps || []);
-      setStampOrder(settings.stampOrder ?? []);
+      if (isLegacyPlan) {
+        setDisabledDefaultStamps(settings.disabledDefaultStamps || []);
+        setStampOrder(settings.stampOrder ?? []);
+        setExcludedStops([]);
+      } else {
+        setDisabledDefaultStamps(plan.disabledDefaults);
+        setStampOrder(plan.stopOrder);
+        setExcludedStops(plan.excludedStops ?? []);
+      }
       setIsLoading(false);
       
       // Background sync from Supabase (non-blocking)
@@ -350,7 +377,7 @@ const StampsManager = () => {
           
           // Also refresh global visibility settings in background
           // Global settings apply to all users, not per-user
-          const globalSettings = await loadGlobalAdminSettings();
+          const globalSettings = isLegacyPlan ? await loadGlobalAdminSettings() : null;
           if (globalSettings) {
             setDisabledDefaultStamps(globalSettings.disabledDefaultStamps || []);
           }
@@ -362,7 +389,7 @@ const StampsManager = () => {
         // Even if user is not logged in, try to load global settings
         // (they're public and don't require auth)
         try {
-          const globalSettings = await loadGlobalAdminSettings();
+          const globalSettings = isLegacyPlan ? await loadGlobalAdminSettings() : null;
           if (globalSettings) {
             setDisabledDefaultStamps(globalSettings.disabledDefaultStamps || []);
           }
@@ -382,6 +409,25 @@ const StampsManager = () => {
      carries `hidden` on the row itself. The row hands back the item and gets
      the right write. */
   const handleToggleVisibility = async (item: StampListItem) => {
+    if (!isLegacyPlan) {
+      // In a saved plan, hiding only leaves the stop out of this plan.
+      if (item.type === "custom") {
+        const ref = `custom:${item.stamp.id}`;
+        const next = excludedStops.includes(ref)
+          ? excludedStops.filter((r) => r !== ref)
+          : [...excludedStops, ref];
+        setExcludedStops(next);
+        await savePlanStops({ excludedStops: next });
+      } else {
+        const title = item.stamp.title;
+        const next = disabledDefaultStamps.includes(title)
+          ? disabledDefaultStamps.filter((t) => t !== title)
+          : [...disabledDefaultStamps, title];
+        setDisabledDefaultStamps(next);
+        await savePlanStops({ disabledDefaults: next });
+      }
+      return;
+    }
     if (item.type === "custom") {
       const stamp = item.stamp;
       const next = !stamp.hidden;
@@ -484,7 +530,7 @@ const StampsManager = () => {
   };
 
   const handleReset = async (item: StampListItem) => {
-    const stampKey = `${item.stamp.time}-${item.stamp.title}`;
+    const stampKey = planProgressKey(plan ?? { id: LEGACY_PLAN_ID }, item.stamp);
     if (!window.confirm(`Reset "${item.stamp.title}" so it's marked as uncollected?`)) {
       return;
     }
@@ -493,10 +539,10 @@ const StampsManager = () => {
   };
 
   const handleResetAll = async () => {
-    if (!window.confirm("Reset all stamps so none of them are marked as collected?")) {
+    if (!window.confirm(`Reset all stamps in "${plan?.name ?? "this plan"}" so none of them are marked as collected?`)) {
       return;
     }
-    const ok = await resetAllStamps();
+    const ok = await resetAllStamps(plan?.id ?? LEGACY_PLAN_ID);
     if (!ok) alert("Failed to reset stamps. Please try again.");
   };
 
@@ -520,7 +566,11 @@ const StampsManager = () => {
     const reordered = arrayMove(ordered, oldIndex, newIndex);
     const newStampOrder = reordered.map((i) => i.id);
     setStampOrder(newStampOrder);
-    await updateAdminSettings({ stampOrder: newStampOrder });
+    if (isLegacyPlan) {
+      await updateAdminSettings({ stampOrder: newStampOrder });
+    } else {
+      await savePlanStops({ stopOrder: newStampOrder });
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -597,7 +647,7 @@ const StampsManager = () => {
   const isItemHidden = (item: StampListItem) =>
     item.type === "default"
       ? disabledDefaultStamps.includes(item.stamp.title)
-      : Boolean(item.stamp.hidden);
+      : Boolean(item.stamp.hidden) || excludedStops.includes(`custom:${item.stamp.id}`);
   const hiddenCount = orderedItems.filter(isItemHidden).length;
   const totalStampsCount = orderedItems.length - hiddenCount;
 

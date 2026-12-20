@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Camera, Upload, X, AlertCircle } from "lucide-react";
 import { compressImage } from "@/utils/photoProcessing";
+import { isVideoFrameReady, isBlankCapture } from "@/utils/cameraCapture";
 
 interface PhotoCaptureModalProps {
   isOpen: boolean;
@@ -67,6 +68,11 @@ const PhotoCaptureModal = ({
 
   const handleCapture = async () => {
     if (mode === "camera" && videoRef.current) {
+      // Too early: no frame yet, so the capture would be a blank image.
+      if (!isVideoFrameReady(videoRef.current)) {
+        setError("Camera is still starting. Try again in a moment.");
+        return;
+      }
       try {
         setIsCapturing(true);
         const video = videoRef.current;
@@ -79,6 +85,10 @@ const PhotoCaptureModal = ({
         }
         ctx.drawImage(video, 0, 0);
         const dataURL = canvas.toDataURL("image/jpeg", 0.9);
+        if (isBlankCapture(dataURL)) {
+          setError("That photo came out empty. Please try again.");
+          return;
+        }
         onCapture(dataURL);
         stopCamera();
         onClose();
