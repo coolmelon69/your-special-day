@@ -434,18 +434,20 @@ export const syncStampsProgress = async (
  * Returns merged itineraryState with Supabase data taking precedence (last-write-wins)
  * @param baseItinerary - The base itinerary to merge with
  */
-export const loadStampsProgress = async (
+export const loadStampsProgressResult = async (
   baseItinerary: ItineraryItem[]
-): Promise<ItineraryItem[]> => {
+): Promise<LoadResult<ItineraryItem[]>> => {
   if (!isSupabaseAvailable() || !supabase) {
-    return baseItinerary;
+    return { ok: true, data: baseItinerary };
   }
 
   // Get current scope (couple-wide when linked, solo otherwise)
   const scope = await currentScope();
   if (!scope) {
-    console.warn("User must be authenticated to load stamps");
-    return baseItinerary;
+    // No scope: signed out, or no signal to read the profile. Either way the
+    // progress is unknown, which is not the same as "nothing collected".
+    console.warn("Could not resolve scope to load stamps");
+    return { ok: false };
   }
 
   try {
@@ -462,12 +464,12 @@ export const loadStampsProgress = async (
 
     if (error) {
       console.error("Error loading stamps progress:", error);
-      return baseItinerary;
+      return { ok: false };
     }
 
     if (!data || data.length === 0) {
       console.log("No stamps found in Supabase for user, using base itinerary");
-      return baseItinerary;
+      return { ok: true, data: baseItinerary };
     }
 
     console.log(`Loaded ${data.length} stamp records from Supabase:`, data.map(r => ({ key: r.stamp_key, isPast: r.is_past, isActive: r.is_active })));
@@ -510,11 +512,21 @@ export const loadStampsProgress = async (
     const completedCount = mergedItinerary.filter(item => item.isPast).length;
     console.log(`Merged itinerary: ${completedCount} completed stamps out of ${mergedItinerary.length} total`);
 
-    return mergedItinerary;
+    return { ok: true, data: mergedItinerary };
   } catch (error) {
     console.error("Error in loadStampsProgress:", error);
-    return baseItinerary;
+    return { ok: false };
   }
+};
+
+/**
+ * Load stamps progress, falling back to the plain itinerary when it can't be
+ * read. Prefer loadStampsProgressResult where a failed read must not wipe
+ * what's on screen (weak signal mode).
+ */
+export const loadStampsProgress = async (baseItinerary: ItineraryItem[]): Promise<ItineraryItem[]> => {
+  const result = await loadStampsProgressResult(baseItinerary);
+  return result.ok ? result.data : baseItinerary;
 };
 
 /** Un-collect a single stamp, as if never checked. */
