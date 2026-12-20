@@ -26,7 +26,7 @@ import {
   type ItemSku,
   type ShelfTier,
 } from "@/utils/itemShop";
-import { actionFor, loadSpicyRevealed } from "@/utils/itemActions";
+import { actionFor, loadSpicyRevealed, resolveAction } from "@/utils/itemActions";
 import { loadItemShop, type ItemShopConfig } from "@/utils/itemShopConfig";
 import { fetchItemDetails, type ItemDetails } from "@/utils/pokeItems";
 import { qtyOf, type BuyItemResult, type OwnedItem } from "@/utils/profile";
@@ -246,7 +246,7 @@ const ShopTab = ({
   const supplyOf = (slug: string): number | null => shopConfig?.[slug]?.stock ?? null;
   const isSoldOut = (slug: string) => supplyOf(slug) === 0;
   /** The admin's promise for this item, or the one written in `itemActions.ts`. */
-  const promiseFor = (slug: string) => shopConfig?.[slug]?.action?.trim() || actionFor(slug)?.action || null;
+  const promiseFor = (slug: string) => resolveAction(slug, shopConfig)?.action ?? null;
   // Rotating the phone changes how many pages there are. Clamp rather than
   // remap: four pages become three, and landing on the last one is close enough
   // to where she was that hunting for the exact tile isn't worth the state.
