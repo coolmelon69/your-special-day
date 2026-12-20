@@ -13,6 +13,7 @@ import HomePage from "./pages/HomePage";
 import StampsPage from "./pages/StampsPage";
 import CouponsPage from "./pages/CouponsPage";
 import MemoryBookPage from "./pages/MemoryBookPage";
+import DiaryPage from "./pages/DiaryPage";
 import WrappedPage from "./pages/WrappedPage";
 import AdminLoginPage from "./pages/AdminLoginPage";
 import AdminPanelPage from "./pages/AdminPanelPage";
@@ -66,6 +67,7 @@ const AnimatedRoutes = () => {
         <Route path="/stamps" element={<PageWrapper><StampsPage /></PageWrapper>} />
         <Route path="/coupons" element={<PageWrapper><CouponsPage /></PageWrapper>} />
         <Route path="/memory-book" element={<PageWrapper><MemoryBookPage /></PageWrapper>} />
+        <Route path="/diary" element={<PageWrapper><DiaryPage /></PageWrapper>} />
         <Route path="/wrapped" element={<PageWrapper><WrappedPage /></PageWrapper>} />
         <Route path="/reset-password" element={<PageWrapper><ResetPasswordPage /></PageWrapper>} />
         <Route path="/admin/login" element={<PageWrapper><AdminLoginPage /></PageWrapper>} />
