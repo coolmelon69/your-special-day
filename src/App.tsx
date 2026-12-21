@@ -13,6 +13,7 @@ import HomePage from "./pages/HomePage";
 import StampsPage from "./pages/StampsPage";
 import CouponsPage from "./pages/CouponsPage";
 import MemoryBookPage from "./pages/MemoryBookPage";
+import DiaryPage from "./pages/DiaryPage";
 import WrappedPage from "./pages/WrappedPage";
 import AdminLoginPage from "./pages/AdminLoginPage";
 import AdminPanelPage from "./pages/AdminPanelPage";
@@ -29,6 +30,13 @@ import LockscreenPage from "./pages/LockscreenPage";
 import TrainerCardPage from "./pages/TrainerCardPage";
 import PrintGiftsPage from "./pages/PrintGiftsPage";
 import { isSiteUnlocked } from "@/utils/adminAuth";
+import { useDayReminders } from "@/hooks/useDayReminders";
+
+// Day-of reminders run app-wide while the site is open (see useDayReminders).
+const DayReminders = () => {
+  useDayReminders();
+  return null;
+};
 
 
 const queryClient = new QueryClient();
@@ -66,6 +74,7 @@ const AnimatedRoutes = () => {
         <Route path="/stamps" element={<PageWrapper><StampsPage /></PageWrapper>} />
         <Route path="/coupons" element={<PageWrapper><CouponsPage /></PageWrapper>} />
         <Route path="/memory-book" element={<PageWrapper><MemoryBookPage /></PageWrapper>} />
+        <Route path="/diary" element={<PageWrapper><DiaryPage /></PageWrapper>} />
         <Route path="/wrapped" element={<PageWrapper><WrappedPage /></PageWrapper>} />
         <Route path="/reset-password" element={<PageWrapper><ResetPasswordPage /></PageWrapper>} />
         <Route path="/admin/login" element={<PageWrapper><AdminLoginPage /></PageWrapper>} />
@@ -97,15 +106,26 @@ const SiteContent = ({
   onUnlock: () => void;
 }) => {
   const { siteLockEnabled } = useAdventure();
+  const location = useLocation();
   const locked = siteLockEnabled && passwordLocked;
 
+  // The nav sits outside the page's boundary, so one page crashing leaves the
+  // nav on screen and she can still get to every other page. The boundary
+  // clears itself on navigation; "Try again" remounts the page.
   return locked ? (
     <LockscreenPage onUnlock={onUnlock} />
   ) : (
-    <ErrorBoundary>
-      <NavigationBar />
-      <AnimatedRoutes />
-    </ErrorBoundary>
+    <>
+      <ErrorBoundary>
+        <NavigationBar />
+      </ErrorBoundary>
+      <ErrorBoundary>
+        <DayReminders />
+      </ErrorBoundary>
+      <ErrorBoundary resetKeys={[location.pathname]}>
+        <AnimatedRoutes />
+      </ErrorBoundary>
+    </>
   );
 };
 

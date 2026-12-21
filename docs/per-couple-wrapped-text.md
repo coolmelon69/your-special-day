@@ -1,6 +1,26 @@
 # Per-couple Wrapped text, and closing the shared settings table
 
-Status: built on this branch (Dec 19). SQL not run; database untouched.
+Status: built on this branch (Dec 19), merged with main on Dec 21. SQL not run.
+
+## Dec 21: what changed on main, and what this branch still adds
+
+The Dec 20 migrations (live) already closed these to strangers: writes to
+`global_admin_settings`, `wrapped_template_copy` and the new site lock
+password functions now need `is_pair_owner()`. That is the owner of any
+couple, so with one couple it is only Shafeeq, but with more couples every
+setter could still switch the site lock or rewrite the Wrapped text for
+everyone.
+
+What this branch still adds:
+1. Per-couple Wrapped text (`couple_wrapped_copy`); main still has one
+   Wrapped text for the whole site.
+2. One site owner instead of any pair owner, for the site lock switch, its
+   password, the trainer card switch and the starting Wrapped text
+   (`sql/2026-12-19-site-lock-owner.sql`).
+
+Order to ship: run the site owner SQL and sign out and back in, then run the
+Wrapped SQL, then merge. Merging first would hide the site lock switches
+from Shafeeq too, because admin shows them only to the site owner.
 Critical issue #2 from the Dec 19 review.
 
 ## The problem
@@ -60,7 +80,9 @@ Code changes when built:
     dashboard or the service role can set app_metadata, so nobody can grant
     it to themselves (user_metadata, which users can edit, is not read).
   - RLS on `global_admin_settings` allows writes only when the token's
-    `app_metadata.site_role` is `owner`. Reads stay public.
+    `app_metadata.site_role` is `owner` (`is_site_owner()`). Reads stay
+    public. The site lock password functions and the starting Wrapped text
+    use the same check.
   - Admin shows the two switches only to that account
     (`isSiteOwner()` in couples.ts, `isSiteOwnerMetadata()` in siteAccess.ts).
   - SQL: `sql/2026-12-19-site-lock-owner.sql`, its own file so the rule can
@@ -76,8 +98,12 @@ checked here; worth the same treatment.
 
 ## Test cases
 
-Automated (pure logic): `node src/utils/wrappedCopyScope.check.ts`. Fails until
-`src/utils/wrappedCopyScope.ts` exists.
+Automated (pure logic): `node src/utils/wrappedCopyScope.check.ts` and
+`node src/utils/siteAccess.check.ts`.
+
+Database (read only, safe any time): `sql/2026-12-19-site-lock-owner.test.sql`.
+Every row should say pass after both SQL files run; before, all but "reads
+stay open" fail.
 
 Manual (after the SQL is run, with three accounts: setter A, receiver B linked
 to A, stranger C solo). Screenshots before and after, with the change

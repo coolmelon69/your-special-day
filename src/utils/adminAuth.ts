@@ -1,16 +1,19 @@
 // Admin authentication utilities
 //
-// IMPORTANT: `ADMIN_PASSWORD` and the session it gates are a UI lock only —
-// they keep the admin panel out of casual view, nothing more. Anyone
-// authenticated with Supabase can call the admin RPCs directly from the
-// browser console regardless of this password. The real enforcement lives
-// server-side: every admin RPC (`grant_coins`, config writes, resets) opens
-// with an `is_pair_owner()` guard in SQL and raises if the caller isn't the
-// couple's owner. Do not treat anything in this file as a security boundary.
+// There is no admin password. The admin panel is owner-only: the session this
+// file gates is granted only after the caller is confirmed to be the couple's
+// owner (AdminLoginPage, from the signed-in user and their couple row). Even
+// so, this session is a UI convenience, not a security boundary — anyone
+// authenticated could call the admin RPCs or table writes directly. The real
+// enforcement lives server-side: every admin RPC and every admin table's RLS
+// requires is_pair_owner() and rejects anyone who isn't the couple's owner.
+//
+// The site lockscreen password is likewise server-side: set only by the owner
+// and checked by verify_site_lock(), never compared against a value in code.
 
 import { isPairOwner } from "@/utils/couples";
+import { supabase } from "@/utils/supabaseClient";
 
-const ADMIN_PASSWORD = "admin123";
 const SESSION_KEY = "admin-session";
 const SESSION_TIMEOUT = 30 * 60 * 1000; // 30 minutes
 
@@ -42,11 +45,12 @@ export const isAuthenticated = (): boolean => {
   }
 };
 
-// Login with password
-export const login = (password: string): boolean => {
-  if (password !== ADMIN_PASSWORD) {
-    return false;
-  }
+// Start an admin session. There is no admin password any more: the admin
+// panel is owner-only, so the caller must have confirmed ownership first
+// (AdminLoginPage does, from the signed-in user and their couple row). The
+// server-side RLS on every admin table re-checks is_pair_owner() regardless,
+// so this session flag is only a UX convenience.
+export const grantAdminSession = (): boolean => {
   if (typeof window === "undefined" || !window.sessionStorage) {
     return false;
   }
@@ -56,8 +60,7 @@ export const login = (password: string): boolean => {
       JSON.stringify({ timestamp: Date.now() })
     );
   } catch (error) {
-    // Safari private mode throws on setItem. Report a failed login rather than
-    // letting the exception escape the submit handler.
+    // Safari private mode throws on setItem.
     console.error("Could not persist admin session:", error);
     return false;
   }
@@ -123,14 +126,29 @@ export const isSiteUnlocked = (): boolean => {
   return sessionStorage.getItem(SITE_LOCK_KEY) === "true";
 };
 
-export const unlockSite = (password: string): boolean => {
-  if (password === ADMIN_PASSWORD) {
-    if (typeof window !== "undefined" && window.sessionStorage) {
-      sessionStorage.setItem(SITE_LOCK_KEY, "true");
-      return true;
-    }
+// Check the lockscreen password against the owner-set hash on the server
+// (verify_site_lock). It never compares against a value in the code, and
+// returns only true/false. The server treats an unconfigured lock as open,
+// so a locked site with no password set never traps anyone.
+export const unlockSite = async (password: string): Promise<boolean> => {
+  if (!supabase) {
+    return false;
   }
-  return false;
+  try {
+    const { data, error } = await supabase.rpc("verify_site_lock", {
+      p_password: password,
+    });
+    if (error || data !== true) {
+      return false;
+    }
+  } catch (error) {
+    console.error("Could not verify site lock:", error);
+    return false;
+  }
+  if (typeof window !== "undefined" && window.sessionStorage) {
+    sessionStorage.setItem(SITE_LOCK_KEY, "true");
+  }
+  return true;
 };
 
 // Get session info

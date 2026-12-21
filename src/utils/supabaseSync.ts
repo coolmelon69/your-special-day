@@ -8,12 +8,11 @@ import type { TrainerCardConfig } from "./trainerCard";
 import { wrappedCopyRow, wrappedCopyRowId, type WrappedCopySource } from "./wrappedCopyScope";
 import { activeCheckpointKey, getActivePlanId } from "./activePlan";
 import { progressRowsForPlan } from "./datePlans";
+import { getSignedPhotoUrls, storagePathFromValue } from "./signedPhoto";
 
-export interface AchievementData {
-  redeemedCouponIds: number[];
-  achievementsUnlocked: string[];
-  achievementTimestamps: Record<string, number>;
-}
+export type { AchievementData } from "./achievementData";
+import type { AchievementData } from "./achievementData";
+import type { LoadOutcome, ServerRedeem, WriteOutcome } from "./couponRedemption";
 
 export type LoadResult<T> = { ok: true; data: T } | { ok: false };
 
@@ -109,6 +108,8 @@ export const syncCheckpointPhoto = async (photo: Photo): Promise<boolean> => {
     console.warn("No storageUrl/src available to sync checkpoint photo");
     return false;
   }
+  // Persist the object path, never a signed (expiring) or public URL.
+  const storageValue = storagePathFromValue(storageUrl) ?? storageUrl;
 
   try {
     const createdAtIso =
@@ -118,7 +119,7 @@ export const syncCheckpointPhoto = async (photo: Photo): Promise<boolean> => {
       ...scopeColumns(scope),
       photo_id: photo.id,
       checkpoint_id: photo.checkpointId,
-      storage_url: storageUrl,
+      storage_url: storageValue,
       caption: photo.caption || null,
       filter: photo.filter || null,
       frame: photo.frame || null,
@@ -174,16 +175,22 @@ export const loadCheckpointPhotos = async (): Promise<Photo[]> => {
       return [];
     }
 
-    return data.map((row: any) => {
-      const storageUrl = row.storage_url as string;
+    // stamp-photos is private: turn each stored path/old-public-URL into a
+    // short-lived signed URL the owner or partner can open. Falls back to the
+    // stored value while the bucket is still public during rollout.
+    const signed = await getSignedPhotoUrls(supabase, data.map((row: any) => row.storage_url as string));
+
+    return data.map((row: any, i: number) => {
+      const stored = row.storage_url as string;
+      const viewable = signed[i] ?? stored;
       const createdAt = row.created_at ? new Date(row.created_at).getTime() : Date.now();
 
       return {
         id: row.photo_id as string,
         checkpointId: row.checkpoint_id as string,
-        // For cross-device render, use the remote URL as `src` (MemoryBook can also prefer storageUrl).
-        src: storageUrl,
-        storageUrl,
+        // For cross-device render, use the signed remote URL as `src`.
+        src: viewable,
+        storageUrl: viewable,
         timestamp: createdAt,
         caption: row.caption || undefined,
         filter: row.filter || undefined,
@@ -224,18 +231,24 @@ export const loadCheckpointPhotosResult = async (): Promise<LoadResult<Photo[]>>
       return { ok: false };
     }
 
+    const signed =
+      !data || data.length === 0
+        ? []
+        : await getSignedPhotoUrls(supabase, data.map((row: any) => row.storage_url as string));
+
     const photos =
       !data || data.length === 0
         ? []
-        : data.map((row: any) => {
-            const storageUrl = row.storage_url as string;
+        : data.map((row: any, i: number) => {
+            const stored = row.storage_url as string;
+            const viewable = signed[i] ?? stored;
             const createdAt = row.created_at ? new Date(row.created_at).getTime() : Date.now();
 
             return {
               id: row.photo_id as string,
               checkpointId: row.checkpoint_id as string,
-              src: storageUrl,
-              storageUrl,
+              src: viewable,
+              storageUrl: viewable,
               timestamp: createdAt,
               caption: row.caption || undefined,
               filter: row.filter || undefined,
@@ -318,7 +331,7 @@ export const syncSingleStamp = async (
       is_active: stampItem.isActive,
       is_past: stampItem.isPast,
       checked_at: checkedAt,
-      image_url: stampItem.imageUrl || null, // Include image URL from Supabase Storage
+      image_url: (stampItem.imageUrl ? (storagePathFromValue(stampItem.imageUrl) ?? stampItem.imageUrl) : null), // object path, not a signed/public URL
       updated_at: now,
     };
 
@@ -379,7 +392,7 @@ export const syncStampsProgress = async (
       is_active: item.isActive,
       is_past: item.isPast,
       checked_at: item.isPast ? (item.checkedAt || now) : null, // Preserve existing checked_at or set to now if newly checked
-      image_url: item.imageUrl || null, // Include image URL from Supabase Storage
+      image_url: (item.imageUrl ? (storagePathFromValue(item.imageUrl) ?? item.imageUrl) : null), // object path, not a signed/public URL
       updated_at: now,
     }));
 
@@ -435,18 +448,20 @@ export const syncStampsProgress = async (
  * Returns merged itineraryState with Supabase data taking precedence (last-write-wins)
  * @param baseItinerary - The base itinerary to merge with
  */
-export const loadStampsProgress = async (
+export const loadStampsProgressResult = async (
   baseItinerary: ItineraryItem[]
-): Promise<ItineraryItem[]> => {
+): Promise<LoadResult<ItineraryItem[]>> => {
   if (!isSupabaseAvailable() || !supabase) {
-    return baseItinerary;
+    return { ok: true, data: baseItinerary };
   }
 
   // Get current scope (couple-wide when linked, solo otherwise)
   const scope = await currentScope();
   if (!scope) {
-    console.warn("User must be authenticated to load stamps");
-    return baseItinerary;
+    // No scope: signed out, or no signal to read the profile. Either way the
+    // progress is unknown, which is not the same as "nothing collected".
+    console.warn("Could not resolve scope to load stamps");
+    return { ok: false };
   }
 
   try {
@@ -463,25 +478,27 @@ export const loadStampsProgress = async (
 
     if (error) {
       console.error("Error loading stamps progress:", error);
-      return baseItinerary;
+      return { ok: false };
     }
 
     if (!data || data.length === 0) {
       console.log("No stamps found in Supabase for user, using base itinerary");
-      return baseItinerary;
+      return { ok: true, data: baseItinerary };
     }
 
     console.log(`Loaded ${data.length} stamp records from Supabase:`, data.map(r => ({ key: r.stamp_key, isPast: r.is_past, isActive: r.is_active })));
 
+    // Sign each stored image path (or old public URL) for the owner/partner.
+    const signedImages = await getSignedPhotoUrls(supabase, data.map((record) => record.image_url as string | null));
     // Create a map of stamp_key -> stamp data from Supabase
     const supabaseStampsMap = new Map(
-      data.map((record) => [
+      data.map((record, i) => [
         record.stamp_key,
         {
           isActive: record.is_active,
           isPast: record.is_past,
           checkedAt: record.checked_at || null, // Include checked_at timestamp from database
-          imageUrl: record.image_url || null, // Include image URL from Supabase Storage
+          imageUrl: signedImages[i] ?? record.image_url ?? null, // signed URL for render
           updatedAt: new Date(record.updated_at).getTime(),
         },
       ])
@@ -511,11 +528,21 @@ export const loadStampsProgress = async (
     const completedCount = mergedItinerary.filter(item => item.isPast).length;
     console.log(`Merged itinerary: ${completedCount} completed stamps out of ${mergedItinerary.length} total`);
 
-    return mergedItinerary;
+    return { ok: true, data: mergedItinerary };
   } catch (error) {
     console.error("Error in loadStampsProgress:", error);
-    return baseItinerary;
+    return { ok: false };
   }
+};
+
+/**
+ * Load stamps progress, falling back to the plain itinerary when it can't be
+ * read. Prefer loadStampsProgressResult where a failed read must not wipe
+ * what's on screen (weak signal mode).
+ */
+export const loadStampsProgress = async (baseItinerary: ItineraryItem[]): Promise<ItineraryItem[]> => {
+  const result = await loadStampsProgressResult(baseItinerary);
+  return result.ok ? result.data : baseItinerary;
 };
 
 /** Un-collect a single stamp, as if never checked. */
@@ -701,6 +728,144 @@ export const loadCouponAchievements = async (): Promise<{
   }
 };
 
+const rowToAchievementData = (row: {
+  redeemed_coupon_ids?: number[] | null;
+  achievements_unlocked?: string[] | null;
+  achievement_timestamps?: Record<string, number> | null;
+}): AchievementData => ({
+  redeemedCouponIds: row.redeemed_coupon_ids || [],
+  achievementsUnlocked: row.achievements_unlocked || [],
+  achievementTimestamps: row.achievement_timestamps || {},
+});
+
+/**
+ * Load the caller's coupon row for a redeem. Unlike `loadCouponAchievements`,
+ * this tells "no row yet" (`ok: true, data: null`) apart from "the read
+ * failed" (`ok: false`), because a redeem must never write after a failed
+ * read. `version` is the row's raw `updated_at`, used to make the save
+ * conditional.
+ */
+export const loadCouponRowForRedeem = async (): Promise<LoadOutcome> => {
+  if (!isSupabaseAvailable() || !supabase) return { ok: false };
+
+  const scope = await currentScope();
+  if (!scope) return { ok: false };
+
+  try {
+    const { data, error } = await applyScope(
+      supabase.from("coupon_achievements").select("*"),
+      scope
+    ).maybeSingle();
+
+    if (error) {
+      console.error("Error loading coupon row for redeem:", error);
+      return { ok: false };
+    }
+    if (!data) return { ok: true, data: null };
+    if (typeof data.updated_at !== "string") return { ok: false };
+
+    return {
+      ok: true,
+      data: { data: rowToAchievementData(data), version: data.updated_at },
+    };
+  } catch (error) {
+    console.error("Error in loadCouponRowForRedeem:", error);
+    return { ok: false };
+  }
+};
+
+/**
+ * Save the coupon row only if nobody else has written it since we read it:
+ * an update that matches the `updated_at` we loaded, or an insert when there
+ * was no row. Zero rows updated, or a duplicate on insert, is a "conflict":
+ * the caller re-reads and adds its coupon to the newer list.
+ */
+export const saveCouponRowIfUnchanged = async (
+  next: AchievementData,
+  expectedVersion: string | null
+): Promise<WriteOutcome> => {
+  if (!isSupabaseAvailable() || !supabase) return "error";
+
+  const scope = await currentScope();
+  if (!scope) return "error";
+
+  const values = {
+    redeemed_coupon_ids: next.redeemedCouponIds,
+    achievements_unlocked: next.achievementsUnlocked,
+    achievement_timestamps: next.achievementTimestamps,
+    updated_at: new Date().toISOString(),
+  };
+
+  try {
+    if (expectedVersion === null) {
+      const { error } = await supabase
+        .from("coupon_achievements")
+        .insert({ ...scopeColumns(scope), ...values });
+      if (!error) return "ok";
+      // 23505: unique violation, so another device created the row first.
+      if (error.code === "23505") return "conflict";
+      console.error("Error creating coupon row:", error);
+      return "error";
+    }
+
+    const { data, error } = await applyScope(
+      supabase.from("coupon_achievements").update(values),
+      scope
+    )
+      .eq("updated_at", expectedVersion)
+      .select("updated_at");
+
+    if (error) {
+      console.error("Error saving coupon row:", error);
+      return "error";
+    }
+    return data && data.length > 0 ? "ok" : "conflict";
+  } catch (error) {
+    console.error("Error in saveCouponRowIfUnchanged:", error);
+    return "error";
+  }
+};
+
+/**
+ * Redeem through `redeem_coupon` (sql/2026-12-19-coupon-redeem.sql), which
+ * checks the coupon, takes its coin price and adds it to the list in one step.
+ * "missing" means that function isn't installed yet.
+ */
+export const callRedeemCouponRpc = async (
+  key: string,
+  totalCoupons: number
+): Promise<ServerRedeem> => {
+  if (!isSupabaseAvailable() || !supabase) return { status: "error" };
+
+  try {
+    const { data, error } = await supabase.rpc("redeem_coupon", {
+      p_coupon_key: key,
+      p_total_coupons: totalCoupons,
+    });
+
+    if (error) {
+      // 42883: undefined function; PGRST202: not in PostgREST's schema cache.
+      if (error.code === "42883" || error.code === "PGRST202") return { status: "missing" };
+      console.error("Error in redeem_coupon:", error);
+      return { status: "error" };
+    }
+
+    const status = data?.status;
+    if ((status === "redeemed" || status === "already") && data.data) {
+      return { status, data: rowToAchievementData({
+        redeemed_coupon_ids: data.data.redeemedCouponIds,
+        achievements_unlocked: data.data.achievementsUnlocked,
+        achievement_timestamps: data.data.achievementTimestamps,
+      }) };
+    }
+    if (status === "not_enough_coins" || status === "unknown_coupon") return { status };
+    return { status: "error" };
+  } catch (error) {
+    console.error("Error calling redeem_coupon:", error);
+    return { status: "error" };
+  }
+};
+
 /**
  * Merge local and remote achievement data
  * Uses last-write-wins strategy based on updated_at timestamp
@@ -757,6 +922,7 @@ export const syncCustomStamps = async (
 
   try {
     // Convert custom stamps to database format
+    const anyFrozen = stamps.some((stamp) => !!stamp.stampKey);
     const stampRecords = stamps.map((stamp) => ({
       id: stamp.id,
       ...scopeColumns(scope),
@@ -769,6 +935,9 @@ export const syncCustomStamps = async (
       hidden: stamp.hidden ?? false,
       location: stamp.location || null,
       updated_at: new Date(stamp.updatedAt).toISOString(),
+      // Only sent once some stop has a frozen key, so this keeps working
+      // before sql/2026-12-19-custom-stamp-key.sql has been run.
+      ...(anyFrozen ? { stamp_key: stamp.stampKey ?? null } : {}),
     }));
 
     // Use upsert to insert or update records
@@ -794,6 +963,28 @@ export const syncCustomStamps = async (
     return true;
   } catch (error) {
     console.error("Error in syncCustomStamps:", error);
+    return false;
+  }
+};
+
+/**
+ * Whether custom_stamps has the stamp_key column yet
+ * (sql/2026-12-19-custom-stamp-key.sql). Renaming or retiming a stop needs it,
+ * or the frozen key would be dropped on the next load and the stop would lose
+ * its stamp and photos. Offline (no Supabase) counts as ready: the key then
+ * lives in IndexedDB with the rest of the stop.
+ */
+export const customStampKeyColumnReady = async (): Promise<boolean> => {
+  if (!isSupabaseAvailable() || !supabase) return true;
+  try {
+    const { error } = await supabase.from("custom_stamps").select("stamp_key").limit(1);
+    if (!error) return true;
+    const missingColumn =
+      error.code === "42703" || error.code === "PGRST204" || /stamp_key/.test(error.message ?? "");
+    if (!missingColumn) console.warn("Could not check custom_stamps.stamp_key:", error);
+    return !missingColumn;
+  } catch (error) {
+    console.warn("Could not check custom_stamps.stamp_key:", error);
     return false;
   }
 };
@@ -839,6 +1030,7 @@ export const loadCustomStamps = async (): Promise<CustomStamp[]> => {
       isPast: record.is_past,
       hidden: record.hidden ?? false,
       location: record.location || undefined,
+      stampKey: record.stamp_key ?? undefined,
       createdAt: new Date(record.created_at).getTime(),
       updatedAt: new Date(record.updated_at).getTime(),
     }));
@@ -888,6 +1080,7 @@ export const loadCustomStampsResult = async (): Promise<LoadResult<CustomStamp[]
             isPast: record.is_past,
             hidden: record.hidden ?? false,
             location: record.location || undefined,
+            stampKey: record.stamp_key ?? undefined,
             createdAt: new Date(record.created_at).getTime(),
             updatedAt: new Date(record.updated_at).getTime(),
           }));
@@ -968,16 +1161,29 @@ export const syncCustomCoupons = async (
       required_stamps: coupon.requiredStamps,
       category: coupon.category || null,
       hidden: coupon.hidden ?? false,
+      price_coins: coupon.priceCoins && coupon.priceCoins > 0 ? coupon.priceCoins : 0,
       updated_at: new Date(coupon.updatedAt).toISOString(),
     }));
 
+    const upsertCoupons = (records: Array<Record<string, unknown>>) =>
+      supabase!
+        .from("custom_coupons")
+        .upsert(records, {
+          onConflict: scopeConflict(scope, "id"),
+        })
+        .select();
+
     // Use upsert to insert or update records
-    const { data, error } = await supabase
-      .from("custom_coupons")
-      .upsert(couponRecords, {
-        onConflict: scopeConflict(scope, "id"),
-      })
-      .select();
+    let { data, error } = await upsertCoupons(couponRecords);
+
+    // Before sql/2026-12-19-coupon-redeem.sql runs there is no price_coins
+    // column. Save everything else rather than failing the whole sync.
+    if (error && error.code === "PGRST204" && /price_coins/.test(error.message ?? "")) {
+      console.warn("custom_coupons.price_coins missing: run sql/2026-12-19-coupon-redeem.sql");
+      ({ data, error } = await upsertCoupons(
+        couponRecords.map(({ price_coins: _price, ...rest }) => rest)
+      ));
+    }
 
     if (error) {
       console.error("Error syncing custom coupons:", error);
@@ -1038,6 +1244,7 @@ export const loadCustomCoupons = async (): Promise<CustomCoupon[]> => {
       requiredStamps: record.required_stamps,
       category: record.category || undefined,
       hidden: record.hidden ?? false,
+      priceCoins: record.price_coins > 0 ? record.price_coins : undefined,
       createdAt: new Date(record.created_at).getTime(),
       updatedAt: new Date(record.updated_at).getTime(),
     }));
@@ -1086,6 +1293,7 @@ export const loadCustomCouponsResult = async (): Promise<LoadResult<CustomCoupon
             requiredStamps: record.required_stamps,
             category: record.category || undefined,
             hidden: record.hidden ?? false,
+            priceCoins: record.price_coins > 0 ? record.price_coins : undefined,
             createdAt: new Date(record.created_at).getTime(),
             updatedAt: new Date(record.updated_at).getTime(),
           }));

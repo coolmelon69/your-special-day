@@ -1,9 +1,9 @@
--- Critical issue #2: per-couple Wrapped text, and close the shared settings
--- table to strangers. Plan: docs/per-couple-wrapped-text.md
+-- Critical issue #2: per-couple Wrapped text. Plan: docs/per-couple-wrapped-text.md
+-- Test (read only): sql/2026-12-19-site-lock-owner.test.sql
 --
--- NOT RUN. Read it, then run it once in the Supabase SQL editor
--- (project special_day). Ship the app change in the same go: once part 2
--- runs, the current app can no longer save Wrapped text.
+-- NOT RUN. Run once in the Supabase SQL editor (project special_day), after
+-- sql/2026-12-19-site-lock-owner.sql. Only adds a table, so the live app
+-- keeps working; the app change on this branch is what starts using it.
 --
 -- Assumes couples(id uuid, owner_id uuid, partner_id uuid) as used by
 -- is_pair_owner(). Check the couple_id type against your couples table first.
@@ -78,31 +78,4 @@ create policy couple_wrapped_copy_write on couple_wrapped_copy
     )
   );
 
--- ---------------------------------------------------------------------------
--- 2. Old global Wrapped row: keep as read-only starting text
--- ---------------------------------------------------------------------------
--- The public read policy (wrapped_template_copy_select) stays. With the write
--- policy gone, the row changes only from the dashboard.
-
-drop policy if exists wrapped_template_copy_write on wrapped_template_copy;
-
--- ---------------------------------------------------------------------------
--- 3. global_admin_settings: no more writes from any signed-in account
--- ---------------------------------------------------------------------------
--- Reads stay public: the lock screen reads site_lock_enabled before sign-in.
--- After this, the site lock and trainer card switches change only from the
--- dashboard until sql/2026-12-19-site-lock-owner.sql gives them back to the
--- site owner.
-
-drop policy if exists "Authenticated can update global settings" on global_admin_settings;
-
--- Make sure a public read policy exists once the open one is gone (that
--- policy was FOR ALL, so it may have been the only one allowing reads).
-drop policy if exists global_admin_settings_public_read on global_admin_settings;
-create policy global_admin_settings_public_read on global_admin_settings
-  for select using (true);
-
 commit;
-
--- Who may switch the site lock and trainer card is in its own file:
--- sql/2026-12-19-site-lock-owner.sql (only the site owner). Run it after this one.

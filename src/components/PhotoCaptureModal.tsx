@@ -1,7 +1,10 @@
 import { useState, useRef, useEffect } from "react";
+import { ACCEPT_IMAGE_TYPES, checkImageFile } from "@/utils/uploadGuard";
 import { motion, AnimatePresence } from "framer-motion";
 import { Camera, Upload, X, AlertCircle } from "lucide-react";
 import { compressImage } from "@/utils/photoProcessing";
+import { openCamera, requestBackCamera, type CameraHandle } from "@/utils/cameraSession";
+import { isVideoFrameReady, isBlankCapture } from "@/utils/cameraCapture";
 
 interface PhotoCaptureModalProps {
   isOpen: boolean;
@@ -17,56 +20,64 @@ const PhotoCaptureModal = ({
   checkpointTitle,
 }: PhotoCaptureModalProps) => {
   const [mode, setMode] = useState<"camera" | "upload">("camera");
-  const [stream, setStream] = useState<MediaStream | null>(null);
+  /** True while the camera is live. The stream itself lives in the handle, not
+   *  in state, so a cleanup can never stop a stale (null) copy of it. */
+  const [isLive, setIsLive] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isCapturing, setIsCapturing] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Initialize camera when modal opens
-  useEffect(() => {
-    if (isOpen && mode === "camera") {
-      startCamera();
-    } else {
-      stopCamera();
-    }
+  const cameraRef = useRef<CameraHandle | null>(null);
+  const liveStreamRef = useRef<MediaStream | null>(null);
 
+  // Camera runs only while the modal is open in camera mode. Closing it,
+  // switching to upload, or unmounting stops it, even if the stream is still
+  // on its way (see utils/cameraSession.ts).
+  useEffect(() => {
+    if (!isOpen || mode !== "camera") return;
+    setError(null);
+    const cam = openCamera(
+      requestBackCamera,
+      (live) => {
+        liveStreamRef.current = live;
+        if (videoRef.current) videoRef.current.srcObject = live;
+        setIsLive(!!live);
+      },
+      (err) => {
+        console.error("Error accessing camera:", err);
+        setError(
+          "Unable to access camera. Please check permissions or use file upload instead."
+        );
+        setMode("upload");
+      },
+    );
+    cameraRef.current = cam;
     return () => {
-      stopCamera();
+      cam.stop();
+      if (cameraRef.current === cam) cameraRef.current = null;
     };
   }, [isOpen, mode]);
 
-  const startCamera = async () => {
-    try {
-      setError(null);
-      const mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" }, // Prefer back camera on mobile
-      });
-      setStream(mediaStream);
-      if (videoRef.current) {
-        videoRef.current.srcObject = mediaStream;
-      }
-    } catch (err) {
-      console.error("Error accessing camera:", err);
-      setError(
-        "Unable to access camera. Please check permissions or use file upload instead."
-      );
-      setMode("upload");
+  // The video element can mount after the stream arrives.
+  useEffect(() => {
+    if (isLive && videoRef.current && liveStreamRef.current) {
+      videoRef.current.srcObject = liveStreamRef.current;
     }
-  };
+  }, [isLive]);
 
   const stopCamera = () => {
-    if (stream) {
-      stream.getTracks().forEach((track) => track.stop());
-      setStream(null);
-    }
-    if (videoRef.current) {
-      videoRef.current.srcObject = null;
-    }
+    cameraRef.current?.stop();
+    cameraRef.current = null;
   };
 
   const handleCapture = async () => {
     if (mode === "camera" && videoRef.current) {
+      // Too early: no frame yet, so the capture would be a blank image.
+      if (!isVideoFrameReady(videoRef.current)) {
+        setError("Camera is still starting. Try again in a moment.");
+        return;
+      }
       try {
         setIsCapturing(true);
         const video = videoRef.current;
@@ -79,6 +90,10 @@ const PhotoCaptureModal = ({
         }
         ctx.drawImage(video, 0, 0);
         const dataURL = canvas.toDataURL("image/jpeg", 0.9);
+        if (isBlankCapture(dataURL)) {
+          setError("That photo came out empty. Please try again.");
+          return;
+        }
         onCapture(dataURL);
         stopCamera();
         onClose();
@@ -95,8 +110,11 @@ const PhotoCaptureModal = ({
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setError("Please select an image file.");
+    // "image/*" let SVG and GIF through, and nothing capped the size.
+    const check = checkImageFile(file);
+    if (check.ok === false) {
+      setError(check.message);
+      if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
 
@@ -222,7 +240,7 @@ const PhotoCaptureModal = ({
                     className="w-full h-auto max-h-[400px] object-cover"
                     style={{ imageRendering: "pixelated" }}
                   />
-                  {!stream && !error && (
+                  {!isLive && !error && (
                     <div className="absolute inset-0 flex items-center justify-center">
                       <div className="text-white/70 font-medium text-sm">Loading camera...</div>
                     </div>
@@ -236,7 +254,7 @@ const PhotoCaptureModal = ({
                   <input
                     ref={fileInputRef}
                     type="file"
-                    accept="image/*"
+                    accept={ACCEPT_IMAGE_TYPES}
                     onChange={handleFileUpload}
                     className="hidden"
                   />
@@ -254,7 +272,7 @@ const PhotoCaptureModal = ({
               )}
 
               {/* Capture button */}
-              {mode === "camera" && stream && (
+              {mode === "camera" && isLive && (
                 <motion.button
                   onClick={handleCapture}
                   disabled={isCapturing}

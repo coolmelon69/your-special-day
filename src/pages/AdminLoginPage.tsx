@@ -1,54 +1,52 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { motion } from "framer-motion";
 import { useNavigate, useLocation } from "react-router-dom";
-import { Lock, Eye, EyeOff, AlertCircle } from "lucide-react";
+import { Lock, LogIn } from "lucide-react";
 import {
-  login,
+  grantAdminSession,
   isAuthenticated,
   currentPathname,
   ADMIN_LOGIN_PATH,
 } from "@/utils/adminAuth";
+import { useAdventure } from "@/contexts/AdventureContext";
+import AuthModal from "@/components/AuthModal";
 
+// The admin panel is owner-only. There is no admin password: whoever is signed
+// in as the account that owns this couple gets in; everyone else is turned
+// away here, and the server-side RLS on every admin table enforces the same.
 const AdminLoginPage = () => {
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, couple } = useAdventure();
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
-  // Redirect if already authenticated. The guard reads the real address bar,
-  // not `location.pathname`: AnimatePresence mode="wait" keeps this page mounted
-  // through its exit animation, and `<Routes location=...>` pins its router
-  // location to /admin/login the whole time. Checking the router location would
-  // therefore always pass, re-firing the effect every render until the browser
-  // throws "SecurityError: Attempt to use history.replaceState() more than 100
-  // times" — after which it refuses the navigation that actually mattered.
-  useEffect(() => {
-    if (currentPathname() !== ADMIN_LOGIN_PATH) return;
-    if (!isAuthenticated()) return;
+  const isOwner = Boolean(user && couple && couple.ownerId === user.id);
+  const signedIn = Boolean(user);
+
+  const goToAdmin = () => {
     const from = (location.state as { from?: Location })?.from;
     navigate(from?.pathname || "/admin", { replace: true });
+  };
+
+  // Already have a live admin session: leave. Reads the real address bar, not
+  // location.pathname, because AnimatePresence mode="wait" pins the router
+  // location to /admin/login through this page's exit animation; checking the
+  // router location would re-fire every render until the browser throws
+  // "SecurityError: Attempt to use history.replaceState() more than 100 times".
+  useEffect(() => {
+    if (currentPathname() !== ADMIN_LOGIN_PATH) return;
+    if (isAuthenticated()) goToAdmin();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [navigate, location]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setIsLoading(true);
-
-    // Simulate small delay for better UX
-    await new Promise((resolve) => setTimeout(resolve, 300));
-
-    if (login(password)) {
-      const from = (location.state as { from?: Location })?.from;
-      navigate(from?.pathname || "/admin", { replace: true });
-    } else {
-      setError("Incorrect password. Please try again.");
-      setPassword("");
-    }
-    setIsLoading(false);
-  };
+  // Signed in as the couple owner: start the session and go. No password step.
+  useEffect(() => {
+    if (currentPathname() !== ADMIN_LOGIN_PATH) return;
+    if (isAuthenticated()) return;
+    if (isOwner && grantAdminSession()) goToAdmin();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOwner, navigate, location]);
 
   return (
     <>
@@ -70,68 +68,44 @@ const AdminLoginPage = () => {
               <h1 className="font-serif text-2xl md:text-3xl font-bold text-foreground mb-1.5">
                 Admin panel
               </h1>
-              <p className="text-sm text-muted-foreground">Enter password to continue.</p>
+              <p className="text-sm text-muted-foreground">
+                {signedIn
+                  ? "This panel is for the account that owns this couple."
+                  : "Sign in as the owner to continue."}
+              </p>
             </div>
 
-            {/* Error message */}
-            {error && (
-              <motion.div
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mb-4 p-3 rounded-lg bg-destructive/10 border border-destructive/30 flex items-center gap-2"
+            {!signedIn && (
+              <motion.button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="w-full px-6 py-3 text-sm font-medium rounded-[10px] bg-primary text-primary-foreground transition-all hover:brightness-95 flex items-center justify-center gap-2"
+                whileTap={{ scale: 0.97 }}
               >
-                <AlertCircle className="w-4 h-4 text-destructive flex-shrink-0" />
-                <p className="text-sm text-destructive">{error}</p>
-              </motion.div>
+                <LogIn className="w-4 h-4" />
+                Sign in
+              </motion.button>
             )}
 
-            {/* Login form */}
-            <form onSubmit={handleSubmit}>
-              <div className="mb-4">
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full px-4 py-3 pr-10 text-sm rounded-[10px] border border-border bg-card text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition"
-                    placeholder="Enter admin password"
-                    autoFocus
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    {showPassword ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
+            {signedIn && !isOwner && (
+              <div className="p-3 rounded-lg bg-muted/40 border border-border">
+                <p className="text-sm text-muted-foreground">
+                  You're signed in, but only the owner of this couple can open the
+                  admin panel.
+                </p>
               </div>
+            )}
 
-              <motion.button
-                type="submit"
-                disabled={isLoading || !password}
-                className="w-full px-6 py-3 text-sm font-medium rounded-[10px] bg-primary text-primary-foreground transition-all hover:brightness-95 disabled:opacity-50 disabled:cursor-wait flex items-center justify-center gap-2"
-                whileTap={!isLoading && password ? { scale: 0.97 } : {}}
-              >
-                {isLoading ? "Logging in…" : "Login"}
-              </motion.button>
-            </form>
+            {signedIn && isOwner && (
+              <p className="text-sm text-muted-foreground">Opening the admin panel…</p>
+            )}
           </div>
         </motion.div>
       </main>
+
+      <AuthModal isOpen={authModalOpen} onClose={() => setAuthModalOpen(false)} />
     </>
   );
 };
 
 export default AdminLoginPage;
-
-
-
-

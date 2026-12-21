@@ -16,9 +16,7 @@ const LockscreenPage = ({ onUnlock }: { onUnlock: () => void }) => {
     setError(false);
     setIsLoading(true);
 
-    await new Promise((resolve) => setTimeout(resolve, 250));
-
-    if (unlockSite(password)) {
+    if (await unlockSite(password)) {
       onUnlock();
     } else {
       setError(true);

@@ -12,6 +12,7 @@
 import { supabase } from "@/utils/supabaseClient";
 import { convertCouponId } from "@/utils/redeemCoupon";
 import { giftKey, normalizeGiftCode } from "@/utils/mysteryGiftCode";
+import { getSignedPhotoUrl } from "./signedPhoto";
 
 /** What the card is worth: the coupon it becomes. */
 export type MysteryGiftPayload = {
@@ -176,7 +177,8 @@ export const listMyMysteryGifts = async (): Promise<MysteryGift[]> => {
       console.error("Error listing mystery gifts:", error);
       return [];
     }
-    return ((data as any[]) ?? []).map((row) => ({
+    // Private bucket: sign the stored print image paths (or old public URLs).
+    return await Promise.all(((data as any[]) ?? []).map(async (row) => ({
       id: row.id as string,
       code: row.code as string,
       payload: row.payload as MysteryGiftPayload,
@@ -184,9 +186,9 @@ export const listMyMysteryGifts = async (): Promise<MysteryGift[]> => {
       createdAt: new Date(row.created_at).getTime(),
       claimedAt: row.claimed_at ? new Date(row.claimed_at).getTime() : null,
       isClaimed: !!row.is_claimed,
-      printHero: (row.print_hero as string) ?? null,
-      printMark: (row.print_mark as string) ?? null,
-    }));
+      printHero: (await getSignedPhotoUrl(supabase, (row.print_hero as string) ?? null)) ?? (row.print_hero as string) ?? null,
+      printMark: (await getSignedPhotoUrl(supabase, (row.print_mark as string) ?? null)) ?? (row.print_mark as string) ?? null,
+    })));
   } catch (e) {
     console.error("Error listing mystery gifts:", e);
     return [];

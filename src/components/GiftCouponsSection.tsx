@@ -9,12 +9,13 @@ import VoucherModal, { FINE_PRINT } from "./VoucherModal";
 import { DisplayHeading } from "@/components/editorial";
 import { cn } from "@/lib/utils";
 import { useAdventure } from "@/contexts/AdventureContext";
+import { redeemErrorMessage } from "@/utils/couponMessages";
 import {
   loadCouponAchievements,
   subscribeToCouponAchievements,
   type AchievementData as AchievementDataType,
 } from "@/utils/supabaseSync";
-import { redeemCoupon, convertCouponId } from "@/utils/redeemCoupon";
+import { redeemCoupon, convertCouponId, redeemStopMessage } from "@/utils/redeemCoupon";
 
 export interface Coupon {
   id: number;
@@ -335,7 +336,8 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
 
   const handleRedeem = async (id: number): Promise<boolean> => {
     if (!user) {
-      setRedeemError("The magic had a hiccup, try again!");
+      // Signed out is not a hiccup, and trying again can't fix it.
+      setRedeemError(redeemErrorMessage("signed-out"));
       return false;
     }
     if (processingCouponId != null) return false;
@@ -343,10 +345,17 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
     setProcessingCouponId(id);
     setRedeemError(null);
     try {
-      const result = await redeemCoupon(id, coupons.length, achievementData);
+      // Redeem by the coupon's own id (custom coupons are strings) so the
+      // database can look up its price; the ticket only knows the number.
+      const source = contextCoupons.find((c) => convertCouponId(c.id) === id);
+      const result = await redeemCoupon(
+        source ? { id: source.id, priceCoins: source.priceCoins } : { id },
+        coupons.length,
+        achievementData
+      );
 
-      if (result.status === "error") {
-        setRedeemError("The magic had a hiccup, try again!");
+      if (result.status !== "redeemed" && result.status !== "already") {
+        setRedeemError(redeemStopMessage(result.status));
         return false;
       }
 
@@ -462,8 +471,7 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
               const isProcessing = processingCouponId === coupon.id;
               // Priced coupons show a Coins badge; if the wallet is short they
               // read as locked too, even once the stamp requirement is met.
-              // No spend happens here — see the "not spending" note near
-              // isCouponUnlocked below.
+              // The coins are taken by redeem_coupon in the database.
               const coinsShort = !!coupon.priceCoins && walletCoins < coupon.priceCoins;
 
               return (

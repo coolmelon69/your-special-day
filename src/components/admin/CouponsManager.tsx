@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Edit, Trash2, X, Save, GripVertical, RotateCcw, Coins, Eye, EyeOff } from "lucide-react";
+import { Plus, Edit, Trash2, X, Save, GripVertical, RotateCcw, Coins, Eye, EyeOff, Copy } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
@@ -34,6 +34,7 @@ import { loadCustomCouponsResult, loadGlobalAdminSettings } from "@/utils/supaba
 import { getCurrentUser } from "@/utils/auth";
 import { resetCoupon, resetAllCoupons, convertCouponId } from "@/utils/redeemCoupon";
 import { Pill } from "@/components/editorial";
+import { duplicateCouponDraft, insertAfter } from "@/utils/duplicateAdminItems";
 
 // Shared editorial field styles
 const inputCls =
@@ -130,6 +131,7 @@ function SortableCouponRow({
   isHidden,
   onToggleVisibility,
   onEdit,
+  onDuplicate,
   onDelete,
   onReset,
 }: {
@@ -137,6 +139,7 @@ function SortableCouponRow({
   isHidden: boolean;
   onToggleVisibility: (item: CouponListItem) => void;
   onEdit: (coupon: CustomCoupon) => void;
+  onDuplicate: (item: CouponListItem) => void;
   onDelete: (id: string) => void;
   onReset: (coupon: DefaultCoupon | CustomCoupon) => void;
 }) {
@@ -203,6 +206,15 @@ function SortableCouponRow({
             >
               {isHidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
+            <button
+              type="button"
+              onClick={() => onDuplicate(item)}
+              className={iconBtnCls}
+              title="Copy into a new coupon"
+              aria-label={`Copy ${coupon.title}`}
+            >
+              <Copy className="w-4 h-4" />
+            </button>
             {!isDefault && (
               <>
                 <button onClick={() => onEdit(coupon as CustomCoupon)} className={iconBtnCls} title="Edit">
@@ -253,6 +265,8 @@ const CouponsManager = () => {
   const [couponOrder, setCouponOrder] = useState<string[]>([]);
   const [activeCouponId, setActiveCouponId] = useState<string | null>(null);
   const [editingCoupon, setEditingCoupon] = useState<CustomCoupon | null>(null);
+  /** List key ("default:2" / "custom:id") of the coupon being copied, while the form is open for a copy. */
+  const [copySourceKey, setCopySourceKey] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
 
@@ -401,6 +415,7 @@ const CouponsManager = () => {
 
   const handleAddNew = () => {
     setEditingCoupon(null);
+    setCopySourceKey(null);
     setFormData({
       title: "",
       description: "",
@@ -415,6 +430,7 @@ const CouponsManager = () => {
 
   const handleEdit = (coupon: CustomCoupon) => {
     setEditingCoupon(coupon);
+    setCopySourceKey(null);
     setFormData({
       title: coupon.title,
       description: coupon.description,
@@ -423,6 +439,25 @@ const CouponsManager = () => {
       requiredStamps: coupon.requiredStamps.toString(),
       category: coupon.category || "",
       priceCoins: coupon.priceCoins ? coupon.priceCoins.toString() : "",
+    });
+    setShowForm(true);
+  };
+
+  /* Copy opens the Add form already filled in from the original. Nothing is
+     saved until Save, and the saved copy is a brand new custom coupon (new id,
+     so no redemptions carry over), placed right under the original. */
+  const handleDuplicate = (item: CouponListItem) => {
+    const draft = duplicateCouponDraft(item.coupon, [...DEFAULT_COUPONS, ...coupons]);
+    setEditingCoupon(null);
+    setCopySourceKey(item.id);
+    setFormData({
+      title: draft.title,
+      description: draft.description,
+      emoji: draft.emoji,
+      color: draft.color,
+      requiredStamps: String(draft.requiredStamps),
+      category: draft.category || "",
+      priceCoins: draft.priceCoins ? String(draft.priceCoins) : "",
     });
     setShowForm(true);
   };
@@ -540,11 +575,18 @@ const CouponsManager = () => {
           ...couponData,
         });
       } else {
-        await addCustomCoupon(couponData);
+        const newId = await addCustomCoupon(couponData);
+        if (copySourceKey) {
+          const currentOrder = buildOrderedCouponList(DEFAULT_COUPONS, coupons, couponOrder).map((i) => i.id);
+          const nextOrder = insertAfter(currentOrder, copySourceKey, `custom:${newId}`);
+          setCouponOrder(nextOrder);
+          await updateAdminSettings({ couponOrder: nextOrder });
+        }
       }
 
       setShowForm(false);
       setEditingCoupon(null);
+      setCopySourceKey(null);
       // Reset form data after successful submission
       setFormData({
         title: "",
@@ -623,6 +665,7 @@ const CouponsManager = () => {
                     isHidden={isItemHidden(item)}
                     onToggleVisibility={handleToggleVisibility}
                     onEdit={handleEdit}
+                    onDuplicate={handleDuplicate}
                     onDelete={handleDelete}
                     onReset={handleReset}
                   />
@@ -683,12 +726,13 @@ const CouponsManager = () => {
             >
               <div className="flex items-center justify-between mb-5">
                 <h3 className="font-serif text-xl font-bold text-foreground">
-                  {editingCoupon ? "Edit coupon" : "New coupon"}
+                  {editingCoupon ? "Edit coupon" : copySourceKey ? "Copy coupon" : "New coupon"}
                 </h3>
                 <button
                   onClick={() => {
                     setShowForm(false);
                     setEditingCoupon(null);
+                    setCopySourceKey(null);
                     // Reset form data when closing
                     setFormData({
                       title: "",

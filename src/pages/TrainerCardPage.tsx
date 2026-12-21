@@ -15,6 +15,8 @@ import { useAllCafePlaces, useCafeCategories } from "@/hooks/useCafes";
 import { useShopOpen } from "@/hooks/useShopOpen";
 import { computeAchievements, type AchievementTier } from "@/utils/cafeAchievements";
 import { qtyOf, uploadTrainerPhoto } from "@/utils/profile";
+import { downscaleDataUrl } from "@/utils/imageFit";
+import { toast } from "sonner";
 import { LEVEL_TIERS, collectedStampXp, computeTrainerStats, teamFor, trainerIdFor } from "@/utils/trainerCard";
 import { levelReason } from "@/utils/coinRewards";
 import { cn } from "@/lib/utils";
@@ -227,11 +229,31 @@ const TrainerCardPage = () => {
   const unspent =
     profile?.items.reduce((n, item) => n + Math.max(0, qtyOf(item)), 0) ?? 0;
 
+  /** The portrait shows in a small circle, so it is shrunk to 800px before it
+   *  uploads; a phone photo straight off the camera is several MB. Any failure
+   *  now says so instead of leaving the old photo there with no word why. */
   const handlePhoto = async (dataUrl: string) => {
     setIsSavingPhoto(true);
     try {
-      const url = await uploadTrainerPhoto(dataUrl);
-      if (url) await updateProfile({ photoUrl: url });
+      let small: string;
+      try {
+        small = await downscaleDataUrl(dataUrl, 800);
+      } catch {
+        toast.error("That photo couldn't be opened. Try a different one.");
+        return;
+      }
+      const url = await uploadTrainerPhoto(small);
+      if (!url) {
+        toast.error("Your photo didn't upload. Check your connection and try again.");
+        return;
+      }
+      const saved = await updateProfile({ photoUrl: url });
+      if (!saved) {
+        toast.error("Your photo uploaded but didn't save to your card. Try again.");
+      }
+    } catch (error) {
+      console.error("Error saving trainer photo:", error);
+      toast.error("Your photo didn't upload. Check your connection and try again.");
     } finally {
       setIsSavingPhoto(false);
     }

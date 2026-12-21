@@ -193,6 +193,9 @@ export type Photo = {
   stickers?: Sticker[]; // Array of sticker overlays
   caption?: string;
   isDeveloped?: boolean;
+  /** True once the cloud row is known to exist; false when the upload worked
+   *  but the row failed. A cloud reload keeps a photo the cloud hasn't seen. */
+  cloudSynced?: boolean;
 };
 
 // Export types for use in other components
@@ -211,6 +214,7 @@ export type ItineraryItem = {
     radius: number; // radius in meters
   };
   photos?: Photo[]; // Photos captured at this checkpoint
+  stampKey?: string; // A renamed custom stop's frozen progress key (utils/stopKey.ts)
 };
 
 export const initialItinerary: ItineraryItem[] = [
@@ -991,14 +995,22 @@ const [pendingReveal, setPendingReveal] = useState<{
     try {
       await addPhoto(photoData.checkpointId, photoData);
       if (selectedEvent) {
-        const checkpointId = activeCheckpointKey(selectedEvent);
-        const photos = await getPhotosByCheckpoint(checkpointId);
-        setCheckpointPhotos(photos);
+        // The photo is saved by now; a failed refresh of the list isn't a
+        // failed save, so it mustn't make the editor say it didn't save.
+        try {
+          const checkpointId = activeCheckpointKey(selectedEvent);
+          const photos = await getPhotosByCheckpoint(checkpointId);
+          setCheckpointPhotos(photos);
+        } catch (refreshError) {
+          console.warn("Saved the photo, but couldn't refresh the list:", refreshError);
+        }
       }
       setShowPhotoEditor(false);
       setCapturedPhotoSrc("");
     } catch (error) {
       console.error("Error saving photo:", error);
+      // Let the editor see it: it stays open and tells her the photo didn't save.
+      throw error;
     }
   };
 
@@ -1575,7 +1587,7 @@ const [pendingReveal, setPendingReveal] = useState<{
                                   handleDeletePhoto(photo.id);
                                 }}
                                 disabled={deletingPhotoId === photo.id}
-                                className="absolute top-1 right-1 w-6 h-6 flex items-center justify-center bg-[hsl(0_70%_50%)] border-2 border-[hsl(0_60%_40%)] text-white hover:bg-[hsl(260_60%_75%)] transition-all opacity-0 group-hover:opacity-100 disabled:opacity-50 disabled:cursor-wait"
+                                className="absolute top-1 right-1 w-6 h-6 flex items-center justify-center bg-[hsl(0_70%_50%)] border-2 border-[hsl(0_60%_40%)] text-white hover:bg-[hsl(260_60%_75%)] transition-all [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-50 disabled:cursor-wait"
                                 title="Delete photo"
                               >
                                 {deletingPhotoId === photo.id ? (

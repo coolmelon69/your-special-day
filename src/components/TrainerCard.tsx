@@ -45,6 +45,9 @@ import { isOwned, priceOf } from "@/utils/shop";
 import { useAdventure } from "@/contexts/AdventureContext";
 import type { Profile } from "@/utils/profile";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { prepareImageFile } from "@/utils/imageUploadPrep";
+import { ACCEPT_IMAGE_TYPES } from "@/utils/uploadGuard";
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
@@ -361,13 +364,18 @@ const TrainerCard = ({
     ? 100
     : Math.min(100, Math.round((stats.xpIntoLevel / (stats.xpForNextLevel || 1)) * 100));
 
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = ""; // so picking the same file twice still fires
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" && onPhotoSelected(reader.result);
-    reader.readAsDataURL(file);
+    // Type allowlist and size cap first, then scaled down and re-encoded as JPEG.
+    // This used to hand any file straight to the upload, SVGs and 20MB originals included.
+    const prepared = await prepareImageFile(file);
+    if (prepared.ok === false) {
+      toast.error(prepared.message);
+      return;
+    }
+    onPhotoSelected(prepared.dataURL);
   };
 
   const handleSaveImage = async () => {
@@ -1153,7 +1161,7 @@ const TrainerCard = ({
         </motion.div>
       </div>
 
-      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
+      <input ref={fileRef} type="file" accept={ACCEPT_IMAGE_TYPES} className="hidden" onChange={handleFile} />
 
       {/* controls live off the card, so the saved image is only ever the card */}
       <div className="mt-6 flex flex-wrap items-center gap-2">

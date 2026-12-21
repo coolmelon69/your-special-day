@@ -5,7 +5,7 @@ import { AlertCircle, Eye, EyeOff, Gift, Package, PauseCircle, Sparkles, X } fro
 import { qtyOf, type OwnedItem } from "@/utils/profile";
 import { loadItemShop, type ItemShopConfig } from "@/utils/itemShopConfig";
 import { fetchItemDetails, type ItemDetails } from "@/utils/pokeItems";
-import { actionFor, loadSpicyRevealed, saveSpicyRevealed } from "@/utils/itemActions";
+import { actionFor, loadSpicyRevealed, resolveAction, saveSpicyRevealed } from "@/utils/itemActions";
 import type { Team } from "@/utils/trainerCard";
 import ItemUsedFanfare from "./ItemUsedFanfare";
 import { cn } from "@/lib/utils";
@@ -110,8 +110,9 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
 
-  // Which items are pulled from sale. One read at mount — an admin flipping a
-  // switch mid-session is caught by the server on redeem either way.
+  // Which items are pulled from sale, and the admin's custom promises. One read
+  // at mount — an admin flipping a switch mid-session is caught by the server on
+  // redeem either way.
   useEffect(() => {
     let cancelled = false;
     loadItemShop().then((config) => {
@@ -182,7 +183,9 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
 
   const active = openIndex !== null ? sorted[openIndex] : null;
   const activeDetails = active ? details[active.slug] : null;
-  const activeAction = active ? actionFor(active.slug) : null;
+  /** The admin's custom promise when there is one, the built-in one otherwise —
+   *  the same words the shop showed when she bought it. */
+  const activeAction = active ? resolveAction(active.slug, shopConfig) : null;
   /** Teasing coupons stay covered until the reveal toggle is on. */
   const activeHidden = !!activeAction?.spicy && !spicyRevealed;
   /** Pulled from the shop by the admin, which also freezes the promise on it.

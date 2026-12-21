@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Edit, Trash2, X, Save, MapPin, GripVertical, RotateCcw, Zap, Check, Eye, EyeOff } from "lucide-react";
+import { Plus, Edit, Trash2, X, Save, MapPin, GripVertical, RotateCcw, Zap, Check, Eye, EyeOff, Copy } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
@@ -31,7 +31,8 @@ import {
 } from "@/utils/adminStorage";
 import { sprites, initialItinerary } from "@/components/TimelineSection";
 import type { ItineraryItem } from "@/components/TimelineSection";
-import { loadCustomStampsResult, loadGlobalAdminSettings, resetStamp, resetAllStamps } from "@/utils/supabaseSync";
+import { loadCustomStampsResult, loadGlobalAdminSettings, resetStamp, resetAllStamps, customStampKeyColumnReady } from "@/utils/supabaseSync";
+import { frozenKeyForEdit, keyForNewStamp } from "@/utils/stopKey";
 import { saveCustomStampsToIndexedDB } from "@/utils/adminStorage";
 import { getCurrentUser } from "@/utils/auth";
 import { useAdventure } from "@/contexts/AdventureContext";
@@ -39,6 +40,7 @@ import { stampKeyOf, type TrainerCardConfig } from "@/utils/trainerCard";
 import { syncTrainerCardConfig } from "@/utils/supabaseSync";
 import { Pill } from "@/components/editorial";
 import { LEGACY_PLAN_ID, planProgressKey, setPlanStops, type DatePlan } from "@/utils/datePlans";
+import { duplicateStampDraft, insertAfter, carryStampXp } from "@/utils/duplicateAdminItems";
 
 const AVAILABLE_SPRITES = Object.keys(sprites);
 
@@ -110,6 +112,7 @@ function SortableStampRow({
   isHidden,
   onToggleVisibility,
   onEdit,
+  onDuplicate,
   onDelete,
   onReset,
 }: {
@@ -124,6 +127,7 @@ function SortableStampRow({
   isHidden: boolean;
   onToggleVisibility: (item: StampListItem) => void;
   onEdit: (stamp: CustomStamp) => void;
+  onDuplicate: (item: StampListItem) => void;
   onDelete: (stampId: string) => void;
   onReset: (item: StampListItem) => void;
 }) {
@@ -233,6 +237,15 @@ function SortableStampRow({
       >
         {isHidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
       </button>
+      <button
+        type="button"
+        onClick={() => onDuplicate(item)}
+        className={iconBtnCls}
+        title="Copy into a new stamp"
+        aria-label={`Copy ${item.stamp.title}`}
+      >
+        <Copy className="w-4 h-4" />
+      </button>
       {!isDefault && customStamp && (
         <div className="flex items-center gap-2">
           <button onClick={() => onEdit(customStamp)} className={iconBtnCls} title="Edit">
@@ -269,6 +282,8 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
   const [excludedStops, setExcludedStops] = useState<string[]>([]);
   const [activeStampId, setActiveStampId] = useState<string | null>(null);
   const [editingStamp, setEditingStamp] = useState<CustomStamp | null>(null);
+  /** List key ("default:Title" / "custom:id") of the stamp being copied, while the form is open for a copy. */
+  const [copySourceKey, setCopySourceKey] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [isSpriteDropdownOpen, setIsSpriteDropdownOpen] = useState(false);
@@ -483,6 +498,7 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
 
   const handleAddNew = () => {
     setEditingStamp(null);
+    setCopySourceKey(null);
     setIsSpriteDropdownOpen(false);
     setFormData({
       time: "",
@@ -500,6 +516,7 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
 
   const handleEdit = (stamp: CustomStamp) => {
     setEditingStamp(stamp);
+    setCopySourceKey(null);
     setIsSpriteDropdownOpen(false);
     setFormData({
       time: stamp.time,
@@ -511,6 +528,32 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
       radius: stamp.location?.radius.toString() || "100",
       is_secret: stamp.is_secret || false,
       xp: String(trainerConfig.stampXp?.[stampKeyOf(stamp)] ?? ""),
+    });
+    setShowForm(true);
+  };
+
+  /* Copy opens the Add form already filled in from the original. Nothing is
+     saved until Save. Progress and XP are keyed by time+title, so the copy's
+     title is kept unique; it starts uncollected, keeps the original's XP, and
+     lands right under the original in this plan's order. */
+  const handleDuplicate = (item: StampListItem) => {
+    const allStamps = [...initialItinerary, ...stamps];
+    const draft = duplicateStampDraft(item.stamp, allStamps);
+    const xpMap = carryStampXp(trainerConfig.stampXp, stampKeyOf(item.stamp), stampKeyOf(draft));
+    const draftXp = xpMap[stampKeyOf(draft)];
+    setEditingStamp(null);
+    setCopySourceKey(item.id);
+    setIsSpriteDropdownOpen(false);
+    setFormData({
+      time: draft.time,
+      title: draft.title,
+      description: draft.description,
+      sprite: draft.sprite,
+      latitude: draft.location?.latitude.toString() || "",
+      longitude: draft.location?.longitude.toString() || "",
+      radius: draft.location?.radius.toString() || "100",
+      is_secret: draft.is_secret,
+      xp: draftXp === undefined ? "" : String(draftXp),
     });
     setShowForm(true);
   };
@@ -582,8 +625,25 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
       return;
     }
 
+    // A stop's stamp, photos, XP and coin rewards are all filed under one key.
+    // The first time its time or title changes, freeze the key it had, so
+    // none of that is lost and its coins can't be earned a second time. A new
+    // stop that would collide with a renamed stop's old key gets its own.
+    const stampKey = editingStamp
+      ? frozenKeyForEdit(editingStamp, { time: formData.time, title: formData.title })
+      : keyForNewStamp({ time: formData.time, title: formData.title }, stamps);
+    if (stampKey && !(await customStampKeyColumnReady())) {
+      alert(
+        "Changing a stop's time or title needs a one-time database update first " +
+          "(sql/2026-12-19-custom-stamp-key.sql). Without it the stop would lose its " +
+          "stamp and photos. Other changes to the stop still save.",
+      );
+      return;
+    }
+
     try {
       const stampData: Omit<CustomStamp, "id" | "createdAt" | "updatedAt"> = {
+        ...(stampKey ? { stampKey } : {}),
         time: formData.time,
         title: formData.title,
         description: formData.description,
@@ -607,11 +667,21 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
           ...stampData,
         });
       } else {
-        await addCustomStamp(stampData);
+        const newId = await addCustomStamp(stampData);
+        if (copySourceKey) {
+          const currentOrder = buildOrderedStampList(initialItinerary, stamps, stampOrder).map((i) => i.id);
+          const nextOrder = insertAfter(currentOrder, copySourceKey, `custom:${newId}`);
+          setStampOrder(nextOrder);
+          if (isLegacyPlan) {
+            await updateAdminSettings({ stampOrder: nextOrder });
+          } else {
+            await savePlanStops({ stopOrder: nextOrder });
+          }
+        }
       }
 
-      // The XP override is keyed by time+title, so renaming or retiming a stamp
-      // has to carry it across rather than orphan it under the old key.
+      // The XP override is keyed by stampKeyOf, which reads the frozen key, so a
+      // rename keeps it; this still moves it if the key itself changed.
       const nextMap = { ...(trainerConfig.stampXp ?? {}) };
       if (editingStamp) delete nextMap[stampKeyOf(editingStamp)];
       const parsedXp = Number(formData.xp.trim());
@@ -627,6 +697,7 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
 
       setShowForm(false);
       setEditingStamp(null);
+      setCopySourceKey(null);
       setIsSpriteDropdownOpen(false);
       await loadData();
     } catch (error) {
@@ -699,6 +770,7 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
                     isHidden={isItemHidden(item)}
                     onToggleVisibility={handleToggleVisibility}
                     onEdit={handleEdit}
+                    onDuplicate={handleDuplicate}
                     onDelete={handleDelete}
                     onReset={handleReset}
                   />
@@ -765,12 +837,13 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
             >
               <div className="flex items-center justify-between mb-5">
                 <h3 className="font-serif text-xl font-bold text-foreground">
-                  {editingStamp ? "Edit stamp" : "New stamp"}
+                  {editingStamp ? "Edit stamp" : copySourceKey ? "Copy stamp" : "New stamp"}
                 </h3>
                 <button
                   onClick={() => {
                     setShowForm(false);
                     setEditingStamp(null);
+                    setCopySourceKey(null);
                     setIsSpriteDropdownOpen(false);
                   }}
                   className="w-8 h-8 flex items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground hover:border-foreground transition-colors"

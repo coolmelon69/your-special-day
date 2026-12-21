@@ -19,6 +19,7 @@ export const PUBLIC_ROUTES = [
   { path: "/stamps", name: "stamps" },
   { path: "/coupons", name: "coupons" },
   { path: "/memory-book", name: "memory-book" },
+  { path: "/diary", name: "diary" },
   { path: "/wrapped", name: "wrapped" },
   { path: "/scan-qr", name: "scan-qr" },
   { path: "/redemption-success", name: "redemption-success" },

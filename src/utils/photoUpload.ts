@@ -2,23 +2,10 @@
 
 import { supabase, isSupabaseAvailable } from "./supabaseClient";
 import { getCurrentUser } from "./auth";
+import { prepareDataUrlForUpload } from "./imageUploadPrep";
+import { extensionFor } from "./uploadGuard";
 
 const STORAGE_BUCKET = "stamp-photos"; // Supabase Storage bucket name
-
-/**
- * Convert data URL to Blob
- */
-const dataURLtoBlob = (dataURL: string): Blob => {
-  const arr = dataURL.split(",");
-  const mime = arr[0].match(/:(.*?);/)?.[1] || "image/jpeg";
-  const bstr = atob(arr[1]);
-  let n = bstr.length;
-  const u8arr = new Uint8Array(n);
-  while (n--) {
-    u8arr[n] = bstr.charCodeAt(n);
-  }
-  return new Blob([u8arr], { type: mime });
-};
 
 /**
  * Upload a photo to Supabase Storage
@@ -45,13 +32,19 @@ export const uploadPhotoToStorage = async (
   }
 
   try {
-    // Convert data URL to Blob
-    const blob = dataURLtoBlob(dataURL);
-    
-    // Create file name: user_id/stamp_key/photo_id.jpg
+    // Type allowlist, size cap and downscale (see uploadGuard.ts). The bucket
+    // enforces the same rules server-side.
+    const prepared = await prepareDataUrlForUpload(dataURL);
+    if (prepared.ok === false) {
+      console.warn("Photo refused before upload:", prepared.message);
+      return null;
+    }
+    const { blob, type } = prepared;
+
+    // Create file name: user_id/stamp_key/photo_id.<ext>
     // Sanitize stampKey for use in file path (replace special chars)
     const sanitizedStampKey = stampKey.replace(/[^a-zA-Z0-9-_]/g, "_");
-    const fileName = `${user.id}/${sanitizedStampKey}/${photoId}.jpg`;
+    const fileName = `${user.id}/${sanitizedStampKey}/${photoId}.${extensionFor(type)}`;
     
     console.log(`Uploading photo to storage: ${fileName}`);
 
@@ -59,7 +52,7 @@ export const uploadPhotoToStorage = async (
     const { data, error } = await supabase.storage
       .from(STORAGE_BUCKET)
       .upload(fileName, blob, {
-        contentType: "image/jpeg",
+        contentType: type,
         upsert: true, // Overwrite if exists
       });
 
@@ -68,18 +61,10 @@ export const uploadPhotoToStorage = async (
       return null;
     }
 
-    // Get public URL
-    const { data: urlData } = supabase.storage
-      .from(STORAGE_BUCKET)
-      .getPublicUrl(fileName);
-
-    if (!urlData?.publicUrl) {
-      console.error("Failed to get public URL for uploaded photo");
-      return null;
-    }
-
-    console.log(`Photo uploaded successfully: ${urlData.publicUrl}`);
-    return urlData.publicUrl;
+    // Private bucket: store the object path. It is turned into a short-lived
+    // signed URL at render time (see signedPhoto.ts), so nothing public leaks.
+    console.log(`Photo uploaded successfully: ${fileName}`);
+    return fileName;
   } catch (error) {
     console.error("Error in uploadPhotoToStorage:", error);
     return null;
