@@ -13,3 +13,18 @@ export const hasSiteAccess = (
   siteLockEnabled: boolean,
   unlocked: boolean
 ): boolean => !siteLockEnabled || unlocked;
+
+/**
+ * The auth app_metadata role that marks the site owner, the only account
+ * allowed to switch the site lock and trainer card (critical issue #2).
+ * app_metadata can be set only from the Supabase dashboard or service role,
+ * so nobody can grant it to themselves. RLS on global_admin_settings checks
+ * the same claim (sql/2026-12-19-site-lock-owner.sql).
+ */
+export const SITE_OWNER_ROLE = "owner";
+
+/** Whether an account's app_metadata (never user_metadata) marks it as the site owner. */
+export const isSiteOwnerMetadata = (appMetadata: unknown): boolean =>
+  typeof appMetadata === "object" &&
+  appMetadata !== null &&
+  (appMetadata as Record<string, unknown>).site_role === SITE_OWNER_ROLE;

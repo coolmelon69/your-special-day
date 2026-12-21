@@ -13,6 +13,8 @@
 // running under plain `node`, which has no `import.meta.env` and would crash
 // before a single assertion runs. Deferring to first RPC call keeps the pure
 // helpers below testable with no bundler in the loop.
+import { isSiteOwnerMetadata } from "./siteAccess.ts";
+
 const getSupabase = async () => (await import("./supabaseClient.ts")).supabase;
 
 export interface Couple {
@@ -204,6 +206,30 @@ export const isPairOwner = async (): Promise<boolean> => {
     return data === true;
   } catch (error) {
     console.error("Error checking pair owner:", error);
+    return false;
+  }
+};
+
+/**
+ * Whether the signed-in account is the site owner, the only account allowed to
+ * switch the site lock and trainer card (critical issue #2). Reads the
+ * session's app_metadata, the same claim the RLS policy on
+ * global_admin_settings reads from the token, so the switches show exactly
+ * when a save would be accepted. The server is the real boundary; this only
+ * decides whether admin shows the switches.
+ *
+ * After the role is set in the dashboard, the owner has to sign out and back
+ * in once so the new token carries it.
+ */
+export const isSiteOwner = async (): Promise<boolean> => {
+  const supabase = await getSupabase();
+  if (!supabase) return false;
+
+  try {
+    const { data } = await supabase.auth.getSession();
+    return isSiteOwnerMetadata(data.session?.user?.app_metadata);
+  } catch (error) {
+    console.error("Error checking site owner:", error);
     return false;
   }
 };

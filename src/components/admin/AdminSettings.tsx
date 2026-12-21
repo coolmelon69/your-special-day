@@ -7,7 +7,7 @@ import { syncCouponAchievements, syncStampsProgress } from "@/utils/supabaseSync
 import { getAllCustomStamps, getAdminSettings, updateAdminSettings } from "@/utils/adminStorage";
 import { initialItinerary, type ItineraryItem } from "@/components/TimelineSection";
 import * as photoStorage from "@/utils/photoStorage";
-import { grantCoins as grantCoinsToTarget, loadCouple } from "@/utils/couples";
+import { grantCoins as grantCoinsToTarget, isSiteOwner, loadCouple } from "@/utils/couples";
 import PartnerLink from "@/components/admin/PartnerLink";
 import TeamControl from "@/components/admin/TeamControl";
 
@@ -31,6 +31,20 @@ const AdminSettings = () => {
   const [grantingCoins, setGrantingCoins] = useState(false);
   const [grantTarget, setGrantTarget] = useState<"me" | "partner">("me");
   const [hasPartner, setHasPartner] = useState(false);
+  // Site lock and trainer card apply to the whole site, so only the site
+  // owner sees them (critical issue #2). False until checked, so they never
+  // flash for anyone else.
+  const [siteOwner, setSiteOwner] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    isSiteOwner().then((owner) => {
+      if (!cancelled) setSiteOwner(owner);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -237,7 +251,8 @@ const AdminSettings = () => {
         </p>
       </div>
 
-      {/* Feature toggles */}
+      {/* Feature toggles: whole-site switches, site owner only */}
+      {siteOwner && (<>
       <div className="flex items-start justify-between gap-4 rounded-xl border border-border p-4">
         <div className="flex items-start gap-3">
           <IdCard className={`w-4 h-4 mt-0.5 flex-shrink-0 ${trainerCardEnabled ? "text-primary" : "text-muted-foreground"}`} />
@@ -275,6 +290,7 @@ const AdminSettings = () => {
           aria-label="Require the site-wide password lockscreen"
         />
       </div>
+      </>)}
 
       {/* Partner link */}
       <PartnerLink />

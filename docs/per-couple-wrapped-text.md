@@ -1,6 +1,6 @@
 # Per-couple Wrapped text, and closing the shared settings table
 
-Status: plan only. Nothing is built yet and the database is untouched.
+Status: built on this branch (Dec 19). SQL not run; database untouched.
 Critical issue #2 from the Dec 19 review.
 
 ## The problem
@@ -54,15 +54,21 @@ Code changes when built:
 
 - Drop "Authenticated can update global settings". Reads stay public (the lock
   screen needs to read the site lock before sign-in).
-- Open question for Shafeeq: who switches the site lock and trainer card?
-  - A. Only him as site owner: a small `site_owners` table with his user id,
-    and an update policy that checks it. The admin toggles keep working for
-    him and fail for everyone else.
-  - B. Each couple's setter: move both switches into the per-couple
-    `admin_settings` row. Bigger change, because the lock screen runs before
-    sign-in and can't know the couple yet.
-- Until he picks, the SQL only drops the open policy, so the switches change
-  from the Supabase dashboard alone.
+- Who switches the site lock and trainer card: only Shafeeq as site owner
+  (his words on Dec 19: "nobody else can turn on and off the lock").
+  - His account gets `"site_role": "owner"` in auth app_metadata. Only the
+    dashboard or the service role can set app_metadata, so nobody can grant
+    it to themselves (user_metadata, which users can edit, is not read).
+  - RLS on `global_admin_settings` allows writes only when the token's
+    `app_metadata.site_role` is `owner`. Reads stay public.
+  - Admin shows the two switches only to that account
+    (`isSiteOwner()` in couples.ts, `isSiteOwnerMetadata()` in siteAccess.ts).
+  - SQL: `sql/2026-12-19-site-lock-owner.sql`, its own file so the rule can
+    change without touching the Wrapped migration. After running it he signs
+    out and back in once so his token carries the role.
+- Considered and not used: a `site_owners` table (more moving parts, same
+  result) and a security definer toggle function (would also need the
+  direct write blocked; the RLS check already does that).
 
 Related, not in this change: `trainer_card_config` is also a single global
 row written by "an authenticated admin session". Its live policy wasn't
@@ -96,4 +102,7 @@ highlighted.
     couple row is left out of the hand-back and removed with the couple
     (`on delete cascade`). The unlink SQL is only on Shafeeq's laptop
     (sql/ is gitignored), so check it there when building.
-11. Option A only: Shafeeq toggles the site lock from admin and it sticks.
+11. Shafeeq (after signing out and in) sees both switches in admin, toggles
+    the site lock, and it sticks after a reload.
+12. Setter A and receiver B don't see the site lock or trainer card switches.
+13. Automated: `node src/utils/siteAccess.check.ts` (13 site owner cases).

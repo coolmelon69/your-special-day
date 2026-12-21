@@ -18,6 +18,8 @@ import {
 import { getCurrentUser } from "./auth";
 import { WRAPPED_TEMPLATE_DEFAULTS } from "@/components/wrapped/copy";
 import { mergeWrappedTemplateCopy } from "./wrappedTemplate";
+import { currentScope } from "./supabaseSync";
+import { pickWrappedCopy, wrappedCopyCacheKey, type WrappedCopySource } from "./wrappedCopyScope";
 
 const DB_NAME = "admin-data-db";
 const DB_VERSION = 4;
@@ -924,39 +926,53 @@ export const reorderCustomWrappedSlides = async (orderedIds: string[]): Promise<
 // ========== Wrapped Template Copy ==========
 
 /**
- * Get admin-edited copy for the built-in /wrapped slides, merged over the
- * defaults. Reads IndexedDB first (fast, local), then refreshes from the
- * public Supabase row in the background — same shape as getAdminSettings,
- * but the remote read needs no auth since /wrapped is public.
+ * Get the couple's (or solo account's) wording for the built-in /wrapped
+ * slides, merged over the defaults. Order: the couple's own row, this
+ * device's newer unsynced edit of it, the old global row as starting text,
+ * then the defaults (see pickWrappedCopy).
  */
 export const getWrappedTemplateCopy = async (): Promise<WrappedTemplateCopy> => {
   try {
-    const database = await getDB();
-    const transaction = database.transaction([STORES.WRAPPED_TEMPLATE], "readonly");
-    const store = transaction.objectStore(STORES.WRAPPED_TEMPLATE);
+    const scope = await currentScope();
+    // Signed out: no per-scope cache to read; show the global starting text.
+    const cacheKey = scope ? wrappedCopyCacheKey(scope) : null;
 
-    const local = await new Promise<WrappedTemplateCopy | null>((resolve, reject) => {
-      const request = store.get("template");
-      request.onsuccess = () => resolve(request.result ?? null);
-      request.onerror = () => reject(new Error("Failed to get wrapped template copy"));
-    });
-
-    try {
-      const remote = await loadWrappedTemplateCopy();
-      if (remote && (!local || remote.updatedAt > local.updatedAt)) {
-        getDB().then((db) => {
-          const writeTransaction = db.transaction([STORES.WRAPPED_TEMPLATE], "readwrite");
-          writeTransaction.objectStore(STORES.WRAPPED_TEMPLATE).put({ id: "template", ...remote });
-        }).catch((err) => {
-          console.warn("Failed to save synced wrapped template copy to IndexedDB:", err);
+    let cache: WrappedCopySource<WrappedTemplateCopy> = null;
+    if (cacheKey) {
+      try {
+        const database = await getDB();
+        const store = database
+          .transaction([STORES.WRAPPED_TEMPLATE], "readonly")
+          .objectStore(STORES.WRAPPED_TEMPLATE);
+        const local = await new Promise<WrappedTemplateCopy | null>((resolve, reject) => {
+          const request = store.get(cacheKey);
+          request.onsuccess = () => resolve(request.result ?? null);
+          request.onerror = () => reject(new Error("Failed to get wrapped template copy"));
         });
-        return mergeWrappedTemplateCopy(remote);
+        if (local) cache = { content: local, updatedAt: local.updatedAt || 0 };
+      } catch (cacheError) {
+        console.warn("Could not read cached wrapped template copy:", cacheError);
       }
-    } catch (syncError) {
-      console.warn("Background sync of wrapped template copy failed:", syncError);
     }
 
-    return mergeWrappedTemplateCopy(local);
+    const { mine, starter } = await loadWrappedTemplateCopy(scope);
+
+    // Keep this device's cache of the couple's own row current. Only the
+    // couple's own text is cached, never the global starter, so a later
+    // save by the setter can't be shadowed by a stale starter copy.
+    if (cacheKey && mine && (!cache || mine.updatedAt > cache.updatedAt)) {
+      getDB()
+        .then((db) => {
+          db.transaction([STORES.WRAPPED_TEMPLATE], "readwrite")
+            .objectStore(STORES.WRAPPED_TEMPLATE)
+            .put({ ...mine.content, id: cacheKey });
+        })
+        .catch((err) => {
+          console.warn("Failed to save synced wrapped template copy to IndexedDB:", err);
+        });
+    }
+
+    return mergeWrappedTemplateCopy(pickWrappedCopy({ mine, cache, starter }));
   } catch (error) {
     console.error("Error getting wrapped template copy:", error);
     return WRAPPED_TEMPLATE_DEFAULTS;
@@ -964,19 +980,26 @@ export const getWrappedTemplateCopy = async (): Promise<WrappedTemplateCopy> => 
 };
 
 /**
- * Save admin-edited copy for the built-in /wrapped slides. Persists to
- * IndexedDB immediately, then syncs to Supabase (requires an authenticated
- * admin session).
+ * Save the couple's (or solo account's) wording for the built-in /wrapped
+ * slides. Persists to this device's per-scope cache, then syncs to Supabase,
+ * where only the couple's setter is allowed to write. Returns whether the
+ * server accepted it.
  */
 export const updateWrappedTemplateCopy = async (
   copy: Partial<WrappedTemplateCopy>
-): Promise<void> => {
+): Promise<boolean> => {
+  const scope = await currentScope();
+  if (!scope) {
+    throw new Error("Sign in to save the Wrapped text");
+  }
+  const cacheKey = wrappedCopyCacheKey(scope);
+
   const database = await getDB();
   const transaction = database.transaction([STORES.WRAPPED_TEMPLATE], "readwrite");
   const store = transaction.objectStore(STORES.WRAPPED_TEMPLATE);
 
   const current = await new Promise<WrappedTemplateCopy | null>((resolve, reject) => {
-    const request = store.get("template");
+    const request = store.get(cacheKey);
     request.onsuccess = () => resolve(request.result ?? null);
     request.onerror = () => reject(new Error("Failed to get current wrapped template copy"));
   });
@@ -985,17 +1008,15 @@ export const updateWrappedTemplateCopy = async (
   const updated: WrappedTemplateCopy = { ...merged, updatedAt: Date.now() };
 
   await new Promise<void>((resolve, reject) => {
-    const request = store.put({ id: "template", ...updated });
+    const request = store.put({ ...updated, id: cacheKey });
     request.onsuccess = () => resolve();
     request.onerror = () => reject(new Error("Failed to update wrapped template copy"));
   });
 
-  const user = await getCurrentUser();
-  if (user) {
-    try {
-      await syncWrappedTemplateCopy(updated);
-    } catch (syncError) {
-      console.error("Error syncing wrapped template copy to Supabase:", syncError);
-    }
+  try {
+    return await syncWrappedTemplateCopy(updated);
+  } catch (syncError) {
+    console.error("Error syncing wrapped template copy to Supabase:", syncError);
+    return false;
   }
 };

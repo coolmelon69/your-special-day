@@ -91,8 +91,8 @@ drop policy if exists wrapped_template_copy_write on wrapped_template_copy;
 -- ---------------------------------------------------------------------------
 -- Reads stay public: the lock screen reads site_lock_enabled before sign-in.
 -- After this, the site lock and trainer card switches change only from the
--- dashboard until you pick who controls them (option A below, or B in the
--- plan).
+-- dashboard until sql/2026-12-19-site-lock-owner.sql gives them back to the
+-- site owner.
 
 drop policy if exists "Authenticated can update global settings" on global_admin_settings;
 
@@ -104,25 +104,5 @@ create policy global_admin_settings_public_read on global_admin_settings
 
 commit;
 
--- ---------------------------------------------------------------------------
--- Option A (only if you choose "only me as site owner"). Not part of the run
--- above. Put your own auth user id in, then run this block separately.
--- ---------------------------------------------------------------------------
--- create table if not exists site_owners (
---   user_id uuid primary key references auth.users(id) on delete cascade
--- );
--- alter table site_owners enable row level security;  -- no policies: API can't read or write it
---
--- create or replace function is_site_owner()
--- returns boolean language sql stable security definer set search_path = public as $$
---   select exists (select 1 from site_owners where user_id = auth.uid());
--- $$;
---
--- insert into site_owners (user_id) values ('<your auth user id>')
---   on conflict do nothing;
---
--- drop policy if exists global_admin_settings_owner_write on global_admin_settings;
--- create policy global_admin_settings_owner_write on global_admin_settings
---   for all
---   using (is_site_owner())
---   with check (is_site_owner());
+-- Who may switch the site lock and trainer card is in its own file:
+-- sql/2026-12-19-site-lock-owner.sql (only the site owner). Run it after this one.

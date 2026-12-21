@@ -19,6 +19,9 @@ import type { WrappedTemplateCopy, WrappedHeadingTemplate } from "@/types/admin"
 import { WRAPPED_TEMPLATE_DEFAULTS } from "@/components/wrapped/copy";
 import { applyHeadingTokens, applyTokens } from "@/utils/wrappedTemplate";
 import { getWrappedTemplateCopy, updateWrappedTemplateCopy } from "@/utils/adminStorage";
+import { currentScope } from "@/utils/supabaseSync";
+import { loadCouple } from "@/utils/couples";
+import { canEditWrappedCopy } from "@/utils/wrappedCopyScope";
 
 type SlideKey = keyof Omit<WrappedTemplateCopy, "updatedAt">;
 type Path = string[];
@@ -237,6 +240,10 @@ const WrappedTemplateEditor = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
+  // Each couple has its own Wrapped text, and only the setter (whoever made
+  // the invite) may change it. The server enforces this; here it only decides
+  // whether the fields are editable. Starts false so nothing flashes editable.
+  const [canEdit, setCanEdit] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -245,7 +252,13 @@ const WrappedTemplateEditor = () => {
   const loadData = async () => {
     try {
       setIsLoading(true);
-      setCopy(await getWrappedTemplateCopy());
+      const [loaded, scope, couple] = await Promise.all([
+        getWrappedTemplateCopy(),
+        currentScope(),
+        loadCouple(),
+      ]);
+      setCopy(loaded);
+      setCanEdit(canEditWrappedCopy(scope, couple?.ownerId ?? null));
     } catch (error) {
       console.error("Error loading wrapped template copy:", error);
     } finally {
@@ -263,10 +276,14 @@ const WrappedTemplateEditor = () => {
   const totalEdited = Object.values(editedCounts).reduce((a, b) => a + b, 0);
 
   const handleSave = async () => {
-    if (!copy) return;
+    if (!copy || !canEdit) return;
     try {
       setIsSaving(true);
-      await updateWrappedTemplateCopy(copy);
+      const reachedServer = await updateWrappedTemplateCopy(copy);
+      if (!reachedServer) {
+        alert("Saved on this device only. The server didn't accept it, so your partner won't see it yet.");
+        return;
+      }
       setJustSaved(true);
       setTimeout(() => setJustSaved(false), 2000);
     } catch (error) {
@@ -314,18 +331,24 @@ const WrappedTemplateEditor = () => {
               {totalEdited} field{totalEdited === 1 ? "" : "s"} customised
             </span>
           )}
-          <button
+          {canEdit && <button
             onClick={handleResetAll}
             className="px-3 py-1.5 text-xs font-medium rounded-[10px] border border-border text-muted-foreground hover:text-destructive hover:border-destructive/40 transition-colors flex items-center gap-2"
           >
             <RotateCcw className="w-4 h-4" />
             Reset all
-          </button>
+          </button>}
         </div>
       </div>
       <p className="text-sm text-muted-foreground mb-5">
-        Wording for the built-in /wrapped slides. Leave a field blank to fall back to the default.
+        Wording for your built-in /wrapped slides. Only the two of you see it. Leave a field blank
+        to fall back to the default.
       </p>
+      {!canEdit && (
+        <p className="text-sm text-foreground mb-5 rounded-[10px] border border-border bg-muted/50 px-3 py-2">
+          Only the partner who set up your date can change this text. You can see it here.
+        </p>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[14rem_1fr]">
         {/* slide rail */}
@@ -389,7 +412,7 @@ const WrappedTemplateEditor = () => {
               <button
                 type="button"
                 onClick={handleResetSlide}
-                disabled={editedCounts[slide.key] === 0}
+                disabled={!canEdit || editedCounts[slide.key] === 0}
                 className="shrink-0 text-xs text-[hsl(var(--tone))] hover:underline disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed flex items-center gap-1"
                 title={`Reset ${slide.label} to default`}
               >
@@ -398,7 +421,7 @@ const WrappedTemplateEditor = () => {
               </button>
             </header>
 
-            <div className="p-4 space-y-5">
+            <fieldset disabled={!canEdit} className="p-4 space-y-5 min-w-0 disabled:opacity-80">
               {/* live preview */}
               <div className="rounded-[12px] border border-dashed border-[hsl(var(--tone)/0.35)] bg-[hsl(var(--tone)/0.04)] px-4 py-4">
                 <p className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[hsl(var(--tone)/0.85)] mb-3">
@@ -486,12 +509,12 @@ const WrappedTemplateEditor = () => {
                   </div>
                 ))}
               </div>
-            </div>
+            </fieldset>
           </motion.section>
         </AnimatePresence>
       </div>
 
-      <motion.button
+      {canEdit && <motion.button
         onClick={handleSave}
         disabled={isSaving}
         className="mt-5 w-full px-6 py-3 text-sm font-medium rounded-[10px] bg-primary text-primary-foreground hover:brightness-95 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
@@ -508,7 +531,7 @@ const WrappedTemplateEditor = () => {
             {isSaving ? "Saving…" : "Save slide copy"}
           </>
         )}
-      </motion.button>
+      </motion.button>}
     </div>
   );
 };

@@ -5,6 +5,7 @@ import type { Photo } from "@/components/TimelineSection";
 import type { CustomStamp, CustomCoupon, AdminSettings } from "@/types/admin";
 import type { CustomWrappedSlide, WrappedTemplateCopy } from "@/types/admin";
 import type { TrainerCardConfig } from "./trainerCard";
+import { wrappedCopyRow, wrappedCopyRowId, type WrappedCopySource } from "./wrappedCopyScope";
 import { activeCheckpointKey, getActivePlanId } from "./activePlan";
 import { progressRowsForPlan } from "./datePlans";
 
@@ -1377,11 +1378,20 @@ export const loadGlobalAdminSettings = async (): Promise<{
   }
 };
 
-// Wrapped Template Copy Sync Functions (single global row, public read)
+// Wrapped Template Copy Sync Functions (one row per couple or solo account)
+//
+// Critical issue #2: the old single global row (`wrapped_template_copy`, id
+// 'global') let any signed-in account rewrite everyone's /wrapped wording.
+// Each scope now has its own row in `couple_wrapped_copy`, written only by the
+// couple's setter (RLS checks couples.owner_id). The global row stays as
+// read-only starting text for a couple that hasn't saved its own yet.
+// See docs/per-couple-wrapped-text.md.
+
+const missingTable = (code: string | undefined) => code === "PGRST205" || code === "42P01";
 
 /**
- * Sync admin-edited copy for the built-in /wrapped slides. Requires auth
- * (admin session); mirrors syncGlobalAdminSettings.
+ * Save the caller's /wrapped wording to their couple's (or solo) row. Only
+ * the couple's setter succeeds; RLS refuses the receiver and everyone else.
  */
 export const syncWrappedTemplateCopy = async (
   copy: WrappedTemplateCopy
@@ -1390,30 +1400,20 @@ export const syncWrappedTemplateCopy = async (
     return false;
   }
 
-  const user = await getCurrentUser();
-  if (!user) {
+  const scope = await currentScope();
+  if (!scope) {
     console.warn("User must be authenticated to sync wrapped template copy");
     return false;
   }
 
   try {
     const { error } = await supabase
-      .from("wrapped_template_copy")
-      .upsert(
-        {
-          id: "global",
-          content: copy,
-          updated_at: new Date().toISOString(),
-        },
-        {
-          onConflict: "id",
-        }
-      )
-      .select();
+      .from("couple_wrapped_copy")
+      .upsert(wrappedCopyRow(scope, copy, copy.updatedAt || Date.now()), { onConflict: "id" });
 
     if (error) {
-      if (error.code === "PGRST205") {
-        console.warn("wrapped_template_copy table doesn't exist yet. Please run sql/2026-08-06-wrapped-template-copy.sql in Supabase.");
+      if (missingTable(error.code)) {
+        console.warn("couple_wrapped_copy table doesn't exist yet. Please run sql/2026-12-19-per-couple-wrapped-text.sql in Supabase.");
         return false;
       }
       console.error("Error syncing wrapped template copy:", error);
@@ -1427,42 +1427,65 @@ export const syncWrappedTemplateCopy = async (
   }
 };
 
+const toSource = (
+  row: { content?: unknown; updated_at?: string } | null
+): WrappedCopySource<WrappedTemplateCopy> => {
+  if (!row?.content) return null;
+  const content = row.content as WrappedTemplateCopy;
+  const updatedAt = content.updatedAt || (row.updated_at ? new Date(row.updated_at).getTime() : 0);
+  return { content, updatedAt };
+};
+
 /**
- * Load the built-in /wrapped slide copy. No auth required — the /wrapped
- * page itself is public.
+ * Load the caller's own /wrapped wording (`mine`, null when signed out or not
+ * saved yet) and the old global row (`starter`). The /wrapped page itself is
+ * public, so the starter is read without auth.
  */
-export const loadWrappedTemplateCopy = async (): Promise<WrappedTemplateCopy | null> => {
+export const loadWrappedTemplateCopy = async (
+  scope: Scope | null
+): Promise<{
+  mine: WrappedCopySource<WrappedTemplateCopy>;
+  starter: WrappedCopySource<WrappedTemplateCopy>;
+}> => {
+  const empty = { mine: null, starter: null };
   if (!isSupabaseAvailable() || !supabase) {
-    return null;
+    return empty;
   }
 
   try {
-    const { data, error } = await supabase
-      .from("wrapped_template_copy")
-      .select("*")
-      .eq("id", "global")
-      .single();
+    const [mineResult, starterResult] = await Promise.all([
+      scope
+        ? supabase
+            .from("couple_wrapped_copy")
+            .select("content, updated_at")
+            .eq("id", wrappedCopyRowId(scope))
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      supabase
+        .from("wrapped_template_copy")
+        .select("content, updated_at")
+        .eq("id", "global")
+        .maybeSingle(),
+    ]);
 
-    if (error) {
-      if (error.code === "PGRST116") {
-        return null;
+    if (mineResult.error) {
+      if (missingTable(mineResult.error.code)) {
+        console.warn("couple_wrapped_copy table doesn't exist yet. Please run sql/2026-12-19-per-couple-wrapped-text.sql in Supabase.");
+      } else {
+        console.error("Error loading wrapped template copy:", mineResult.error);
       }
-      if (error.code === "PGRST205") {
-        console.warn("wrapped_template_copy table doesn't exist yet. Please run sql/2026-08-06-wrapped-template-copy.sql in Supabase.");
-        return null;
-      }
-      console.error("Error loading wrapped template copy:", error);
-      return null;
+    }
+    if (starterResult.error && !missingTable(starterResult.error.code)) {
+      console.error("Error loading global wrapped template copy:", starterResult.error);
     }
 
-    if (!data?.content) {
-      return null;
-    }
-
-    return data.content as WrappedTemplateCopy;
+    return {
+      mine: mineResult.error ? null : toSource(mineResult.data),
+      starter: starterResult.error ? null : toSource(starterResult.data),
+    };
   } catch (error) {
     console.error("Error in loadWrappedTemplateCopy:", error);
-    return null;
+    return empty;
   }
 };
 
@@ -1470,7 +1493,7 @@ export const loadWrappedTemplateCopy = async (): Promise<WrappedTemplateCopy | n
 
 /**
  * Save the admin-tuned trainer levelling config (XP weights + rank ladder).
- * Requires an authenticated admin session; mirrors syncWrappedTemplateCopy.
+ * Requires an authenticated admin session.
  */
 export const syncTrainerCardConfig = async (config: TrainerCardConfig): Promise<boolean> => {
   if (!isSupabaseAvailable() || !supabase) {
