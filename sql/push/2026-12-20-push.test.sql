@@ -198,6 +198,18 @@ begin
     else fails := fails + 1; out := out || ' | 15 FAIL one pair, never replaced: extra row refused=' || ok || ' first kept=' || n; end if;
   exception when others then execute 'reset role'; fails := fails + 1; out := out || ' | 15 FAIL one pair, never replaced: ' || sqlerrm; end;
 
+  -- 16 deleting an account takes its phones with it (delete_account_data deletes the auth user)
+  begin
+    select count(*) into n
+      from pg_constraint c
+     where c.conrelid = 'public.push_subscriptions'::regclass
+       and c.confrelid = 'auth.users'::regclass
+       and c.contype = 'f'
+       and c.confdeltype = 'c';
+    if n = 1 then passes := passes + 1; out := out || ' | 16 PASS phones go with the account';
+    else fails := fails + 1; out := out || ' | 16 FAIL phones go with the account: cascade links=' || n; end if;
+  exception when others then fails := fails + 1; out := out || ' | 16 FAIL phones go with the account: ' || sqlerrm; end;
+
   raise exception 'RESULTS pass=% fail=% %', passes, fails, out;
 end
 $tests$;
