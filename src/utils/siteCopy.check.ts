@@ -537,7 +537,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/utils/cafePlaces.ts",
       before: "Google Places did not load — check the API key restrictions",
-      after: "Google Places did not load. Check the API key restrictions",
+      after: "Google search isn't available right now. Please try again later.",
     },
   ],
   "Memory book and Wrapped": [
