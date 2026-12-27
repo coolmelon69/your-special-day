@@ -156,6 +156,8 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
   /** What the form held when it opened, to tell whether anything changed. */
   const [openedWith, setOpenedWith] = useState<StopForm>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  /** Only the newest load may fill the list: a slow one started for another plan must not. */
+  const loadRun = useRef(0);
   const latestToggle = useRef<(id: string) => Promise<void>>(async () => {});
 
   useEffect(() => {
@@ -178,6 +180,8 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
   };
 
   const loadData = async () => {
+    const run = ++loadRun.current;
+    const stale = () => run !== loadRun.current;
     try {
       // Load from IndexedDB first (fast, local)
       const [loadedStamps, settings] = await Promise.all([
@@ -185,6 +189,8 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
         getAdminSettings(),
       ]);
       
+      if (stale()) return;
+
       // Update UI immediately with local data
       setStamps(loadedStamps);
       if (isLegacyPlan) {
@@ -204,6 +210,7 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
       if (user) {
         try {
           const stampsResult = await loadCustomStampsResult();
+          if (stale()) return;
           if (stampsResult.ok) {
             // Supabase is authoritative (even if empty) -> clear stale cache
             await saveCustomStampsToIndexedDB(stampsResult.data);
@@ -213,7 +220,7 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
           // Also refresh global visibility settings in background
           // Global settings apply to all users, not per-user
           const globalSettings = isLegacyPlan ? await loadGlobalAdminSettings() : null;
-          if (globalSettings) {
+          if (globalSettings && !stale()) {
             setDisabledDefaultStamps(globalSettings.disabledDefaultStamps || []);
           }
         } catch (syncError) {
@@ -225,7 +232,7 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
         // (they're public and don't require auth)
         try {
           const globalSettings = isLegacyPlan ? await loadGlobalAdminSettings() : null;
-          if (globalSettings) {
+          if (globalSettings && !stale()) {
             setDisabledDefaultStamps(globalSettings.disabledDefaultStamps || []);
           }
         } catch (syncError) {
@@ -598,10 +605,9 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
             <span className="sr-only">Has a place</span>
           </>
         ),
-        siteOwner && <span className="sm:hidden">{storedXp(item.stamp) || usualXp} XP</span>,
         !custom && "Built in",
       ],
-      value: siteOwner ? <span className="hidden font-mono sm:inline">{storedXp(item.stamp) || usualXp} XP</span> : undefined,
+      value: siteOwner ? <span className="font-mono text-muted-foreground">{storedXp(item.stamp) || usualXp} XP</span> : undefined,
       actions: actionsFor(item, index),
     };
   });

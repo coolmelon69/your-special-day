@@ -72,15 +72,15 @@ const DatePlansManager = () => {
     const [state, settings] = await Promise.all([loadDatePlans(), getAdminSettings().catch(() => ({}))]);
     const all = withLegacyPlan(state.plans, settings as { stampOrder?: string[]; disabledDefaultStamps?: string[] });
     setPlans(all);
-    setLiveId(all.some((p) => p.id === state.liveId) ? state.liveId : LEGACY_PLAN_ID);
-    return all;
+    const live = all.some((p) => p.id === state.liveId) ? state.liveId : LEGACY_PLAN_ID;
+    setLiveId(live);
+    // Start on the live plan, so the stops below match what she sees. Set
+    // together with the plans, so no other plan's stops load in between.
+    setEditingId(live);
   };
 
   useEffect(() => {
-    load().then((all) => {
-      // Start on the live plan, so the stops list below matches what she sees.
-      setEditingId((current) => (all.some((p) => p.id === current) ? current : LEGACY_PLAN_ID));
-    });
+    void load();
   }, []);
 
   useEffect(() => {

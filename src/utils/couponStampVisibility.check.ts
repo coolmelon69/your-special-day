@@ -98,6 +98,6 @@ for (const [name, source] of [
 }
 
 // Both lists draw their rows with the shared list, which says so on the row.
-assert.match(itemList, /item\.hidden && \([\s\S]{0,120}<EyeOff[\s\S]{0,80}Hidden/, "a hidden row must say it is hidden");
+assert.match(itemList, /item\.hidden && \([\s\S]{0,200}<EyeOff[\s\S]{0,80}Hidden/, "a hidden row must say it is hidden");
 
 console.log("coupon + stamp visibility: ok");

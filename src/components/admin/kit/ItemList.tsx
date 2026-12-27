@@ -115,7 +115,7 @@ const Row = ({
       transition={{ layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] } }}
       style={reordering ? { transform: CSS.Translate.toString(transform), transition } : undefined}
       className={cn(
-        "relative flex items-center bg-card pr-1 transition-colors",
+        "relative flex items-center bg-card pr-1 transition-colors first:rounded-t-2xl last:rounded-b-2xl",
         selected ? "bg-accent" : "hover:bg-muted/25",
         isDragging && "z-10 rounded-xl shadow-romantic ring-2 ring-primary",
       )}
@@ -144,13 +144,13 @@ const Row = ({
           <span className="flex items-center overflow-hidden whitespace-nowrap text-sm text-muted-foreground [&>*+*]:before:mx-1.5 [&>*+*]:before:content-['·'] [&>*:last-child]:truncate [&>*]:shrink-0 [&>*:last-child]:shrink">
             {item.time && <span className="lg:hidden">{item.time}</span>}
             {item.hidden && (
-              <span className="inline-flex items-center">
+              <span className={cn("inline-flex items-center", item.time && "lg:before:!mx-0 lg:before:!content-none")}>
                 <EyeOff className="mr-1 h-3.5 w-3.5" aria-hidden />
                 Hidden
               </span>
             )}
             {facts.map((fact, i) => (
-              <span key={i} className={cn("inline-flex items-center", i === 0 && item.time && !item.hidden && "lg:before:!mx-0 lg:before:!content-none")}>
+              <span key={i} className={cn(typeof fact === "string" ? "block" : "inline-flex items-center", i === 0 && item.time && !item.hidden && "lg:before:!mx-0 lg:before:!content-none")}>
                 {fact}
               </span>
             ))}

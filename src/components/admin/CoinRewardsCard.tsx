@@ -78,8 +78,8 @@ const CoinRewardsCard = () => {
     );
     const kept = results.filter((r) => r.result === "ok");
     setAmounts((current) => ({ ...(current ?? {}), ...Object.fromEntries(kept.map((r) => [r.key, r.amount])) }));
-    // What didn't save stays in its box, so nothing typed is lost.
-    setDrafts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !kept.some((r) => r.key === key))));
+    // What didn't save, or changed meanwhile, stays in its box, so nothing typed is lost.
+    setDrafts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !kept.some((r) => r.key === key && current[r.key] === drafts[r.key]))));
     setSaving(false);
     const failed = results.find((r) => r.result !== "ok");
     if (failed && failed.result !== "ok") toast.error(refusal(failed.result, failed.key));

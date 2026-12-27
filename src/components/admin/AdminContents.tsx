@@ -11,6 +11,7 @@ import { useShopOpen } from "@/hooks/useShopOpen";
 import { cn } from "@/lib/utils";
 import { adminGroups, countLine, type AdminSectionId } from "@/utils/adminSections";
 import { getAdminSettings, getAllCustomCoupons } from "@/utils/adminStorage";
+import { loadCustomCouponsResult, loadGlobalAdminSettings } from "@/utils/supabaseSync";
 import { loadCouple } from "@/utils/couples";
 import { withLegacyPlan, type DatePlan } from "@/utils/datePlans";
 import { loadDatePlans } from "@/utils/datePlansSync";
@@ -22,8 +23,10 @@ type Lines = Partial<Record<AdminSectionId, string>>;
 const loadLines = (add: (lines: Lines) => void) => {
   const quietly = (work: Promise<Lines>) => work.then(add).catch((error) => console.warn("Admin contents: a line didn't load", error));
   void quietly(
-    Promise.all([getAllCustomCoupons(), getAdminSettings()]).then(([custom, settings]) => {
-      const off = settings.disabledDefaultCoupons ?? [];
+    Promise.all([getAllCustomCoupons(), getAdminSettings(), loadCustomCouponsResult(), loadGlobalAdminSettings()]).then(([kept, local, saved, shared]) => {
+      // What's in the cloud wins over this device's copy, as in the section itself.
+      const custom = saved.ok ? saved.data : kept;
+      const off = (shared ?? local).disabledDefaultCoupons ?? [];
       const hidden = custom.filter((c) => c.hidden).length + DEFAULT_COUPONS.filter((c) => off.includes(c.id)).length;
       return { coupons: countLine(custom.length + DEFAULT_COUPONS.length, hidden, "coupon") };
     }),
