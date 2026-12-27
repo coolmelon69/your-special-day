@@ -3,8 +3,11 @@ import { getCurrentUser } from "@/utils/auth";
 import { prepareDataUrlForUpload } from "@/utils/imageUploadPrep";
 import { extensionFor } from "@/utils/uploadGuard";
 import type { Rarity } from "@/utils/pokeItems";
+import { parseItems, type OwnedItem } from "@/utils/bagItems";
 import type { ProfileRead } from "@/utils/profileLoad";
 import { getSignedPhotoUrl } from "./signedPhoto";
+
+export { qtyOf, type OwnedItem } from "@/utils/bagItems";
 
 /** Trainer photos share the `stamp-photos` bucket the app already provisions —
  *  a second bucket would only be a second set of policies to keep in step. */
@@ -40,37 +43,6 @@ export interface Profile {
    *  see docs/superpowers/specs/2026-08-09-couples-pairing-design.md. */
   coupleId: string | null;
 }
-
-export interface OwnedItem {
-  slug: string;
-  rarity: Rarity;
-  /** The checkpoint key it dropped from — also the uniqueness key for payouts. */
-  source: string;
-  /** ISO timestamp, set server-side by `record_drop`. */
-  at: string;
-  /** How many are in the stack. Absent on everything written before the quantity
-   *  migration, which reads as one — use `qtyOf` rather than reading it raw. */
-  qty?: number;
-  /** ISO timestamp the last one was cashed in, set by `redeem_item`. Absent on
-   *  everything written before that migration, which reads as unspent. A stamped
-   *  entry is a spent one: kept so rare-drop XP survives, hidden from the bag. */
-  redeemedAt?: string | null;
-}
-
-/** Stack size, defaulting the pre-quantity rows to the one copy they represent. */
-export const qtyOf = (item: OwnedItem): number => (item.redeemedAt ? 0 : (item.qty ?? 1));
-
-/** Tolerant read of the `items` jsonb: a malformed row must not blank the bag. */
-const parseItems = (raw: unknown): OwnedItem[] => {
-  if (!Array.isArray(raw)) return [];
-  return raw.filter(
-    (entry): entry is OwnedItem =>
-      !!entry &&
-      typeof entry === "object" &&
-      typeof (entry as OwnedItem).slug === "string" &&
-      typeof (entry as OwnedItem).source === "string",
-  );
-};
 
 const parsePurchases = (raw: unknown): string[] =>
   Array.isArray(raw) ? raw.filter((entry): entry is string => typeof entry === "string") : [];

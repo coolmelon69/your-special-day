@@ -113,7 +113,7 @@ export const actionFor = (slug: string): ItemAction | null => ITEM_ACTIONS[slug]
 
 /** Just the part of an `item_shop` row this file needs, so it stays free of the
  *  Supabase client and the self-check can run under plain node. */
-type PromiseOverrides = Record<string, { action: string | null } | undefined>;
+type PromiseOverrides = Record<string, { action: string | null; covered?: boolean } | undefined>;
 
 /**
  * The promise an item actually shows: the admin's custom text from the Shop
@@ -122,12 +122,13 @@ type PromiseOverrides = Record<string, { action: string | null } | undefined>;
  * used-it fanfare — so they can't drift apart again.
  *
  * The teasing cover comes from the built-in entry either way: rewriting the
- * words doesn't make a spicy coupon safe for a shared screen.
+ * words doesn't make a spicy coupon safe for a shared screen. An item the
+ * couple made has no built-in entry, so its own `covered` switch decides.
  */
 export const resolveAction = (slug: string, overrides: PromiseOverrides | null | undefined): ItemAction | null => {
   const builtIn = actionFor(slug);
   const custom = overrides?.[slug]?.action?.trim();
-  if (custom) return { action: custom, spicy: builtIn?.spicy ?? false };
+  if (custom) return { action: custom, spicy: builtIn?.spicy ?? overrides?.[slug]?.covered ?? false };
   return builtIn;
 };
 

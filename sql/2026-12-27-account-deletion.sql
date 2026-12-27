@@ -1,5 +1,6 @@
 -- Account deletion, the database half. Run in the Supabase SQL editor. Safe to
--- run again. Run sql/diary-postcards/2026-12-27-diary-postcards.sql before it.
+-- run again. Run sql/diary-postcards/2026-12-27-diary-postcards.sql and
+-- sql/per-couple-shop/2026-12-27-per-couple-shop.sql before it.
 -- Tests: bash sql/2026-12-27-account-deletion.run-local.sh
 --
 -- delete_account_data(person, rule) removes one person in a single
@@ -157,6 +158,19 @@ begin
         update couple_wrapped_copy
            set id = 'user:' || v_partner, user_id = v_partner, couple_id = null
          where couple_id = v_couple.id;
+      end if;
+
+      -- The pair's shop is filed under whoever made the pair. Someone who leaves
+      -- hands it over. The partner may have an unused one of their own from an
+      -- old invite: the items they made in it stay, its prices give way.
+      if p_shared = 'remove' then
+        delete from item_shop where owner_id = v_couple.owner_id and created_by = p_user;
+      end if;
+      if v_couple.owner_id = p_user then
+        delete from item_shop where owner_id = v_partner and name is null;
+        delete from shop_settings where owner_id = v_partner;
+        update item_shop set owner_id = v_partner where owner_id = p_user;
+        update shop_settings set owner_id = v_partner where owner_id = p_user;
       end if;
 
       -- Only one plan may be live. The pair's live plan is the one in use.

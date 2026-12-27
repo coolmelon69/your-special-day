@@ -1,3 +1,5 @@
+import { isCustomSlug } from "./customItems.ts";
+
 export type ItemDetails = {
   name: string;
   spriteUrl: string | null;
@@ -108,6 +110,10 @@ type PokeApiItemResponse = {
 };
 
 export const fetchItemDetails = async (slug: string): Promise<ItemDetails> => {
+  // A couple's own item isn't in PokéAPI. Its look comes from its row, or in the
+  // bag from the copy that was bought; this name is only for a copy that's broken.
+  if (isCustomSlug(slug)) return { name: "your own item", spriteUrl: null, flavorText: null };
+
   const cached = itemDetailsCache.get(slug);
   if (cached) return cached;
 
