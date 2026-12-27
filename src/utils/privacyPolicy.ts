@@ -57,6 +57,7 @@ export const SAVED_TABLES: Record<string, string | null> = {
   coupon_achievements: "coupons",
   custom_wrapped_slides: "Wrapped slides",
   couple_wrapped_copy: "Wrapped slides and wording",
+  couple_hero_copy: "settings",
   date_plans: "date plans",
   admin_settings: "settings",
   cafe_categories: "lists",

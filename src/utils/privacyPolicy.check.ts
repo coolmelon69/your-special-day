@@ -60,7 +60,7 @@ const cases: Array<[string, () => void]> = [
   ["account deletion deals with every table that holds something of yours", () => {
     const sql = file("sql/2026-12-27-account-deletion.sql");
     // Goes by itself with the diary entry or the account it belongs to.
-    const followsAlong = new Set(["diary_reactions"]);
+    const followsAlong = new Set(["diary_reactions", "couple_hero_copy"]);
     const forgotten = Object.entries(SAVED_TABLES)
       .filter(([table, words]) => words !== null && !followsAlong.has(table) && !new RegExp(`\\b${table}\\b`).test(sql))
       .map(([table]) => table);

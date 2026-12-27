@@ -2,8 +2,8 @@
 -- owns the couple changes it, and no other couple is affected.
 -- Test (read only): sql/2026-12-27-couple-hero-copy.test.sql
 --
--- NOT RUN YET. Run on the special_day project only on your yes, before the
--- app code goes live. Only adds a table and a function.
+-- Run on the special_day project on Dec 27 2026, on your yes, before the
+-- app code went live. Only adds a table and a function.
 --
 -- Replaces global_admin_settings.hero_copy (one header for the whole site,
 -- still empty). That column is left alone here.
