@@ -9,7 +9,7 @@
  */
 import assert from "node:assert/strict";
 import {
-  START_CORNERS, cornersValid, defaultBoxes, flattenPixels, flattenedSize, moveBox, paperColour, resizeBox, turnCorners,
+  START_CORNERS, containRect, cornersValid, defaultBoxes, flattenPixels, flattenedSize, moveBox, paperColour, resizeBox, turnCorners,
 } from "./postcardPhoto.ts";
 import type { Box, Corners } from "../types/postcard.ts";
 
@@ -90,6 +90,12 @@ const cases: Array<[string, () => void]> = [
   ["the first boxes stay on the card, wide or tall", () => {
     for (const [w, h] of [[900, 600], [600, 900], [500, 500]]) for (const b of Object.values(defaultBoxes(w, h)) as Box[])
       assert.ok(b[0] + b[2] <= 100 && b[1] + b[3] <= 100);
+  }],
+  ["a tall picture side on a wide card is shown whole, not stretched", () => {
+    assert.deepEqual(containRect(600, 900, 900, 600), { x: 250, y: 0, width: 400, height: 600 });
+  }],
+  ["two sides cropped a hair differently just fill the card", () => {
+    assert.deepEqual(containRect(900, 585, 900, 600), { x: 0, y: 0, width: 900, height: 600 });
   }],
   ["covering old writing uses the paper's colour, not the ink's", () => {
     const w = 100, h = 100, d = new Uint8ClampedArray(w * h * 4).fill(255);

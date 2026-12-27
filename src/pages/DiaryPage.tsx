@@ -8,7 +8,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import DiaryComposer from "@/components/diary/DiaryComposer";
 import DiaryEntryCard from "@/components/diary/DiaryEntryCard";
 import { useDiary, useDiaryUnread } from "@/hooks/useDiary";
+import { usePostcards } from "@/hooks/usePostcards";
 import { sortEntries } from "@/utils/diaryValidation";
+import { findDesign } from "@/utils/postcardDesigns";
 import type { DiaryEntry } from "@/types/diary";
 
 /** §8 primary CTA. Full width on a phone, where it is the only thing to press. */
@@ -64,6 +66,7 @@ const DiaryPage = () => {
     isSaving,
   } = useDiary();
   const { markSeen } = useDiaryUnread();
+  const { photoDesigns, hidden, names, isLoading: cardsLoading } = usePostcards();
 
   const [composerOpen, setComposerOpen] = useState(false);
   const [editing, setEditing] = useState<DiaryEntry | null>(null);
@@ -246,18 +249,24 @@ const DiaryPage = () => {
           {ordered.length > 0 && (
             <div className="mt-8 space-y-5">
               <AnimatePresence initial={false}>
-                {ordered.map((entry, index) => (
-                  <DiaryEntryCard
-                    key={entry.id}
-                    entry={entry}
-                    index={index}
-                    isOwn={!!currentUserId && entry.userId === currentUserId}
-                    currentUserId={currentUserId}
-                    onEdit={openEdit}
-                    onDelete={deleteEntry}
-                    onReact={toggleReaction}
-                  />
-                ))}
+                {ordered.map((entry, index) => {
+                  const design = findDesign(entry.design, photoDesigns);
+                  return (
+                    <DiaryEntryCard
+                      key={entry.id}
+                      entry={entry}
+                      index={index}
+                      design={design}
+                      designPending={!!entry.design && !design && cardsLoading}
+                      names={names}
+                      isOwn={!!currentUserId && entry.userId === currentUserId}
+                      currentUserId={currentUserId}
+                      onEdit={openEdit}
+                      onDelete={deleteEntry}
+                      onReact={toggleReaction}
+                    />
+                  );
+                })}
               </AnimatePresence>
             </div>
           )}
@@ -269,6 +278,11 @@ const DiaryPage = () => {
         onOpenChange={setComposerOpen}
         entry={editing}
         isSaving={isSaving}
+        photoDesigns={photoDesigns}
+        hiddenDesigns={hidden}
+        names={names}
+        currentUserId={currentUserId}
+        isLinked={isLinked}
         onCreate={createEntry}
         onUpdate={updateEntry}
       />
