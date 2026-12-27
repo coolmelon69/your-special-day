@@ -5,6 +5,10 @@
  * this file reads the overrides the admin panel writes into the `item_shop`
  * table (sql/2026-08-16-item-shop-config.sql) and hands them back as a map.
  *
+ * Every couple has its own shop (sql/per-couple-shop/). Nothing here names the
+ * couple: row level security narrows each read and write to the signed-in
+ * person's own shop, so a query can't reach anyone else's by mistake.
+ *
  * Everything here is display truth only. `buy_item` reads the same table itself
  * inside the transaction that charges the coins, so a tab holding a stale price
  * pays the current one — it never gets to send a number of its own.
@@ -123,7 +127,7 @@ export const saveItemShopRow = async (
     }
 
     // RLS refusing an update is not an error — it matches no rows and returns an
-    // empty set. That's the partner half of a pair trying to price the shelf.
+    // empty set. That's someone with no couple, looking at the standard shop.
     return data && data.length > 0 ? "ok" : "forbidden";
   } catch (error) {
     console.error("Error saving item shop row:", error);
