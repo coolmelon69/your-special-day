@@ -122,9 +122,9 @@ export interface CardMaterial {
  *  field, so picking it deselects the other two — which is right, a card is
  *  only ever printed one way. */
 export const CARD_MATERIALS: CardMaterial[] = [
-  { id: "foil", label: "Foil", blurb: "Etched metal, whole card. Tilt it and the glints move.", unlockSku: "card.material.foil" },
+  { id: "foil", label: "Foil", blurb: "Etched metal across the whole card. The glints move when you tilt it.", unlockSku: "card.material.foil" },
   { id: "holo", label: "Holo", blurb: "Rainbow across the whole card, brightest over your photo.", unlockSku: "card.material.holo" },
-  { id: "fullart", label: "Full Art", blurb: "The chase pull. Art to the edge, gold rim, your name in foil.", unlockSku: "card.material.fullart" },
+  { id: "fullart", label: "Full Art", blurb: "The chase pull, with art to the edge, a gold rim and your name in foil.", unlockSku: "card.material.fullart" },
 ];
 
 export interface CardFrame {

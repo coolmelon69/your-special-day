@@ -42,7 +42,7 @@ const DROP_PAYOUT_KEYS: RewardKey[] = ["drop_common", "drop_rare"];
  * saved; "about 1 stop in 7" is the thing they were trying to decide.
  */
 const oddsBlurb = (percent: number): string => {
-  if (percent <= 0) return "Never — only the last checkpoint comes up rare.";
+  if (percent <= 0) return "Never. Only the last checkpoint comes up rare.";
   if (percent >= 100) return "Every checkpoint comes up rare.";
   return `About 1 checkpoint in ${Math.round(100 / percent)} comes up rare.`;
 };
@@ -165,9 +165,9 @@ const CoinRewardsCard = () => {
         <div className="min-w-0">
           <h3 className="text-sm font-medium text-foreground">Coin rewards</h3>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            What the day is worth, in coins. The payouts below pay once per thing
-            — one per level tier, one per checkpoint photographed, one per stamp
-            — so raising a number doesn't re-pay what's already been earned. Set
+            How many coins the day is worth. Each payout below is paid once per level tier, per
+            checkpoint photographed or per stamp, so raising a number doesn't re-pay what's already
+            been earned. Set
             any payout to 0 to switch it off.
           </p>
         </div>
@@ -200,9 +200,8 @@ const CoinRewardsCard = () => {
           Checkpoint drops
         </p>
         <p className="text-xs text-muted-foreground">
-          What a stamp with a place to travel to hands over when she checks in
-          there. The database pays these; the odds below are rolled in her
-          browser and take effect on her next page load.
+          What she gets for checking in at a stamp that has a location. The database pays these. The
+          odds below are rolled in her browser and take effect on her next page load.
         </p>
         {DROP_PAYOUT_KEYS.map(coinRow)}
 

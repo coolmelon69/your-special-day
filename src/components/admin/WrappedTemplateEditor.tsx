@@ -62,12 +62,12 @@ const SLIDES: SlideSpec[] = [
     label: "Intro",
     icon: Sparkles,
     tone: "272 52% 48%",
-    blurb: "The opening card — first thing they see.",
+    blurb: "The opening card, the first thing they see.",
     eyebrow: ["intro", "eyebrow"],
     heading: ["intro", "heading"],
     fields: [
       { label: "Hint", path: ["intro", "hint"], wide: true },
-      { label: "Mock hint — shown when nothing was collected", path: ["intro", "mockHint"], wide: true },
+      { label: "Mock hint (shown when nothing was collected)", path: ["intro", "mockHint"], wide: true },
     ],
   },
   {
@@ -457,7 +457,7 @@ const WrappedTemplateEditor = () => {
               {slide.heading && (
                 <div>
                   <p className="text-xs font-medium text-muted-foreground mb-2">
-                    Heading — the emphasis part renders in rose italic
+                    Heading (the emphasis part shows in rose italic)
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {(["before", "emphasis", "after"] as const).map((part) => (

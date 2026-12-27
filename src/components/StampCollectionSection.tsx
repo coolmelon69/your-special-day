@@ -128,7 +128,7 @@ const StampCollectionSection = ({
         >
           <Eyebrow>The Collection</Eyebrow>
           <DisplayHeading as="h2" className="mt-4">
-            Each stop, <em>a stamp</em> we keep<span className="dot-accent">.</span>
+            A <em>stamp</em> for each stop<span className="dot-accent">.</span>
           </DisplayHeading>
         </motion.div>
 

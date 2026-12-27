@@ -25,29 +25,29 @@ export interface ItemAction {
 export const ITEM_ACTIONS: Record<string, ItemAction> = {
   // ---- Shop shelf: healing ------------------------------------------------
   // Restore-HP items scale with the number in their flavour text.
-  "berry-juice": { action: "I make you a drink. Your recipe, your glass, brought to you." },
+  "berry-juice": { action: "I make you a drink from your recipe, in your glass, and bring it to you." },
   "fresh-water": { action: "I bring you water and you drink the whole thing, right now." },
-  potion: { action: "Five minutes of shoulders, no phone in my other hand." },
+  potion: { action: "A five-minute shoulder rub, with no phone in my other hand." },
   "soda-pop": { action: "Fizzy drink and a snack, delivered, and no comment about the sugar." },
-  casteliacone: { action: "Ice cream run. Whatever the weather, whatever the hour." },
-  "sweet-heart": { action: "Chocolate, hand-fed, in the passenger seat. Your hands stay down.", spicy: true },
+  casteliacone: { action: "I go on an ice cream run, whatever the weather or the time." },
+  "sweet-heart": { action: "I hand-feed you chocolate in the passenger seat, and your hands stay down.", spicy: true },
   lemonade: { action: "Dessert run at a stupid hour. I drive, you choose." },
   "moomoo-milk": { action: "I cook you a full meal start to finish. You don't touch the kitchen." },
-  "super-potion": { action: "Fifteen minutes of back massage, properly, not the lazy version." },
-  leftovers: { action: "Tea in your hands every night for a week. Seven nights, I'm counting." },
-  revive: { action: "Bad day rescue. I take every chore tonight and you do nothing at all." },
-  "max-revive": { action: "Total rescue. Sleep in as long as you want — I handle the entire day." },
-  "full-restore": { action: "A reset day. Nothing on the calendar, and you pick every single thing." },
+  "super-potion": { action: "A proper fifteen-minute back massage, not the lazy version." },
+  leftovers: { action: "I bring you tea every night for a week. All seven nights, I'm counting." },
+  revive: { action: "For a bad day: I do every chore tonight and you do nothing at all." },
+  "max-revive": { action: "Sleep in as long as you want and I'll handle the whole day." },
+  "full-restore": { action: "A reset day with nothing on the calendar, and you pick every single thing." },
 
   // ---- Shop shelf: status cures -----------------------------------------
-  "pecha-berry": { action: "Cancel one bad mood. Argument dropped, and I never bring it back up." },
+  "pecha-berry": { action: "This cancels one bad mood. We drop the argument and I never bring it back up." },
   // Paralysis heals → so you don't have to move.
   "cheri-berry": { action: "You don't get up for the next hour. Whatever you need, I fetch." },
   // Burn heals → I take the thing that's smouldering.
   "rawst-berry": { action: "I do the dishes tonight. All of them, and you don't come and check." },
   "full-heal": { action: "One do-over. Whatever went wrong today, we agree it didn't happen." },
   "leppa-berry": { action: "Coffee or boba, your order, I go and get it." },
-  "escape-rope": { action: "Get out of anything — dinner, party, phone call. I make the excuse." },
+  "escape-rope": { action: "Get out of anything, like a dinner, a party or a phone call. I make the excuse." },
   // Attracts what's out there → so does saying it out loud.
   honey: { action: "One compliment every hour, out loud, for a whole day." },
 
@@ -66,15 +66,15 @@ export const ITEM_ACTIONS: Record<string, ItemAction> = {
     spicy: true,
   },
   "soothe-bell": { action: "Twenty minutes of cuddling with both phones in another room." },
-  "amulet-coin": { action: "Double coins for a day, and I match it for real — your spend is on me." },
+  "amulet-coin": { action: "Double coins for a day, and I match it for real by paying for what you spend." },
   // Takes a share of everything earned.
   "exp-share": { action: "Whatever good thing happens to me this week, you get half of it." },
   // Rewards the move used again and again.
-  metronome: { action: "Our favourite thing, again. Same place, same order, same everything." },
+  metronome: { action: "We do our favourite thing again, same place and same order." },
   // A pair item — it only ever works on two of them.
   "soul-dew": { action: "One thing we only ever do together. You choose it, I don't get a say." },
   "destiny-knot": {
-    action: "Whatever I feel, you feel. Matching something — outfit, ink, promise. You pick.",
+    action: "Whatever I feel, you feel. We match something, like an outfit, ink or a promise, and you pick.",
     spicy: true,
   },
 
@@ -88,15 +88,15 @@ export const ITEM_ACTIONS: Record<string, ItemAction> = {
     action: "Drive out to water and stay in the car until it's dark. What happens in there is your call.",
     spicy: true,
   },
-  "thunder-stone": { action: "Drop everything right now. We go out, no plan, no destination." },
+  "thunder-stone": { action: "We drop everything right now and go out with no plan and no destination." },
   // Sparkles like eyes, first thing.
-  "dawn-stone": { action: "I'm up before you. Coffee made, curtains open, the morning already handled." },
+  "dawn-stone": { action: "I get up before you, make the coffee, open the curtains and sort out the morning." },
   // As dark as dark can be.
-  "dusk-stone": { action: "One whole evening. Both phones off, nowhere to be, nobody else invited." },
+  "dusk-stone": { action: "One whole evening with both phones off, nowhere to be and nobody else invited." },
   "moon-stone": { action: "Late-night walk, just us, until one of us wants to turn back." },
 
   // ---- Checkpoint drops --------------------------------------------------
-  "oran-berry": { action: "A snack, delivered to wherever you are, whatever you're doing." },
+  "oran-berry": { action: "I bring you a snack wherever you are, whatever you're doing." },
   "sitrus-berry": { action: "Breakfast in bed tomorrow morning. You stay horizontal." },
   "sun-stone": { action: "A sunrise or a sunset, together. Your call which one." },
   "heart-scale": { action: "One honest thing I've never said out loud. Ask and I answer." },
@@ -104,9 +104,9 @@ export const ITEM_ACTIONS: Record<string, ItemAction> = {
   "star-piece": { action: "The next date is on me, and we don't talk about the bill." },
 
   // ---- Rares -------------------------------------------------------------
-  "rare-candy": { action: "One wish, granted on the spot. No saving it for later.", spicy: true },
+  "rare-candy": { action: "One wish, granted on the spot. You can't save it for later.", spicy: true },
   "shiny-charm": { action: "You dress up however you want and I shoot a whole photo set of you." },
-  "master-ball": { action: "The unrefusable. One thing, anything. I cannot say no.", spicy: true },
+  "master-ball": { action: "Ask me for any one thing and I can't say no.", spicy: true },
 };
 
 export const actionFor = (slug: string): ItemAction | null => ITEM_ACTIONS[slug] ?? null;

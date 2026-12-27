@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useDeletePlace } from "@/hooks/useCafes";
 import { useGooglePlacePhoto } from "@/hooks/useGooglePlacePhoto";
+import { useSignedCafePhoto } from "@/hooks/useCafePhoto";
+import { cafePhotoView } from "@/utils/cafePhoto";
 import { mapsUrlForPlace } from "@/utils/cafePlaces";
 import type { RankedPlace } from "@/utils/cafeRanking";
 import {
@@ -107,9 +109,13 @@ const PlaceRow = ({ ranked, isTop, onEdit, onView }: PlaceRowProps) => {
   const deletePlace = useDeletePlace();
   const meta = metaLine(place);
   const googlePhoto = useGooglePlacePhoto(place.gmaps_place_id);
-  // Your own upload always wins. Google only fills the gap.
-  const photoSrc = place.photo_url ?? googlePhoto.data?.uri ?? null;
-  const credits = place.photo_url ? [] : (googlePhoto.data?.attributions ?? []);
+  const signedPhoto = useSignedCafePhoto(place.photo_url);
+  // Your own upload always wins (via a signed URL). Google only fills the gap.
+  const { src: photoSrc, credits } = cafePhotoView({
+    stored: place.photo_url,
+    signed: signedPhoto.data,
+    google: googlePhoto.data,
+  });
 
   return (
     <article

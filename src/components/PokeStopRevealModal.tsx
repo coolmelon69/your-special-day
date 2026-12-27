@@ -148,7 +148,7 @@ const PokeStopRevealModal = ({
                 coins banked
               </p>
               <p className="text-xs text-muted-foreground">
-                Nothing to catch at this one — coins only.
+                Nothing to catch at this one, just coins.
               </p>
             </motion.div>
           )}

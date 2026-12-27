@@ -739,10 +739,10 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
         </motion.button>
       </div>
       <p className="text-sm text-muted-foreground mb-5">
-        Add custom stamps with the button above. Hiding takes a stamp out of the journey and gives it back
-        untouched when you show it again
-        {hiddenCount > 0 ? ` — ${hiddenCount} hidden right now` : ""}. The <span className="text-rose">XP</span> box sets what checking that stamp in is worth — both partners
-        earn it. It saves the moment you click away or press Enter; blank means the default of{" "}
+        Add custom stamps with the button above. Hiding takes a stamp out of the journey, and it
+        comes back untouched when you show it again
+        {hiddenCount > 0 ? ` (${hiddenCount} hidden right now)` : ""}. The <span className="text-rose">XP</span> box sets
+        what checking that stamp in is worth, and both partners earn it. It saves the moment you click away or press Enter; blank means the default of{" "}
         {trainerConfig.weights.stamp} XP.
       </p>
 
@@ -885,7 +885,7 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
                   <textarea
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    placeholder="Wake up to your favorite breakfast..."
+                    placeholder="Your favorite breakfast..."
                     rows={3}
                     className={`${inputCls} resize-none`}
                     required

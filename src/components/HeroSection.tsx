@@ -40,8 +40,7 @@ const HeroSection = () => {
 
           <motion.div {...printIn(0.08)}>
             <DisplayHeading className="mt-5">
-              Happy birthday, <em>Mochi</em>. One <strong>whole day</strong>, kept in
-              one place<span className="dot-accent">.</span>
+              Happy birthday, <em>Mochi</em>. Your <strong>whole day</strong> is in one place<span className="dot-accent">.</span>
             </DisplayHeading>
           </motion.div>
 
@@ -49,9 +48,8 @@ const HeroSection = () => {
             className="mt-6 max-w-[52ch] text-lg leading-relaxed text-muted-foreground"
             {...printIn(0.16)}
           >
-            Every stop we're making, every photo we take, every coupon you get to cash
-            in. It all lives on this page, so start at the top and work your way down
-            the day.
+            The stops we're making, the photos we take and the coupons you can cash in are all here.
+            Start at the top and work your way down the day.
           </motion.p>
 
           <motion.div
@@ -132,7 +130,7 @@ const HeroSection = () => {
             </motion.span>
           </EditorialFigure>
 
-          <figcaption className="figure-cap">Exhibit A — the general feeling</figcaption>
+          <figcaption className="figure-cap">Exhibit A: the general feeling</figcaption>
         </motion.figure>
       </div>
     </section>

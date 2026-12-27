@@ -64,7 +64,7 @@ const ScanQRPage = () => {
         }
 
         if (claim.status === "already") {
-          rejectScan("Already opened", "This gift has already found its home.");
+          rejectScan("Already opened", "Someone has already opened this gift.");
           return;
         }
         if (claim.status === "invalid") {
@@ -126,7 +126,7 @@ const ScanQRPage = () => {
       }
 
       if (result.status === "error") {
-        rejectScan("Redemption failed", "Unable to redeem coupon. Please try again.");
+        rejectScan("Redemption failed", "We couldn't redeem that coupon. Please try again.");
         return;
       }
 
@@ -160,7 +160,7 @@ const ScanQRPage = () => {
           toast({
             variant: "destructive",
             title: "Camera not available",
-            description: "Your device doesn't have a camera or camera access is not supported.",
+            description: "This device has no camera, or the browser can't use it.",
           });
           navigate("/coupons");
           return;
@@ -190,7 +190,7 @@ const ScanQRPage = () => {
         toast({
           variant: "destructive",
           title: "Camera error",
-          description: "Unable to access camera. Please check permissions and try again.",
+          description: "We couldn't open the camera. Check the camera permission and try again.",
         });
         navigate("/coupons");
       }

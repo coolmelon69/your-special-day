@@ -110,8 +110,7 @@ const LinkPartner = ({ variant, onLinked, onSkip, className }: LinkPartnerProps)
               You're <em>linked</em><span className="dot-accent">.</span>
             </DisplayHeading>
             <p className="mx-auto mt-3 max-w-[38ch] text-muted-foreground">
-              Your journeys are shared from here — stamps, coupons, timeline, and photos, all one
-              story now.
+              From now on you share your stamps, coupons, timeline and photos.
             </p>
             {isOnboarding && (
               <button
@@ -141,22 +140,22 @@ const LinkPartner = ({ variant, onLinked, onSkip, className }: LinkPartnerProps)
               <li className="flex gap-2.5 text-sm text-foreground">
                 <Heart className="mt-0.5 h-4 w-4 shrink-0 text-rose" aria-hidden />
                 <span>
-                  You join <strong>their</strong> journey — their stamps, coupons, timeline and
-                  photos become yours too, and every one from here on is shared.
+                  You join <strong>their</strong> journey. Their stamps, coupons, timeline and
+                  photos become yours too, and all new ones are shared.
                 </span>
               </li>
               <li className="flex gap-2.5 text-sm text-foreground">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
                 <span>
-                  Your bag, coins, and trainer card stay <strong>personal</strong> — you each
-                  remain a distinct trainer.
+                  Your bag, coins and trainer card stay <strong>personal</strong>. You're still two
+                  separate trainers.
                 </span>
               </li>
               <li className="flex gap-2.5 text-sm text-foreground">
                 <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 <span>
-                  Anything you collected on your own is <strong>replaced</strong>, not merged — and
-                  the link is permanent, so there's no undo for this one.
+                  Anything you collected on your own is <strong>replaced</strong>, not merged. The
+                  link is permanent, so you can't undo it.
                 </span>
               </li>
             </ul>
@@ -212,8 +211,8 @@ const LinkPartner = ({ variant, onLinked, onSkip, className }: LinkPartnerProps)
             </DisplayHeading>
             <p className="mt-3 max-w-[46ch] text-muted-foreground">
               {isOnboarding
-                ? "If they've already sent you a code, enter it below to join their world."
-                : "Enter the code they generated to share one journey from here on."}
+                ? "If they've already sent you a code, enter it below to join them."
+                : "Enter your partner's code to start sharing one journey."}
             </p>
 
             <div className="mt-6">

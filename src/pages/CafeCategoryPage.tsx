@@ -151,7 +151,7 @@ const CafeCategoryPage = () => {
 
               <div className="mt-12">
                 <h2 className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-                  Still to try — {wishlist.length}
+                  Still to try: {wishlist.length}
                 </h2>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {wishlist.map((place) => (

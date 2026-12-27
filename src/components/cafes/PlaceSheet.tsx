@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useSavePlace } from "@/hooks/useCafes";
+import { useSignedCafePhoto } from "@/hooks/useCafePhoto";
 import { uploadPhotoToStorage } from "@/utils/photoUpload";
 import { prepareImageFile } from "@/utils/imageUploadPrep";
 import { ACCEPT_IMAGE_TYPES } from "@/utils/uploadGuard";
@@ -91,6 +92,9 @@ const PlaceSheet = ({
     place ? fromPlace(place) : emptyForm(initialStatus)
   );
   const [isUploading, setIsUploading] = useState(false);
+  // The stored value is an object path (or an old public URL); the bucket is
+  // private, so the preview needs a signed URL too.
+  const previewSrc = useSignedCafePhoto(form.photo_url).data ?? null;
 
   // Re-seed whenever the sheet opens so a stale draft never leaks between rows.
   useEffect(() => {
@@ -123,7 +127,7 @@ const PlaceSheet = ({
       const photoId = `${slugify(form.name) || "place"}-${Date.now()}`;
       const url = await uploadPhotoToStorage(dataURL, "cafes", photoId);
       if (!url) {
-        toast.error("Photo upload failed — you may need to sign in first");
+        toast.error("Photo upload failed. You may need to sign in first");
         return;
       }
       set("photo_url", url);
@@ -360,9 +364,9 @@ const PlaceSheet = ({
             </button>
           )}
         </div>
-        {form.photo_url && (
+        {form.photo_url && previewSrc && (
           <img
-            src={form.photo_url}
+            src={previewSrc}
             alt=""
             className="h-24 w-24 rounded-md border border-border object-cover"
           />

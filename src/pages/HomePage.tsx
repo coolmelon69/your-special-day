@@ -12,8 +12,8 @@ const HomePage = () => {
   return (
     <>
       <Helmet>
-        <title>Happy birthday, Mochi — Your Special Day</title>
-        <meta name="description" content="One whole day for Mochi, kept in one place: the itinerary, the photos, and every coupon there is to cash in." />
+        <title>Happy birthday, Mochi - Your Special Day</title>
+        <meta name="description" content="Mochi's whole day in one place: the itinerary, the photos and the coupons to cash in." />
       </Helmet>
       
       <main className="overflow-x-hidden pt-16 md:pt-20">

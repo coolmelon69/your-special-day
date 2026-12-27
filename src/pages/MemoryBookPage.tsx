@@ -255,7 +255,7 @@ const MemoryBookPage = () => {
     return (
       <>
         <Helmet>
-          <title>Memory Book — Your Special Day</title>
+          <title>Memory Book - Your Special Day</title>
         </Helmet>
         <div className="min-h-screen flex items-center justify-center bg-background pt-20 px-4">
           <motion.div
@@ -270,7 +270,7 @@ const MemoryBookPage = () => {
               No Memories Yet.
             </h2>
             <p className="font-sans font-light text-muted-foreground leading-relaxed">
-              Start capturing photos at stamps to build your memory book — every adventure deserves a page.
+              Take photos at your stamps to start building your memory book.
             </p>
           </motion.div>
         </div>
@@ -283,7 +283,7 @@ const MemoryBookPage = () => {
   return (
     <>
       <Helmet>
-        <title>Memory Book — Your Special Day</title>
+        <title>Memory Book - Your Special Day</title>
       </Helmet>
 
       <main className="min-h-screen bg-background pt-20 pb-24">

@@ -129,7 +129,7 @@ const DevelopFilmPanel = ({ photos, itinerary, onDevelop }: DevelopFilmPanelProp
           <span className="dot-accent">.</span>
         </h2>
         <p className="mt-2 max-w-[52ch] font-sans font-light text-muted-foreground">
-          Add stops to the itinerary first — a photo needs somewhere to belong before it can go in the book.
+          Add stops to the itinerary first. A photo needs a stop before it can go in the book.
         </p>
       </div>
     );
@@ -268,7 +268,7 @@ const DevelopFilmPanel = ({ photos, itinerary, onDevelop }: DevelopFilmPanelProp
       <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
         <p className="max-w-[52ch] font-sans text-sm font-light text-muted-foreground">
           {filedCount === 0
-            ? "Nothing filed yet — choose a stop for a frame to start."
+            ? "Nothing filed yet. Choose a stop for a frame to start."
             : unfiledCount > 0
             ? `${unfiledCount} ${unfiledCount === 1 ? "frame stays" : "frames stay"} on the roll for now. You can come back for them.`
             : "Every frame has a stop. Ready when you are."}

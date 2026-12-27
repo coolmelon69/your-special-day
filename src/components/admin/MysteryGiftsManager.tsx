@@ -161,8 +161,8 @@ const MysteryGiftsManager = () => {
             Mystery gifts
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            A printed card, a sealed coupon. First scan takes it — after that the
-            card is spent, even if someone photographs it.
+            Each gift is a printed card with a sealed coupon. The first scan takes it, and after
+            that the card is spent, even if someone photographs it.
           </p>
         </div>
         <button
@@ -254,8 +254,7 @@ const MysteryGiftsManager = () => {
                     className={`mt-2 h-8 rounded-lg border border-border bg-gradient-to-r ${form.color}`}
                   />
                   <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-                    Kept for the record. The coupons route prints in rose only —
-                    see DESIGN_SYSTEM.md §14.
+                    Kept for the record. The coupons route prints in rose only. See DESIGN_SYSTEM.md §14.
                   </p>
                 </div>
               </div>
@@ -470,7 +469,7 @@ const MysteryGiftsManager = () => {
                       ? `${gift.payload.title} has been opened and cannot be deleted`
                       : `Delete ${gift.payload.title}`
                   }
-                  title={gift.isClaimed ? "Already opened — it's hers now" : "Delete"}
+                  title={gift.isClaimed ? "Already opened, so it's hers now" : "Delete"}
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>

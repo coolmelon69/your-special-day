@@ -983,7 +983,7 @@ const TrainerCard = ({
                   </p>
                   {favourites.length === 0 ? (
                     <p className="tcg-soft mt-2 text-sm">
-                      Nothing here yet — a place lands on this list once you both rate it 4.5 or higher.
+                      Nothing here yet. A place lands on this list once you both rate it 4.5 or higher.
                     </p>
                   ) : (
                     <ul className="tcg-divide mt-1">

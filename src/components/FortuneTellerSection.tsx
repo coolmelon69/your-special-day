@@ -279,7 +279,7 @@ const FortuneTellerSection = () => {
                   className="text-center"
                 >
                   <p className="font-serif text-xl text-muted-foreground">
-                    Choose a prediction type above to begin
+                    Pick one above to start
                   </p>
                 </motion.div>
               )}

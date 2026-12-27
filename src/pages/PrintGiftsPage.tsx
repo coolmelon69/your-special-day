@@ -382,7 +382,7 @@ const PrintGiftsPage = () => {
               {rows.length > 1 && (
                 <section className="mt-10">
                   <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
-                    Order on the sheet — drag to rearrange
+                    Order on the sheet (drag to rearrange)
                   </p>
                   <ul className="space-y-1.5">
                     {cards.map(({ row, gift, number }, i) => (
@@ -523,7 +523,7 @@ const PreviewPanel = ({
         </div>
         {!onSheet && (
           <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-            Not on the sheet yet — tick it to include it.
+            Not on the sheet yet. Tick it to include it.
           </p>
         )}
       </>

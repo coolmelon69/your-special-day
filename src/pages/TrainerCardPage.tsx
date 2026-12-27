@@ -276,7 +276,7 @@ const TrainerCardPage = () => {
             >
               <Eyebrow no="Nº 07">Trainer Card</Eyebrow>
               <DisplayHeading className="mt-4">
-                Your <em>adventure</em>, in one card<span className="dot-accent">.</span>
+                Your <em>adventure</em> on a card<span className="dot-accent">.</span>
               </DisplayHeading>
             </motion.div>
 
@@ -445,7 +445,7 @@ const TrainerCardPage = () => {
                   <IdCard className="mx-auto h-4 w-4 text-muted-foreground" aria-hidden />
                   <p className="mt-3 font-serif text-2xl font-bold text-foreground">No card yet</p>
                   <p className="mt-2 text-sm text-muted-foreground">
-                    Sign in and set up your trainer profile — the card builds itself from there.
+                    Sign in and set up your trainer profile, and the card builds itself from there.
                   </p>
                 </div>
               )}
