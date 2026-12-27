@@ -22,8 +22,8 @@ const groupCode = (raw: string): string =>
   (normalizeGiftCode(raw).slice(0, CODE_LENGTH).match(/.{1,4}/g) ?? []).join("-");
 
 const MESSAGES: Record<string, string> = {
-  already: "This card has already been opened — its gift is in the book.",
-  invalid: "No card carries that code. Check the letters and try again.",
+  already: "This card has already been opened, and its gift is in the book.",
+  invalid: "No card has that code. Check the letters and try again.",
   unauthenticated: "Sign in on this device before opening a gift.",
   error: "The magic had a hiccup, try again!",
 };

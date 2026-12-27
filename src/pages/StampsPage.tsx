@@ -168,10 +168,10 @@ const StampsPage = () => {
         setIsCheckingLocation(false);
         if (locationResult.distance !== undefined) {
           setLocationError(
-            `You are ${locationResult.distance}m away from the location. Please go to ${item.title} location to check in.`
+            `You're ${locationResult.distance}m away. Go to ${item.title} to check in.`
           );
         } else {
-          setLocationError(locationResult.error || "Unable to verify your location. Please try again.");
+          setLocationError(locationResult.error || "We couldn't check your location. Please try again.");
         }
         return;
       }
@@ -367,12 +367,12 @@ const StampsPage = () => {
             >
               <Eyebrow no="Nº 01">The Itinerary</Eyebrow>
               <DisplayHeading className="mt-4">
-                Every <em>stop</em> we make becomes <strong>a stamp</strong> we keep
+                We get <strong>a stamp</strong> at every <em>stop</em>
                 <span className="dot-accent">.</span>
               </DisplayHeading>
               <p className="text-lg text-muted-foreground max-w-[52ch] mt-6">
-                Check in at each place along the way. Snap a memory, press the stamp, and
-                watch the day fill in — every checkpoint unlocks a little reward.
+                Check in at each place, take a photo and press the stamp. Every checkpoint unlocks a
+                little reward.
               </p>
               <DayRemindersSwitch />
             </motion.div>
@@ -391,9 +391,9 @@ const StampsPage = () => {
                   <>
                     {totalStamps} stops,
                     <br />
-                    one day worth
+                    all in
                     <br />
-                    keeping.
+                    one day.
                   </>
                 }
                 caption="Your special day"
@@ -429,7 +429,7 @@ const StampsPage = () => {
               <StatBlock
                 value={completedStamps}
                 unit={`/ ${totalStamps}`}
-                label="stamps collected — keep going, the day's just warming up."
+                label="stamps collected. Keep going!"
               />
               <StatBlock
                 value={totalStamps - completedStamps}
@@ -437,7 +437,7 @@ const StampsPage = () => {
               />
               <StatBlock
                 value={`${totalStamps ? Math.round((completedStamps / totalStamps) * 100) : 0}%`}
-                label="of the day complete and stamped in."
+                label="of the day done."
               />
             </div>
           </div>
@@ -541,7 +541,7 @@ const StampsPage = () => {
                               Mystery Stop
                             </DisplayHeading>
                             <p className="text-muted-foreground leading-relaxed mb-5">
-                              Follow the indicator to discover this secret location!
+                              Follow the indicator to find this secret spot!
                             </p>
                           </>
                         );

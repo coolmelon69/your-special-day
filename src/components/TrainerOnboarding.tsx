@@ -168,7 +168,7 @@ const TrainerOnboarding = ({ onSubmit, isSubmitting, userId, error }: TrainerOnb
                   />
                   {birthday.length > 0 && birthday > today && (
                     <p className="mt-2 text-sm text-destructive">
-                      That date hasn't happened yet — check the year.
+                      That date hasn't happened yet. Check the year.
                     </p>
                   )}
                 </StepShell>

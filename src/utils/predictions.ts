@@ -3,7 +3,7 @@ import type { PredictionType } from "@/utils/aiService";
 export const dateIdeas = [
   "A sunset picnic at Putrajaya Lake with halal snacks and drinks",
   "Stargazing at KL Tower Sky Deck followed by halal dinner at KLCC",
-  "Cooking together a romantic halal dinner at home, then watching a movie",
+  "Cook a halal dinner together at home, then watch a movie",
   "A morning hike at Bukit Broga, Semenyih followed by halal brunch at a local café",
   "A visit to Islamic Arts Museum Malaysia, then halal lunch at nearby restaurants",
   "A day at Thean Hou Temple and KL Bird Park, with halal food at Jalan Alor",
@@ -11,47 +11,47 @@ export const dateIdeas = [
   "A day exploring Batu Caves, then halal lunch at nearby restaurants",
   "A visit to KLCC Park and Aquaria KLCC, followed by halal dinner at Suria KLCC",
   "A morning walk at KL Forest Eco Park, then halal breakfast at a nearby mamak",
-  "A day trip to Genting Highlands (within 80km), enjoy the cool weather and halal food",
+  "A day trip to Genting Highlands, for the cool weather and halal food",
   "A visit to Sunway Lagoon, then halal dinner at Sunway Pyramid",
-  "A romantic evening at KL Tower with halal dinner at Atmosphere 360",
+  "An evening at KL Tower with halal dinner at Atmosphere 360",
   "A day at FRIM Kepong for nature walk, then halal lunch at nearby restaurants",
   "A visit to Central Market KL and Petaling Street, followed by halal street food",
 ];
 
 export const compliments = [
-  "Your smile lights up my world every single day",
-  "You have the most beautiful and kind heart",
-  "Your kindness inspires me to be a better person",
+  "Your smile makes my day, every day",
+  "You have the kindest heart",
+  "You're so kind that it makes me want to be a better person",
   "The way you laugh makes everything better",
-  "You have an incredible ability to make others feel special",
-  "Your creativity and imagination amaze me",
-  "You bring so much joy and light into my life",
-  "Your strength and resilience inspire me",
-  "You have the most wonderful sense of humor",
-  "Your compassion and empathy are truly beautiful",
-  "You make ordinary moments feel magical",
-  "Your intelligence and wisdom always impress me",
-  "You have a way of making everything feel right",
-  "Your presence alone makes my day brighter",
-  "You are more beautiful than words can express",
+  "You're so good at making people feel special",
+  "The things you come up with amaze me",
+  "You make my life so much happier",
+  "You're so strong, and I look up to you for it",
+  "You're so funny",
+  "I love how much you care about people",
+  "Even ordinary days feel special with you",
+  "You're so smart, and it impresses me every time",
+  "Everything feels right when I'm with you",
+  "Just having you around makes my day better",
+  "You're more beautiful than I know how to say",
 ];
 
 export const hiddenQualities = [
-  "You have an incredible sense of humor that brightens every room",
-  "Your creativity knows no bounds and inspires everyone around you",
-  "You make everyone feel special and valued",
-  "You have a natural gift for making people feel comfortable",
-  "Your intuition and wisdom guide you beautifully through life",
-  "You have a rare ability to find beauty in the simplest things",
-  "Your positive energy is contagious and uplifting",
-  "You possess an inner strength that's truly admirable",
-  "You have a magical way of turning ordinary moments into memories",
-  "Your empathy and understanding make you an amazing friend",
-  "You have a unique perspective that always brings fresh insights",
-  "Your passion for life is inspiring and infectious",
-  "You have a gift for making others feel heard and understood",
-  "Your gentle spirit brings peace to those around you",
-  "You have an extraordinary ability to see the best in people",
+  "You can make a whole room laugh",
+  "You never run out of ideas, and it rubs off on everyone around you",
+  "You make everyone feel like they matter",
+  "People just feel comfortable around you",
+  "You trust your gut, and it guides you well",
+  "You find something beautiful in the simplest things",
+  "Your good mood is contagious",
+  "You have an inner strength I really admire",
+  "You turn ordinary days into memories",
+  "You really get people, and that makes you an amazing friend",
+  "You always see things in a way I wouldn't have thought of",
+  "You're so excited about life, and it's infectious",
+  "People feel heard when they talk to you",
+  "You're gentle, and it calms the people around you",
+  "You always see the best in people",
 ];
 
 export const halalFood = [
@@ -142,7 +142,7 @@ const presetIdeaToEntry = (idea: string): string => {
 
   activity = activity.replace(/^(a|an|the)\s+/i, "").trim();
   if (!activity || activity.length < 5) {
-    activity = idea.split(/\s+at\s+|\s+to\s+/i)[0]?.trim() || "Enjoy romantic time together";
+    activity = idea.split(/\s+at\s+|\s+to\s+/i)[0]?.trim() || "Spend some time together";
   }
 
   return `• Spot: ${spot}\nActivity: ${activity}\nCost: ${cost}`;

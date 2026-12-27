@@ -67,8 +67,8 @@ const TeamControl = () => {
         <div>
           <p className="text-sm font-medium text-foreground">Teams</p>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Picked once during setup and locked on the card itself. Change one here if it was a
-            mis-tap — it recolours that trainer's whole card.
+            Each trainer picks a team once during setup, and the card locks it. If it was a mis-tap,
+            change it here. It recolours that trainer's whole card.
           </p>
         </div>
       </div>
@@ -82,7 +82,7 @@ const TeamControl = () => {
         <div className="space-y-2">
           <p className="flex items-start gap-2 text-sm text-destructive">
             <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden />
-            Couldn't load teams. The database is missing the team functions — run{" "}
+            Couldn't load teams. The database is missing the team functions. Run{" "}
             <code className="font-mono text-xs">sql/2026-08-09-set-team.sql</code>, then reload.
           </p>
           <button
@@ -96,7 +96,7 @@ const TeamControl = () => {
         </div>
       ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No trainer card yet — finish the setup and the team will show up here.
+          No trainer card yet. Finish the setup and the team will show up here.
         </p>
       ) : (
         <div className="space-y-3">

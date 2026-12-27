@@ -101,17 +101,17 @@ export const validateDraft = (
   const body = text(draft.body).trim();
   if (body.length === 0) return fail("Write something first.");
   if (body.length > MAX_BODY) {
-    return fail(`That's a bit long — keep it under ${MAX_BODY} characters.`);
+    return fail(`That's a bit long. Keep it under ${MAX_BODY} characters.`);
   }
 
   const title = text(draft.title).trim();
   if (title.length > MAX_TITLE) {
-    return fail(`That title's a mouthful — keep it under ${MAX_TITLE} characters.`);
+    return fail(`That title's a mouthful. Keep it under ${MAX_TITLE} characters.`);
   }
 
   const photos = Array.isArray(draft.photos) ? draft.photos : [];
   if (photos.length > MAX_PHOTOS) {
-    return fail(`Up to ${MAX_PHOTOS} photos per entry — pick your favourites.`);
+    return fail(`Up to ${MAX_PHOTOS} photos per entry, so pick your favourites.`);
   }
 
   const mood = draft.mood;
@@ -120,11 +120,11 @@ export const validateDraft = (
   }
 
   if (!isCalendarDay(draft.entryDate)) {
-    return fail("That date doesn't look right — pick a day from the calendar.");
+    return fail("That date doesn't look right. Pick a day from the calendar.");
   }
   // Both sides are YYYY-MM-DD, so a string compare is a date compare.
   if (isCalendarDay(today) && draft.entryDate > today) {
-    return fail("That day hasn't happened yet — pick today or earlier.");
+    return fail("That day hasn't happened yet. Pick today or earlier.");
   }
 
   return OK;

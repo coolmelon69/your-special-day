@@ -61,7 +61,7 @@ const RedemptionSuccessPage = () => {
   return (
     <>
       <Helmet>
-        <title>Redeemed — Your Special Day</title>
+        <title>Redeemed - Your Special Day</title>
       </Helmet>
 
       <main className="ticketbook flex min-h-[calc(100vh-5rem)] flex-col items-center justify-center px-6 py-16">
@@ -165,8 +165,8 @@ const RedemptionSuccessPage = () => {
             transition={{ delay: reduceMotion ? 0 : 0.78, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
           >
             <p className="max-w-[46ch] text-[15px] leading-relaxed text-muted-foreground">
-              That one is spent — and that's the whole point. It stays in the book
-              with its torn edge, so we can always see it happened.
+              That one's spent. It stays in the book with its torn edge, so we can always see it
+              happened.
             </p>
 
             <div className="mt-7 flex flex-wrap items-center gap-3">

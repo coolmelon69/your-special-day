@@ -1059,10 +1059,10 @@ const CASES: Record<string, CopyCase[]> = {
   ],
 };
 
-/** Source text with tags, {" "} and line breaks flattened, so copy reads as one line. */
+/** Source text with emphasis tags and <br />, {" "} and line breaks flattened, so copy reads as one line. */
 const flatten = (source: string) =>
   source
-    .replace(/<\/?[a-z][^<>]*>/g, "")
+    .replace(/<\/?(?:em|strong|br)\s*\/?>/g, "")
     .replace(/\{" "\}/g, " ")
     .replace(/\s+/g, " ");
 

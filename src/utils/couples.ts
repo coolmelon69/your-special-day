@@ -143,13 +143,13 @@ export const loadCouple = async (): Promise<Couple | null> => {
  *  vague or silent failure here is the worst outcome in this app: she would
  *  believe she's paired, see an empty journey, and read her old data as gone. */
 export const REDEEM_MESSAGES: Record<RedeemFailure, string> = {
-  not_found: "That code doesn't match anything — double-check the letters and try again.",
+  not_found: "That code doesn't match anything. Check the letters and try again.",
   expired: "That code has expired. Ask them to open their invite again for a fresh one.",
   already_used: "That code has already been used to link an account.",
-  already_linked: "You're already paired with someone — this account can't link twice.",
+  already_linked: "You're already paired with someone, and this account can't link twice.",
   own_code: "That's your own code! Send it to them instead, and they can type it in here.",
-  no_profile: "Almost there — finish setting up your trainer profile first, then come back and link.",
-  error: "Something went wrong linking your accounts. Nothing changed — please try again.",
+  no_profile: "Almost there! Finish setting up your trainer profile first, then come back and link.",
+  error: "Something went wrong linking your accounts. Nothing changed, so please try again.",
 };
 
 /**
@@ -250,7 +250,7 @@ export type GrantResult = { ok: true } | { ok: false; message: string };
 const grantMessage = (error: { message?: string } | null): string => {
   const raw = error?.message ?? "";
   if (raw.includes("Could not find the function")) {
-    return "The database is missing the coin functions — run sql/2026-08-09-couples.sql and sql/2026-08-15-grant-coins-solo.sql, then try again.";
+    return "The database is missing the coin functions. Run sql/2026-08-09-couples.sql and sql/2026-08-15-grant-coins-solo.sql, then try again.";
   }
   return raw || "Could not grant coins. Check your connection and try again.";
 };
@@ -284,11 +284,11 @@ export const grantCoins = async (amount: number, target: "me" | "partner"): Prom
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) return { ok: false, message: "You're signed out — sign in and try again." };
+    if (!user) return { ok: false, message: "You're signed out. Sign in and try again." };
 
     const couple = await loadCouple();
     if (!couple || !couple.partnerId) {
-      return { ok: false, message: "No partner linked yet — link one first, then you can top them up." };
+      return { ok: false, message: "No partner linked yet. Link one first, then you can top them up." };
     }
 
     const partnerId = couple.ownerId === user.id ? couple.partnerId : couple.ownerId;

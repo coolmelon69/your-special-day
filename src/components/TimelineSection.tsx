@@ -152,7 +152,7 @@ export const checkLocation = (
             }
             break;
           case error.POSITION_UNAVAILABLE:
-            errorMessage += "Location information is unavailable. Please ensure location services are enabled on your device.";
+            errorMessage += "We couldn't get your location. Check that location services are on.";
             break;
           case error.TIMEOUT:
             errorMessage += "Location request timed out. Please try again.";
@@ -221,7 +221,7 @@ export const initialItinerary: ItineraryItem[] = [
   {
     time: "9:00 AM",
     title: "Breakfast Quest",
-    description: "Wake up to your favorite breakfast with fresh flowers and orange juice",
+    description: "Your favorite breakfast, with fresh flowers and orange juice",
     sprite: "coffee",
     isActive: true,
     isPast: false,
@@ -234,7 +234,7 @@ export const initialItinerary: ItineraryItem[] = [
   {
     time: "11:00 AM",
     title: "Flower Gathering",
-    description: "Pick out the most beautiful bouquet from the local flower market",
+    description: "Pick out a bouquet at the local flower market",
     sprite: "flower",
     isActive: false,
     isPast: false,
@@ -260,7 +260,7 @@ export const initialItinerary: ItineraryItem[] = [
   {
     time: "3:30 PM",
     title: "Memory Capture",
-    description: "Capturing beautiful moments at our favorite spot in the park",
+    description: "Photos at our favorite spot in the park",
     sprite: "camera",
     isActive: false,
     isPast: false,
@@ -286,7 +286,7 @@ export const initialItinerary: ItineraryItem[] = [
   {
     time: "9:00 PM",
     title: "Starlight Banquet",
-    description: "Elegant candlelit dinner with a stunning city view",
+    description: "Candlelit dinner with a view of the city",
     sprite: "dinner",
     isActive: false,
     isPast: false,
@@ -1081,10 +1081,10 @@ const [pendingReveal, setPendingReveal] = useState<{
         setIsCheckingLocation(false);
         if (locationResult.distance !== undefined) {
           setLocationError(
-            `You are ${locationResult.distance}m away from the location. Please go to ${item.title} location to check in.`
+            `You're ${locationResult.distance}m away. Go to ${item.title} to check in.`
           );
         } else {
-          setLocationError(locationResult.error || "Unable to verify your location. Please try again.");
+          setLocationError(locationResult.error || "We couldn't check your location. Please try again.");
         }
         return;
       }

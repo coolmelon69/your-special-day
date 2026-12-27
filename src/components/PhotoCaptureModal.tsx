@@ -47,7 +47,7 @@ const PhotoCaptureModal = ({
       (err) => {
         console.error("Error accessing camera:", err);
         setError(
-          "Unable to access camera. Please check permissions or use file upload instead."
+          "We couldn't open the camera. Check the camera permission, or upload a photo instead."
         );
         setMode("upload");
       },

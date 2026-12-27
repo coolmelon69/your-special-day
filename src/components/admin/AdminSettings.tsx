@@ -273,8 +273,8 @@ const AdminSettings = () => {
       <div className="bg-primary/8 border border-primary/20 p-4 rounded-xl flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
         <p className="text-sm text-foreground">
-          <strong className="font-semibold">Note:</strong> Custom stamps and coupons are automatically
-          shown together with default items. They appear after the default items in the list.
+          <strong className="font-semibold">Note:</strong> Custom stamps and coupons show up in the
+          same list as the default ones, after them.
         </p>
       </div>
 
@@ -304,8 +304,8 @@ const AdminSettings = () => {
           <div>
             <p className="text-sm font-medium text-foreground">Site password lock</p>
             <p className="text-sm text-muted-foreground mt-0.5">
-              When on, visitors hit the password lockscreen before seeing the site. When off, the
-              site is public for everyone — the /cafes pages stay public either way.
+              When on, visitors hit the password lockscreen before seeing the site. When off, anyone
+              can see the site. The /cafes pages stay public either way.
             </p>
           </div>
         </div>
@@ -373,8 +373,8 @@ const AdminSettings = () => {
           <div>
             <p className="text-sm font-medium text-foreground">Grant coins</p>
             <p className="text-sm text-muted-foreground mt-0.5">
-              The shop budget is deliberately tight. Use this if a rare-item roll or a tight day
-              locked her out of something that matters — one grant, up to 500 coins at a time.
+              The shop budget is tight on purpose. If a rare-item roll or a tight day locked her out
+              of something that matters, you can grant up to 500 coins at a time.
             </p>
           </div>
         </div>
@@ -394,7 +394,7 @@ const AdminSettings = () => {
               type="button"
               onClick={() => hasPartner && setGrantTarget("partner")}
               disabled={!hasPartner}
-              title={hasPartner ? undefined : "No linked partner yet — link one in Partner link above."}
+              title={hasPartner ? undefined : "No linked partner yet. Link one in Partner link above."}
               className={`inline-flex items-center gap-2 px-3 py-2 text-sm font-medium border-l border-border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                 grantTarget === "partner" ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
               }`}

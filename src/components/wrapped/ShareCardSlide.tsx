@@ -34,7 +34,7 @@ const ShareCardSlide = ({ stats, onReplay }: ShareCardSlideProps) => {
     } catch {
       // Export failure must never break the slideshow. The card stays on
       // screen either way.
-      toast.error("Could not save the image — screenshot this card instead");
+      toast.error("Could not save the image. Screenshot this card instead");
     } finally {
       setSaving(false);
     }
