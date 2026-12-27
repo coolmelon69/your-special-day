@@ -20,19 +20,18 @@ import { cafePhotoView, signCafePhoto } from "./cafePhoto.ts";
 import { BUCKET, clearSignedPhotoCache } from "./signedPhoto.ts";
 
 let passed = 0;
-const pending: Promise<void>[] = [];
+// Cases run one after another (they share the signed-URL cache).
+let chain: Promise<void> = Promise.resolve();
 const test = (label: string, fn: () => void | Promise<void>) => {
-  pending.push(
-    (async () => {
-      try {
-        await fn();
-        passed++;
-      } catch (error) {
-        console.error(`FAIL: ${label}`);
-        throw error;
-      }
-    })(),
-  );
+  chain = chain.then(async () => {
+    try {
+      await fn();
+      passed++;
+    } catch (error) {
+      console.error(`FAIL: ${label}`);
+      throw error;
+    }
+  });
 };
 
 const BASE = "https://eeoofezqjkzkivqtbrue.supabase.co";
@@ -131,7 +130,7 @@ test("2.5 no own photo and no Google photo: nothing shown", () => {
   assert.equal(cafePhotoView({ stored: null, signed: null, google: undefined }).src, null);
 });
 
-Promise.all(pending).then(
+chain.then(
   () => console.log(`cafePhoto.check: all ${passed} cases passed`),
   () => process.exit(1),
 );
