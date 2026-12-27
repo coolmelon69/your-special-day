@@ -3,9 +3,10 @@
  *
  *   node src/utils/heroCopy.check.ts
  *
- * The goal: "Happy birthday, Mochi…" is no longer fixed in the code. The owner
- * rewrites it in Admin → Home page, everyone sees the new words, and until
- * that happens the page reads exactly as it does today.
+ * The goal: "Happy birthday, Mochi…" is no longer fixed in the code. Whoever
+ * set up the couple rewrites it in Admin → Home page. Only the two of them see
+ * the new words; every other couple keeps its own. Until a couple writes its
+ * own, the page reads exactly as it does today.
  */
 import assert from "node:assert/strict";
 import {
@@ -98,22 +99,25 @@ assert.equal(
 assert.equal(heroDescription(own({ intro: "Come in." })), "Come in.");
 assert.equal(heroDescription(own({ heading: "Hello", intro: "" })), "Hello");
 
-// ── 8. Remembered on the device, so the old words never flash first ────────
+// ── 8. Remembered per account, so the old words never flash first ──────────
 const box = new Map<string, string>();
 const storage = {
   getItem: (k: string) => box.get(k) ?? null,
   setItem: (k: string, v: string) => void box.set(k, v),
 };
-assert.equal(readCachedHero(storage), null, "first ever visit: unknown, so the page waits");
-writeCachedHero(storage, saved);
-assert.deepEqual(readCachedHero(storage), saved);
-writeCachedHero(storage, null);
-assert.deepEqual(readCachedHero(storage), HERO_DEFAULTS, "going back to the original words clears the old ones");
+assert.equal(readCachedHero(storage, "ann"), null, "first ever visit: unknown, so the page waits");
+writeCachedHero(storage, "ann", saved);
+assert.deepEqual(readCachedHero(storage, "ann"), saved);
+assert.equal(readCachedHero(storage, "bob"), null, "another account on this device never sees Ann's words");
+writeCachedHero(storage, "bob", { ...saved, heading: "Bob's page" });
+assert.deepEqual(readCachedHero(storage, "ann"), saved, "and can't change them");
+writeCachedHero(storage, "ann", null);
+assert.deepEqual(readCachedHero(storage, "ann"), HERO_DEFAULTS, "going back to the original words clears the old ones");
 box.set([...box.keys()][0], "{broken");
-assert.equal(readCachedHero(storage), null);
+assert.equal(readCachedHero(storage, "ann"), null);
 const blocked = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("full"); } };
-assert.equal(readCachedHero(blocked), null);
-writeCachedHero(blocked, saved); // must not throw
+assert.equal(readCachedHero(blocked, "ann"), null);
+writeCachedHero(blocked, "ann", saved); // must not throw
 
 // ── 9. Reading and saving through Supabase ─────────────────────────────────
 type Reply = { data: unknown; error: { code?: string; message?: string } | null };
@@ -123,30 +127,38 @@ const fakeDb = (reply: Reply | "hang" | "throw") => {
     then: (ok: (r: Reply) => void, bad: (e: unknown) => void) =>
       reply === "hang" ? undefined : reply === "throw" ? bad(new Error("offline")) : ok(reply),
   };
-  for (const method of ["from", "select", "update", "upsert", "eq"]) {
+  for (const method of ["from", "rpc", "select", "upsert"]) {
     chain[method] = (...args: unknown[]) => (calls.push({ method, args }), chain);
   }
   return { db: chain as never, calls };
 };
 
-assert.deepEqual(await loadHeroCopy(fakeDb({ data: [{ hero_copy: saved }], error: null }).db), { ok: true, saved });
-assert.deepEqual(await loadHeroCopy(fakeDb({ data: [{ hero_copy: null }], error: null }).db), { ok: true, saved: null });
-assert.deepEqual(await loadHeroCopy(fakeDb({ data: [], error: null }).db), { ok: true, saved: null });
-assert.deepEqual(await loadHeroCopy(fakeDb({ data: null, error: { code: "42703" } }).db), { ok: false, reason: "not-set-up" }, "live before the database change");
+// The server decides whose words these are; the app never names a couple.
+const reading = fakeDb({ data: saved, error: null });
+assert.deepEqual(await loadHeroCopy(reading.db), { ok: true, saved });
+assert.deepEqual(reading.calls, [{ method: "rpc", args: ["my_hero_copy"] }]);
+assert.deepEqual(await loadHeroCopy(fakeDb({ data: null, error: null }).db), { ok: true, saved: null }, "this couple hasn't written any");
+assert.deepEqual(await loadHeroCopy(fakeDb({ data: null, error: { code: "PGRST202" } }).db), { ok: false, reason: "not-set-up" }, "live before the database change");
 assert.deepEqual(await loadHeroCopy(fakeDb("throw").db), { ok: false, reason: "failed" });
 assert.deepEqual(await loadHeroCopy(fakeDb("hang").db, 20), { ok: false, reason: "failed" }, "a stuck request gives up");
 assert.deepEqual(await loadHeroCopy(null), { ok: false, reason: "failed" });
 
-const good = fakeDb({ data: [{ hero_copy: saved }], error: null });
-assert.deepEqual(await saveHeroCopy(good.db, saved), { ok: true });
-const sent = good.calls.find((c) => c.method === "update")!.args[0] as object;
-assert.deepEqual(Object.keys(sent).sort(), ["hero_copy", "updated_at"], "a save never touches the site lock or other switches");
-assert.deepEqual(good.calls.find((c) => c.method === "eq")!.args, ["id", "global"]);
+const good = fakeDb({ data: [{ owner_id: "ann" }], error: null });
+assert.deepEqual(await saveHeroCopy(good.db, "ann", saved), { ok: true });
+assert.deepEqual(good.calls[0], { method: "from", args: ["couple_hero_copy"] }, "never the whole-site settings");
+const [sent, how] = good.calls.find((c) => c.method === "upsert")!.args as [Record<string, unknown>, object];
+assert.deepEqual(Object.keys(sent).sort(), ["content", "owner_id", "updated_at"]);
+assert.equal(sent.owner_id, "ann");
+assert.deepEqual(how, { onConflict: "owner_id" });
 
-assert.deepEqual(await saveHeroCopy(fakeDb({ data: [], error: null }).db, saved), { ok: false, reason: "not-owner" }, "refused with no error is still a refusal");
-assert.deepEqual(await saveHeroCopy(fakeDb({ data: null, error: { code: "42501" } }).db, saved), { ok: false, reason: "not-owner" });
-assert.deepEqual(await saveHeroCopy(fakeDb({ data: null, error: { code: "PGRST204" } }).db, saved), { ok: false, reason: "not-set-up" });
-assert.deepEqual(await saveHeroCopy(fakeDb("throw").db, saved), { ok: false, reason: "failed" });
-assert.deepEqual(await saveHeroCopy(fakeDb("hang").db, saved, 20), { ok: false, reason: "failed" });
+assert.deepEqual(await saveHeroCopy(fakeDb({ data: [], error: null }).db, "ann", saved), { ok: false, reason: "not-allowed" }, "refused with no error is still a refusal");
+assert.deepEqual(await saveHeroCopy(fakeDb({ data: null, error: { code: "42501" } }).db, "ann", saved), { ok: false, reason: "not-allowed" }, "the partner who joined can read, not write");
+assert.deepEqual(await saveHeroCopy(fakeDb({ data: null, error: { code: "PGRST205" } }).db, "ann", saved), { ok: false, reason: "not-set-up" });
+assert.deepEqual(await saveHeroCopy(fakeDb("throw").db, "ann", saved), { ok: false, reason: "failed" });
+assert.deepEqual(await saveHeroCopy(fakeDb("hang").db, "ann", saved, 20), { ok: false, reason: "failed" });
+
+const nobody = fakeDb({ data: [{}], error: null });
+assert.deepEqual(await saveHeroCopy(nobody.db, null, saved), { ok: false, reason: "signed-out" });
+assert.equal(nobody.calls.length, 0);
 
 console.log("heroCopy.check.ts: all assertions passed");
