@@ -31,6 +31,7 @@ create unique index couples_partner_unique on couples (partner_id) where partner
 create table profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   couple_id uuid references couples(id),
+  display_name text,
   coins integer not null default 0 check (coins >= 0),
   items jsonb not null default '[]'
 );
@@ -186,8 +187,8 @@ grant execute on all functions in schema public to authenticated;
 -- invite nobody used yet. S has no partner.
 insert into auth.users select (repeat(x, 8) || '-0000-0000-0000-000000000000')::uuid
   from unnest(array['a','b','c','d','e','f','1']) x;
-insert into profiles (user_id, coins)
-  select id, 500 from auth.users;
+insert into profiles (user_id, coins, display_name)
+  select id, 500, 'Person ' || left(id::text, 1) from auth.users;
 insert into couples (owner_id, partner_id, invite_code, code_expires_at, linked_at)
 values ('aaaaaaaa-0000-0000-0000-000000000000', 'bbbbbbbb-0000-0000-0000-000000000000', 'COUPL1', now(), now());
 insert into couples (owner_id, invite_code, code_expires_at)
