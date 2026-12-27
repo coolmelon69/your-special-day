@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { ArrowUpDown, Check, ChevronDown, Plus } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { DisplayHeading } from "@/components/editorial";
 import { cn } from "@/lib/utils";
-import { useUnsaved } from "./AdminProvider";
+import { useAdminTools, useBottomBar, useUnsaved } from "./AdminProvider";
 import { groupLabelCls, hintCls, labelCls, plainBtn, primaryBtn, quietBtn } from "./styles";
 
 /** The title on top of a section, with one line under it and one control beside it at most. */
@@ -104,6 +106,60 @@ export const SettingRow = ({ title, note, htmlFor, children }: { title: string; 
 /** The site's switch with a full-size touch area around it. */
 export const BigSwitch = (props: React.ComponentPropsWithoutRef<typeof Switch>) => <Switch {...props} className={cn("tap-44", props.className)} />;
 
+/** A row of choices where one is on: who gets the coins, which team. */
+export const ChoiceRow = <T extends string>({
+  label,
+  value,
+  options,
+  onPick,
+}: {
+  label: string;
+  value: T;
+  options: { id: T; label: React.ReactNode; disabled?: boolean }[];
+  onPick: (id: T) => void;
+}) => (
+  <div role="group" aria-label={label} className="flex gap-2">
+    {options.map((option) => (
+      <button
+        key={option.id}
+        type="button"
+        aria-pressed={option.id === value}
+        disabled={option.disabled}
+        onClick={() => onPick(option.id)}
+        className={cn(
+          plainBtn,
+          "flex-1 px-2 transition-colors",
+          option.id === value && "border-primary bg-accent text-primary ring-1 ring-inset ring-primary",
+        )}
+      >
+        {option.label}
+      </button>
+    ))}
+  </div>
+);
+
+/** Two views of one section. Switching asks first when a form holds changes. */
+export const SectionTabs = ({ label, tabs }: { label: string; tabs: { id: string; label: string; body: React.ReactNode }[] }) => {
+  const { leave } = useAdminTools();
+  const [tab, setTab] = useState(tabs[0].id);
+  return (
+    <Tabs value={tab} onValueChange={(next) => void leave(() => setTab(next))} activationMode="manual" className="mt-4">
+      <TabsList aria-label={label} className="flex h-auto w-full rounded-xl bg-muted/60 p-1 sm:w-fit">
+        {tabs.map(({ id, label: text }) => (
+          <TabsTrigger key={id} value={id} className="min-h-11 flex-1 rounded-[10px] px-5 text-[15px] data-[state=active]:bg-card">
+            {text}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {tabs.map(({ id, body }) => (
+        <TabsContent key={id} value={id} className="mt-1">
+          {body}
+        </TabsContent>
+      ))}
+    </Tabs>
+  );
+};
+
 /** For pages of plain fields: shows up only when something changed, and stays in reach while scrolling. */
 export const SaveBar = ({
   unsaved,
@@ -119,6 +175,7 @@ export const SaveBar = ({
   onDiscard: () => void;
 }) => {
   useUnsaved("page", unsaved);
+  useBottomBar(unsaved);
   if (!unsaved) return null;
   return (
     <div className="sticky bottom-3 z-30 mt-4 flex items-center gap-2 rounded-2xl bg-foreground py-2.5 pl-4 pr-2.5 text-background shadow-romantic duration-200 animate-in fade-in-0 slide-in-from-bottom-3 motion-reduce:!animate-none">
@@ -142,5 +199,3 @@ export const Loading = ({ children = "Loading…" }: { children?: React.ReactNod
 export const Empty = ({ children }: { children: React.ReactNode }) => (
   <p className="rounded-2xl border border-dashed border-border px-5 py-10 text-center text-[15px] text-muted-foreground">{children}</p>
 );
-
-export { plainBtn, primaryBtn, quietBtn };

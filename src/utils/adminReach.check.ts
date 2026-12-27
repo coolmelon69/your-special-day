@@ -55,10 +55,8 @@ for (const [module, names] of Object.entries(USED)) {
 for (const call of CALLS) if (!imports.includes(call)) problems.push(`${call} is gone`);
 
 // The clutter itself: browser pop-ups can't be styled, can't be undone and
-// block the page. The new page asks in its own dialogs. ShopManager is being
-// rebuilt in the per-couple shop branch, so it is left out until that lands.
+// block the page. The new page asks in its own dialogs.
 for (const [i, file] of files.entries()) {
-  if (file.endsWith("ShopManager.tsx")) continue;
   if (/\b(window\.)?(confirm|alert)\(/.test(sources[i].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""))) problems.push(`${file} still uses a browser pop-up`);
 }
 

@@ -17,6 +17,7 @@ const sync = readFileSync("src/utils/supabaseSync.ts", "utf8");
 const context = readFileSync("src/contexts/AdventureContext.tsx", "utf8");
 const couponsManager = readFileSync("src/components/admin/CouponsManager.tsx", "utf8");
 const stampsManager = readFileSync("src/components/admin/StampsManager.tsx", "utf8");
+const itemList = readFileSync("src/components/admin/kit/ItemList.tsx", "utf8");
 
 // --- the column exists on both tables, and seeds false ------------------------
 
@@ -86,7 +87,7 @@ for (const [name, source] of [
   ["StampsManager", stampsManager],
 ] as const) {
   assert.match(source, /const handleToggleVisibility = async/, `${name} needs the single toggle entry point`);
-  assert.match(source, /isHidden \? <EyeOff/, `${name}'s toggle must show which state it is in`);
+  assert.match(source, /hidden: isItemHidden\(item\)/, `${name}'s rows must know which state they are in`);
   // Toggling a default has to be reversible in both directions — the old
   // handler only ever appended to the disabled list.
   assert.match(
@@ -95,5 +96,8 @@ for (const [name, source] of [
     `${name} must remove from the disabled list as well as add to it`,
   );
 }
+
+// Both lists draw their rows with the shared list, which says so on the row.
+assert.match(itemList, /item\.hidden && \([\s\S]{0,120}<EyeOff[\s\S]{0,80}Hidden/, "a hidden row must say it is hidden");
 
 console.log("coupon + stamp visibility: ok");

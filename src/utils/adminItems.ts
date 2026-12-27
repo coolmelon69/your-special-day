@@ -2,7 +2,7 @@
  * What an admin row offers in its "..." menu, and small list helpers.
  * Pure, so `node src/utils/adminItems.check.ts` can test it.
  */
-export type RowKind = "stop" | "coupon" | "slide" | "gift";
+export type RowKind = "stop" | "coupon" | "slide" | "gift" | "item";
 export type RowActionId =
   | "open" | "edit" | "hide" | "show" | "copy" | "up" | "down" | "reset" | "print" | "copyCode" | "delete";
 
@@ -36,6 +36,10 @@ export const rowActions = (kind: RowKind, state: RowState): RowAction[] => {
       { id: "copyCode", label: "Copy code" },
       ...(state.claimed ? [] : [{ id: "delete", label: "Delete", danger: true } as RowAction]),
     ];
+  }
+
+  if (kind === "item") {
+    return [{ id: "edit", label: "Edit" }, state.hidden ? { id: "show", label: "Show again" } : { id: "hide", label: "Hide" }];
   }
 
   const actions: RowAction[] = [state.custom ? { id: "edit", label: "Edit" } : { id: "open", label: "Open" }];

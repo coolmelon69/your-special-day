@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useSyncExternalStore } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useAdminTools, useUnsaved } from "./AdminProvider";
+import { useAdminTools, useBottomBar, useUnsaved } from "./AdminProvider";
 import { iconBtn, plainBtn, primaryBtn } from "./styles";
 
 const WIDE = "(min-width: 1280px)";
@@ -56,6 +56,7 @@ const EditPanel = (props: EditPanelProps) => {
   const wide = useIsWide();
   const showBar = Boolean(form && (form.unsaved || form.isNew));
   const key = useId();
+  useBottomBar(open && showBar);
   useUnsaved(key, open && Boolean(form?.unsaved));
 
   useEffect(() => {

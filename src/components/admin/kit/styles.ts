@@ -3,6 +3,8 @@
 /* 16px text, so iPhones don't zoom in on tap. */
 export const inputCls =
   "w-full min-h-11 rounded-[11px] border border-foreground/20 bg-card px-3 py-2 text-base text-foreground placeholder:text-muted-foreground/70 transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25 disabled:opacity-60";
+/** A short number at the end of a settings row. */
+export const numCls = `${inputCls.replace("w-full", "w-20")} shrink-0 text-right font-mono`;
 export const labelCls = "mb-1.5 block text-sm font-medium text-foreground";
 export const hintCls = "mt-1.5 text-sm text-muted-foreground";
 

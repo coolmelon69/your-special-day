@@ -354,7 +354,7 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
   const patch = (changes: Partial<StopForm>) => setForm((current) => ({ ...current, ...changes }));
 
   const shown = panel?.mode === "item" ? orderedItems.find((i) => i.id === panel.id) ?? null : null;
-  const editing = shown?.type === "custom" ? shown.stamp : null;
+  const editingStamp = shown?.type === "custom" ? shown.stamp : null;
   const builtIn = shown?.type === "default";
 
   /* Copy opens the form already filled in from the original. Nothing is saved
@@ -502,7 +502,7 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
     // The first time its time or title changes, freeze the key it had, so
     // none of that is lost and its coins can't be earned a second time. A new
     // stop that would collide with a renamed stop's old key gets its own.
-    const stampKey = editing ? frozenKeyForEdit(editing, { time, title }) : keyForNewStamp({ time, title }, stamps);
+    const stampKey = editingStamp ? frozenKeyForEdit(editingStamp, { time, title }) : keyForNewStamp({ time, title }, stamps);
     if (stampKey && !(await customStampKeyColumnReady())) {
       toast.error(
         "Changing a stop's time or title needs a one-time database update first " +
@@ -521,8 +521,8 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
         title,
         description: form.description,
         sprite: form.sprite,
-        isActive: editing?.isActive || false,
-        isPast: editing?.isPast || false,
+        isActive: editingStamp?.isActive || false,
+        isPast: editingStamp?.isPast || false,
         is_secret: form.is_secret,
         location:
           form.latitude && form.longitude && form.radius
@@ -534,8 +534,8 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
             : undefined,
       };
 
-      if (editing) {
-        await updateCustomStamp({ ...editing, ...stampData });
+      if (editingStamp) {
+        await updateCustomStamp({ ...editingStamp, ...stampData });
       } else {
         const id = await addCustomStamp(stampData);
         if (panel?.mode === "copy") {
@@ -544,7 +544,7 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
       }
       // The XP override is keyed by stampKeyOf, which reads the frozen key, so a
       // rename keeps it; this still moves it if the key itself changed.
-      const xpSaved = await saveXp(stampKeyOf(stampData), form.xp, editing ? stampKeyOf(editing) : undefined);
+      const xpSaved = await saveXp(stampKeyOf(stampData), form.xp, editingStamp ? stampKeyOf(editingStamp) : undefined);
       afterSave(next);
       await loadData();
       if (xpSaved) toast.success("Saved");

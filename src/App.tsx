@@ -29,8 +29,10 @@ import CafeAchievementsPage from "./pages/CafeAchievementsPage";
 import LockscreenPage from "./pages/LockscreenPage";
 import TrainerCardPage from "./pages/TrainerCardPage";
 import PrintGiftsPage from "./pages/PrintGiftsPage";
+import PrivacyPage from "./pages/PrivacyPage";
+import DeleteAccountPage from "./pages/DeleteAccountPage";
 import { isSiteUnlocked } from "@/utils/adminAuth";
-import { siteGateView } from "@/utils/siteAccess";
+import { isAlwaysOpenPath, siteGateView } from "@/utils/siteAccess";
 import { useDayReminders } from "@/hooks/useDayReminders";
 
 // Day-of reminders run app-wide while the site is open (see useDayReminders).
@@ -159,6 +161,23 @@ const SiteGate = () => {
   );
 };
 
+// The privacy policy and account deletion sit outside the gate and outside
+// AdventureProvider: a stranger has to be able to read the policy before
+// signing up, someone who never finished their trainer card still has to be
+// able to leave, and nothing should be syncing while an account is deleted.
+const SiteOrOpenPage = () => {
+  const { pathname } = useLocation();
+  if (!isAlwaysOpenPath(pathname)) return <SiteGate />;
+  return (
+    <ErrorBoundary resetKeys={[pathname]}>
+      <Routes>
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/delete-account" element={<DeleteAccountPage />} />
+      </Routes>
+    </ErrorBoundary>
+  );
+};
+
 const App = () => (
   <ErrorBoundary>
     <HelmetProvider>
@@ -174,7 +193,7 @@ const App = () => (
                 v7_relativeSplatPath: true,
               }}
             >
-              <SiteGate />
+              <SiteOrOpenPage />
             </BrowserRouter>
           </MotionConfig>
         </TooltipProvider>

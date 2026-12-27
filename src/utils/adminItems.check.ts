@@ -33,6 +33,11 @@ assert.deepEqual(ids("gift", { index: 0, count: 1, claimed: false }), ["open", "
 // An opened gift is in her book: the server refuses the delete, so the menu never offers it.
 assert.deepEqual(ids("gift", { index: 0, count: 1, claimed: true }), ["open", "print", "copyCode"]);
 
+// --- Shop items ------------------------------------------------------------
+// The shelf sorts itself by price and its items are built in: no moving, no deleting.
+assert.deepEqual(ids("item", { ...middle, hidden: false }), ["edit", "hide"]);
+assert.deepEqual(ids("item", { ...middle, hidden: true }), ["edit", "show"]);
+
 // --- The ends of a list can't move further ---------------------------------
 const off = (index: number, count: number) =>
   rowActions("stop", { index, count, custom: true, hidden: false }).filter((a) => a.disabled).map((a) => a.id);

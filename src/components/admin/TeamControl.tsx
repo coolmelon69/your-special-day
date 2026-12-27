@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Check, Loader2, RefreshCw, Shield } from "lucide-react";
+import { Check, Loader2, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 import PokeSprite from "@/components/PokeSprite";
+import { Loading, SettingRow } from "@/components/admin/kit/Parts";
+import { plainBtn, sheetCls } from "@/components/admin/kit/styles";
 import { loadCoupleTeams, setTeam, type CoupleTeam } from "@/utils/couples";
 import { TEAMS, teamFor } from "@/utils/trainerCard";
 import { cn } from "@/lib/utils";
@@ -23,7 +26,6 @@ const TeamControl = () => {
   // since a trainer looking at this panel always has a card.
   const [rows, setRows] = useState<CoupleTeam[] | null | undefined>(undefined);
   const [savingFor, setSavingFor] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     setRows(undefined);
@@ -38,7 +40,6 @@ const TeamControl = () => {
     if (target.teamId === teamId || savingFor) return;
     const previous = target.teamId;
 
-    setError(null);
     setSavingFor(target.userId);
     // Optimistic: the chips are the only feedback, so waiting on the round-trip
     // reads as a dead tap. Reverted below if the write is refused.
@@ -51,7 +52,7 @@ const TeamControl = () => {
       setRows((current) =>
         (current ?? []).map((row) => (row.userId === target.userId ? { ...row, teamId: previous } : row))
       );
-      setError(
+      toast.error(
         target.isSelf
           ? "Couldn't change your team. Check your connection and try again."
           : "Couldn't change your partner's team. Only the trainer who created the invite can do that."
@@ -60,99 +61,66 @@ const TeamControl = () => {
     setSavingFor(null);
   };
 
-  return (
-    <div className="rounded-xl border border-border p-4 space-y-3">
-      <div className="flex items-start gap-3">
-        <Shield className="w-4 h-4 mt-0.5 flex-shrink-0 text-primary" />
-        <div>
-          <p className="text-sm font-medium text-foreground">Teams</p>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Each trainer picks a team once during setup, and the card locks it. If it was a mis-tap,
-            change it here. It recolours that trainer's whole card.
-          </p>
-        </div>
-      </div>
-
-      {rows === undefined ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="w-4 h-4 animate-spin" aria-hidden />
-          Loading teams…
-        </p>
-      ) : rows === null ? (
-        <div className="space-y-2">
-          <p className="flex items-start gap-2 text-sm text-destructive">
-            <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden />
-            Couldn't load teams. The database is missing the team functions. Run{" "}
-            <code className="font-mono text-xs">sql/2026-08-09-set-team.sql</code>, then reload.
-          </p>
-          <button
-            type="button"
-            onClick={load}
-            className="flex items-center gap-2 rounded-[10px] border border-border px-3 py-1.5 text-sm text-foreground transition-colors hover:border-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-          >
-            <RefreshCw className="w-4 h-4 text-muted-foreground" aria-hidden />
+  if (rows === undefined) return <div className={sheetCls}><Loading>Loading teams…</Loading></div>;
+  if (rows === null) {
+    return (
+      <div className={sheetCls}>
+        <SettingRow title="Couldn't load teams" note="The database is missing the team functions. Run sql/2026-08-09-set-team.sql, then try again.">
+          <button type="button" onClick={load} className={cn(plainBtn, "shrink-0")}>
+            <RefreshCw aria-hidden />
             Try again
           </button>
-        </div>
-      ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No trainer card yet. Finish the setup and the team will show up here.
-        </p>
-      ) : (
-        <div className="space-y-3">
-          {rows.map((row) => {
-            const current = teamFor(row.teamId);
-            return (
-              <div key={row.userId} className="rounded-[12px] border border-border p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-foreground">
-                    {row.displayName}
-                    {row.isSelf && (
-                      <span className="ml-2 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-                        You
-                      </span>
+        </SettingRow>
+      </div>
+    );
+  }
+  if (rows.length === 0) {
+    return (
+      <div className={cn(sheetCls, "p-4 text-[15px] text-muted-foreground")}>
+        No trainer card yet. Finish the setup and the team will show up here.
+      </div>
+    );
+  }
+
+  return (
+    <div className={sheetCls}>
+      {rows.map((row) => {
+        const current = teamFor(row.teamId);
+        return (
+          <div key={row.userId} className="p-4">
+            <p className="flex items-center gap-2 font-medium text-foreground">
+              {row.displayName}
+              {row.isSelf && <span className="text-sm font-normal text-muted-foreground">You</span>}
+              {savingFor === row.userId && <Loader2 className="ml-auto h-4 w-4 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden />}
+            </p>
+            <div className="mt-2.5 grid grid-cols-3 gap-2" role="group" aria-label={`Team for ${row.displayName}`}>
+              {TEAMS.map((t) => {
+                const active = t.id === current.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => handlePick(row, t.id)}
+                    disabled={savingFor !== null}
+                    aria-pressed={active}
+                    className={cn(
+                      "flex flex-col items-center gap-1 rounded-[11px] border p-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60",
+                      active ? "border-transparent" : "border-border text-muted-foreground hover:border-foreground/40",
                     )}
-                  </p>
-                  {savingFor === row.userId && (
-                    <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" aria-hidden />
-                  )}
-                </div>
-
-                <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label={`Team for ${row.displayName}`}>
-                  {TEAMS.map((t) => {
-                    const active = t.id === current.id;
-                    return (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => handlePick(row, t.id)}
-                        disabled={savingFor !== null}
-                        aria-pressed={active}
-                        className={cn(
-                          "flex flex-col items-center gap-1 rounded-[10px] border p-2 transition-all focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:opacity-60",
-                          active ? "border-transparent" : "border-border hover:border-foreground"
-                        )}
-                        style={active ? { background: t.tint, boxShadow: `inset 0 0 0 1.5px ${t.accent}` } : undefined}
-                      >
-                        <PokeSprite dex={t.dex} fallback="✨" className="h-9 w-9" />
-                        <span
-                          className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-wide"
-                          style={{ color: active ? t.ink : undefined }}
-                        >
-                          {active && <Check className="w-3 h-3" aria-hidden />}
-                          {t.name.replace("Team ", "")}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {error && <p className="text-sm text-destructive">{error}</p>}
+                    style={active ? { background: t.tint, color: t.ink, boxShadow: `inset 0 0 0 1.5px ${t.accent}` } : undefined}
+                  >
+                    <PokeSprite dex={t.dex} fallback="✨" className="h-9 w-9" />
+                    <span className="flex items-center gap-1">
+                      {active && <Check className="h-3.5 w-3.5" aria-hidden />}
+                      {t.name.replace("Team ", "")}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 };

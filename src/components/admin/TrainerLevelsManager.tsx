@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
-import { Award, Check, Coffee, RotateCcw, Save, Sparkles, Stamp, TriangleAlert } from "lucide-react";
+import { RotateCcw } from "lucide-react";
+import { toast } from "sonner";
+import { useAdminTools } from "@/components/admin/kit/AdminProvider";
+import EditPanel from "@/components/admin/kit/EditPanel";
+import ItemList, { type ListItem } from "@/components/admin/kit/ItemList";
+import { Field, GroupLabel, SaveBar, SectionHead, SettingRow } from "@/components/admin/kit/Parts";
+import { inputCls, labelCls, numCls, quietBtn, sheetCls } from "@/components/admin/kit/styles";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { useAllCafePlaces, useCafeCategories } from "@/hooks/useCafes";
+import { cn } from "@/lib/utils";
+import { sameDraft } from "@/utils/adminItems";
 import { computeAchievements } from "@/utils/cafeAchievements";
 import { syncTrainerCardConfig } from "@/utils/supabaseSync";
 import {
@@ -13,279 +20,243 @@ import {
   computeTrainerStats,
   validateTrainerConfig,
   type LevelTier,
-  type TierColor,
   type TrainerCardConfig,
 } from "@/utils/trainerCard";
 
-const inputCls =
-  "w-full px-3 py-2 text-sm rounded-[10px] border border-border bg-card text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition";
-const labelCls = "block font-mono text-[10px] uppercase tracking-wide text-muted-foreground mb-1.5";
+type Weights = TrainerCardConfig["weights"];
 
-const WEIGHT_FIELDS: { key: keyof TrainerCardConfig["weights"]; label: string; hint: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { key: "badge", label: "Per badge", hint: "café achievement", icon: Award },
-  { key: "stamp", label: "Per stamp", hint: "default, override per stamp in Stamps", icon: Stamp },
-  { key: "visit", label: "Per visit", hint: "café marked visited", icon: Coffee },
-  { key: "rareItem", label: "Per rare item", hint: "rare checkpoint drop", icon: Sparkles },
+const WEIGHT_FIELDS: { key: keyof Weights; label: string; hint: string }[] = [
+  { key: "badge", label: "Badge", hint: "Cafe achievement" },
+  { key: "stamp", label: "Stamp", hint: "Unless a stop has its own number" },
+  { key: "visit", label: "Visit", hint: "Cafe marked visited" },
+  { key: "rareItem", label: "Rare item", hint: "From a checkpoint" },
 ];
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const colours = (tier: Pick<LevelTier, "color">) => TIER_COLOR_CLASSES[tier.color] ?? TIER_COLOR_CLASSES.rose;
+
+/** Admin, Trainer ranks: what earns XP and where each rank starts. Whole site. */
 const TrainerLevelsManager = () => {
   const { trainerConfig, setTrainerConfig, itineraryState, profile } = useAdventure();
-  const [draft, setDraft] = useState<TrainerCardConfig>(() => structuredClone(trainerConfig));
+  const { ask, leave } = useAdminTools();
+  /** Null until a number is typed, so a config that arrives late is adopted. */
+  const [typed, setTyped] = useState<Weights | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [touched, setTouched] = useState(false);
+  /** The rank on the panel, by its place on the ladder. */
+  const [openRank, setOpenRank] = useState<number | null>(null);
+  const [rank, setRank] = useState<LevelTier | null>(null);
 
-  // The config arrives from Supabase after mount; adopt it as long as the
-  // admin hasn't started editing.
+  const weights = typed ?? trainerConfig.weights;
+  const tiers = useMemo(() => [...trainerConfig.tiers].sort((a, b) => a.minXp - b.minXp), [trainerConfig.tiers]);
+  const saved = openRank === null ? null : tiers[openRank] ?? null;
+  // The ladder with the open rank as it is being typed.
+  const tiersNow = tiers.map((tier, i) => (i === openRank && rank ? rank : tier));
+
   useEffect(() => {
-    if (!touched) setDraft(structuredClone(trainerConfig));
-  }, [trainerConfig, touched]);
+    if (typed && sameDraft(typed, trainerConfig.weights)) setTyped(null);
+  }, [typed, trainerConfig.weights]);
 
-  // Live preview runs on your own real numbers, so the ladder is judged
+  // The preview runs on your own real numbers, so the ladder is judged
   // against actual progress rather than a made-up trainer.
   const categories = useCafeCategories();
   const places = useAllCafePlaces();
   const badges = computeAchievements(categories.data ?? [], places.data ?? []).filter((a) => a.unlocked).length;
-  const collectedStamps = itineraryState.filter((i) => i.isPast);
-  const stamps = collectedStamps.length;
+  const collected = itineraryState.filter((i) => i.isPast);
   const visits = (places.data ?? []).filter((p) => p.status === "visited").length;
   const rareItems = (profile?.items ?? []).filter((item) => item.rarity === "rare").length;
+  const draft: TrainerCardConfig = { ...trainerConfig, weights, tiers: tiersNow };
+  const preview = computeTrainerStats(badges, collected.length, visits, draft, rareItems, collectedStampXp(collected, draft));
+  const progress =
+    preview.xpForNextLevel === null ? 100 : Math.min(100, Math.round((preview.xpIntoLevel / (preview.xpForNextLevel || 1)) * 100));
 
-  const error = validateTrainerConfig(draft);
-  const preview = useMemo(
-    () =>
-      computeTrainerStats(badges, stamps, visits, draft, rareItems, collectedStampXp(collectedStamps, draft)),
-    [badges, stamps, visits, draft, rareItems, collectedStamps],
-  );
-  const sortedTiers = useMemo(() => [...draft.tiers].sort((a, b) => a.minXp - b.minXp), [draft.tiers]);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(trainerConfig);
-
-  const patchTier = (index: number, patch: Partial<LevelTier>) => {
-    setSaved(false);
-    setTouched(true);
-    setDraft((current) => ({
-      ...current,
-      tiers: current.tiers.map((tier, i) => (i === index ? { ...tier, ...patch } : tier)),
-    }));
-  };
-
-  const patchWeight = (key: keyof TrainerCardConfig["weights"], value: number) => {
-    setSaved(false);
-    setTouched(true);
-    setDraft((current) => ({ ...current, weights: { ...current.weights, [key]: value } }));
-  };
-
-  const handleSave = async () => {
-    if (error) return;
+  /** One write for everything on the row, per-stamp XP carried through. */
+  const persist = async (next: TrainerCardConfig, done: string): Promise<boolean> => {
+    const problem = validateTrainerConfig(next);
+    if (problem) {
+      toast.error(problem);
+      return false;
+    }
     setSaving(true);
-    // Per-stamp XP lives on the same row but is edited in Stamps — carry it through.
-    const next: TrainerCardConfig = { ...draft, weights: draft.weights, tiers: sortedTiers };
     try {
-      const ok = await syncTrainerCardConfig(next);
-      if (!ok) {
-        alert("Could not save to the cloud. Check that sql/2026-08-07-trainer-card-config.sql has been run in Supabase.");
-        return;
+      if (!(await syncTrainerCardConfig(next))) {
+        toast.error("Couldn't save to the cloud. Check that sql/2026-08-07-trainer-card-config.sql has been run in Supabase.");
+        return false;
       }
       setTrainerConfig(next);
-      setDraft(structuredClone(next));
-      setSaved(true);
-    } catch (saveError) {
-      console.error("Error saving trainer levels:", saveError);
-      alert("Could not save the levels. Please try again.");
+      toast.success(done);
+      return true;
+    } catch (error) {
+      console.error("Error saving trainer levels:", error);
+      toast.error("Couldn't save the ranks. Please try again.");
+      return false;
     } finally {
       setSaving(false);
     }
   };
 
-  const progressPct =
-    preview.xpForNextLevel === null
-      ? 100
-      : Math.min(100, Math.round((preview.xpIntoLevel / (preview.xpForNextLevel || 1)) * 100));
+  const showRank = (index: number | null, from = tiers) => {
+    setOpenRank(index);
+    setRank(index === null ? null : { ...from[index] });
+  };
+  const patchRank = (changes: Partial<LevelTier>) => setRank((current) => current && { ...current, ...changes });
+
+  const handleSaveRank = async (next: boolean) => {
+    if (openRank === null) return;
+    const ladder = [...tiersNow].sort((a, b) => a.minXp - b.minXp);
+    if (!(await persist({ ...trainerConfig, tiers: ladder }, "Saved"))) return;
+    showRank(next && ladder[openRank + 1] ? openRank + 1 : null, ladder);
+  };
+
+  const handleSaveWeights = async () => {
+    if (await persist({ ...trainerConfig, weights }, "Saved")) setTyped(null);
+  };
+
+  const handleReset = () =>
+    leave(async () => {
+      showRank(null);
+      setTyped(null);
+      const yes = await ask({
+        title: "Go back to the original numbers?",
+        body: "The XP numbers and the ranks' names, icons and colours are replaced. Stops with their own XP keep it.",
+        yes: "Go back",
+        danger: true,
+      });
+      if (yes) await persist({ ...structuredClone(DEFAULT_TRAINER_CONFIG), stampXp: trainerConfig.stampXp }, "The original numbers are back");
+    });
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h2 className="font-serif text-2xl font-bold text-foreground">Levels &amp; ranks</h2>
-        <p className="text-sm text-muted-foreground mt-1">
-          Tune what earns XP and where each rank starts. Applies to every logged-in trainer.
+    <div>
+      <SectionHead title="Trainer ranks" sub="What earns XP and where each rank starts, for everyone on the site." />
+
+      <GroupLabel>XP for each</GroupLabel>
+      <div className={sheetCls}>
+        {WEIGHT_FIELDS.map(({ key, label, hint }) => (
+          <SettingRow key={key} title={label} note={hint} htmlFor={`weight-${key}`}>
+            <input
+              id={`weight-${key}`}
+              type="number"
+              min={0}
+              inputMode="numeric"
+              className={numCls}
+              value={weights[key] ?? 0}
+              onChange={(e) => setTyped({ ...weights, [key]: Number(e.target.value) })}
+            />
+          </SettingRow>
+        ))}
+      </div>
+      <SaveBar unsaved={typed !== null} saving={saving} onSave={() => void handleSaveWeights()} onDiscard={() => setTyped(null)} />
+
+      <GroupLabel>Ranks</GroupLabel>
+      <ItemList
+        label="Ranks"
+        items={tiers.map(
+          (tier, i): ListItem => ({
+            id: String(i),
+            title: tier.name || "Unnamed",
+            picture: tier.icon,
+            facts: [
+              <span className="inline-flex items-center gap-1.5">
+                <span className={cn("h-2.5 w-2.5 rounded-full", colours(tier).bg)} aria-hidden />
+                {colours(tier).label}
+              </span>,
+              preview.level === tiersNow[i].name && "You're here",
+            ],
+            value: <span className="font-mono text-muted-foreground">{tier.minXp} XP</span>,
+          }),
+        )}
+        selectedId={openRank === null ? null : String(openRank)}
+        onOpen={(id) => id !== String(openRank) && void leave(() => showRank(Number(id)))}
+      />
+
+      <GroupLabel note="With the numbers above">Where you are now</GroupLabel>
+      <div className={cn(sheetCls, "p-4")}>
+        <div className="flex items-baseline justify-between gap-3">
+          <p className={cn("font-medium", colours({ color: preview.levelColor }).text)}>
+            {preview.levelIcon} {preview.level}
+          </p>
+          <p className="font-mono text-sm text-foreground">{preview.xp} XP</p>
+        </div>
+        <div className="my-2.5 h-2 overflow-hidden rounded-full border-0 bg-foreground/10">
+          <div
+            className={cn("h-full transition-[width] duration-300 motion-reduce:transition-none", colours({ color: preview.levelColor }).bg)}
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+        <p className="border-0 text-sm text-muted-foreground">
+          {preview.xpForNextLevel === null ? "Top rank" : `${preview.xpForNextLevel - preview.xpIntoLevel} XP to ${preview.nextLevel}`}.{" "}
+          {[plural(badges, "badge"), plural(collected.length, "stamp"), plural(visits, "visit"), plural(rareItems, "rare item")].join(", ")}.
         </p>
       </div>
+      <button type="button" className={cn(quietBtn, "mt-4 px-2")} onClick={() => void handleReset()}>
+        <RotateCcw aria-hidden />
+        Back to the original numbers
+      </button>
 
-      {/* XP weights */}
-      <section>
-        <h3 className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground mb-3">XP earned</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {WEIGHT_FIELDS.map(({ key, label, hint, icon: Icon }) => (
-            <div key={key} className="rounded-xl border border-border p-4">
-              <label className={labelCls} htmlFor={`weight-${key}`}>
-                <span className="inline-flex items-center gap-2">
-                  <Icon className="w-4 h-4 text-muted-foreground" />
-                  {label}
-                </span>
-              </label>
+      <EditPanel
+        open={openRank !== null}
+        title={saved?.name || "Rank"}
+        description="Change this rank, then save"
+        onClose={() => showRank(null)}
+        form={{
+          unsaved: Boolean(rank && saved && !sameDraft(rank, saved)),
+          saving,
+          onSave: (next) => void handleSaveRank(next),
+          onDiscard: () => setRank(saved && { ...saved }),
+          hasNext: openRank !== null && openRank < tiers.length - 1,
+        }}
+      >
+        {rank && (
+          <>
+            <div className="grid grid-cols-[5.25rem_1fr] gap-3">
+              <Field label="Icon" htmlFor="rank-icon">
+                <input
+                  id="rank-icon"
+                  className={`${inputCls} text-center text-2xl`}
+                  value={rank.icon}
+                  maxLength={2}
+                  onChange={(e) => patchRank({ icon: e.target.value })}
+                />
+              </Field>
+              <Field label="Name" htmlFor="rank-name">
+                <input id="rank-name" className={inputCls} value={rank.name} onChange={(e) => patchRank({ name: e.target.value })} required />
+              </Field>
+            </div>
+            <Field label="Starts at this much XP" htmlFor="rank-xp" hint="The first rank starts at 0, and no two can share a number.">
               <input
-                id={`weight-${key}`}
+                id="rank-xp"
                 type="number"
                 min={0}
                 inputMode="numeric"
-                value={draft.weights[key]}
-                onChange={(e) => patchWeight(key, Number(e.target.value))}
                 className={inputCls}
+                value={rank.minXp}
+                onChange={(e) => patchRank({ minXp: Number(e.target.value) })}
               />
-              <p className="text-xs text-muted-foreground mt-1.5">{hint}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Rank ladder */}
-      <section>
-        <h3 className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground mb-3">Rank ladder</h3>
-        <div className="space-y-3">
-          {draft.tiers.map((tier, index) => {
-            const colors = TIER_COLOR_CLASSES[tier.color] ?? TIER_COLOR_CLASSES.rose;
-            const isCurrent = preview.level === tier.name;
-            return (
-              <div
-                key={index}
-                className={`rounded-xl border p-4 transition ${isCurrent ? "border-rose/40 shadow-romantic" : "border-border"}`}
-              >
-                <div className="grid grid-cols-[4rem_1fr] sm:grid-cols-[4rem_1fr_7rem] gap-3">
-                  <div>
-                    <label className={labelCls} htmlFor={`tier-icon-${index}`}>Icon</label>
-                    <input
-                      id={`tier-icon-${index}`}
-                      type="text"
-                      value={tier.icon}
-                      maxLength={2}
-                      onChange={(e) => patchTier(index, { icon: e.target.value })}
-                      className={`${inputCls} text-center text-lg`}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelCls} htmlFor={`tier-name-${index}`}>Rank name</label>
-                    <input
-                      id={`tier-name-${index}`}
-                      type="text"
-                      value={tier.name}
-                      onChange={(e) => patchTier(index, { name: e.target.value })}
-                      className={inputCls}
-                    />
-                  </div>
-                  <div className="col-span-2 sm:col-span-1">
-                    <label className={labelCls} htmlFor={`tier-xp-${index}`}>Starts at XP</label>
-                    <input
-                      id={`tier-xp-${index}`}
-                      type="number"
-                      min={0}
-                      inputMode="numeric"
-                      value={tier.minXp}
-                      onChange={(e) => patchTier(index, { minXp: Number(e.target.value) })}
-                      className={inputCls}
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <span className={labelCls + " mb-0"}>Colour</span>
-                    {TIER_COLORS.map((colorId: TierColor) => (
-                      <button
-                        key={colorId}
-                        type="button"
-                        onClick={() => patchTier(index, { color: colorId })}
-                        title={TIER_COLOR_CLASSES[colorId].label}
-                        aria-label={`${tier.name || "Rank"} colour: ${TIER_COLOR_CLASSES[colorId].label}`}
-                        aria-pressed={tier.color === colorId}
-                        className={`w-6 h-6 rounded-full ${TIER_COLOR_CLASSES[colorId].bg} transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                          tier.color === colorId
-                            ? "ring-2 ring-offset-2 ring-offset-card ring-foreground/50"
-                            : "opacity-60 hover:opacity-100"
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <span className={`font-mono text-[11px] uppercase tracking-wide ${colors.text}`}>
-                    {tier.icon} {tier.name || "Unnamed"}
-                  </span>
-                </div>
+            </Field>
+            <div>
+              <p className={labelCls} id="rank-colour">
+                Colour
+              </p>
+              <div role="group" aria-labelledby="rank-colour" className="flex flex-wrap gap-2">
+                {TIER_COLORS.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    aria-label={TIER_COLOR_CLASSES[color].label}
+                    aria-pressed={rank.color === color}
+                    onClick={() => patchRank({ color })}
+                    className={cn(
+                      "grid h-12 w-12 place-items-center rounded-xl transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                      rank.color === color ? "bg-accent ring-2 ring-inset ring-primary" : "hover:bg-muted/60",
+                    )}
+                  >
+                    <span className={cn("h-6 w-6 rounded-full", TIER_COLOR_CLASSES[color].bg)} />
+                  </button>
+                ))}
               </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Live preview against your own progress */}
-      <section className="rounded-xl border border-border bg-muted/30 p-4">
-        <h3 className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-          Preview: your progress
-        </h3>
-        <p className="text-sm text-muted-foreground mt-1">
-          {badges} badges · {stamps} stamps · {visits} visits · {rareItems} rare ={" "}
-          <span className="text-foreground font-medium">{preview.xp} XP</span>
-        </p>
-        <div className="mt-3 flex items-center justify-between">
-          <span className={`font-mono text-[11px] uppercase tracking-wide font-semibold ${(TIER_COLOR_CLASSES[preview.levelColor] ?? TIER_COLOR_CLASSES.rose).text}`}>
-            {preview.levelIcon} {preview.level}
-          </span>
-          <span className="font-mono text-[11px] text-muted-foreground">
-            {preview.xpForNextLevel === null
-              ? "Max rank"
-              : `${preview.xpIntoLevel} / ${preview.xpForNextLevel} XP to ${preview.nextLevel}`}
-          </span>
-        </div>
-        <div className="mt-2 h-2 rounded-full bg-foreground/10 overflow-hidden">
-          <div
-            className={`h-full ${(TIER_COLOR_CLASSES[preview.levelColor] ?? TIER_COLOR_CLASSES.rose).bg} transition-all duration-300`}
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-        <ul className="mt-4 space-y-1">
-          {sortedTiers.map((tier, index) => (
-            <li key={index} className="flex items-center justify-between font-mono text-[11px]">
-              <span className={preview.level === tier.name ? "text-foreground font-semibold" : "text-muted-foreground"}>
-                {tier.icon} {tier.name || "Unnamed"}
-              </span>
-              <span className="text-muted-foreground">{tier.minXp} XP</span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {error && (
-        <p className="flex items-start gap-2 text-sm text-destructive">
-          <TriangleAlert className="w-4 h-4 mt-0.5 flex-shrink-0" />
-          {error}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-center gap-3">
-        <motion.button
-          onClick={handleSave}
-          disabled={!!error || saving || !dirty}
-          className="inline-flex items-center gap-2 rounded-[10px] border border-primary bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-all hover:brightness-95 disabled:opacity-60"
-          whileTap={{ scale: 0.97 }}
-        >
-          {saved && !dirty ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-          {saving ? "Saving…" : saved && !dirty ? "Saved" : "Save levels"}
-        </motion.button>
-        <motion.button
-          onClick={() => {
-            setSaved(false);
-            setDraft(structuredClone(DEFAULT_TRAINER_CONFIG));
-          }}
-          className="inline-flex items-center gap-2 rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium text-foreground transition-all hover:border-foreground"
-          whileTap={{ scale: 0.97 }}
-        >
-          <RotateCcw className="w-4 h-4" />
-          Reset to defaults
-        </motion.button>
-        {dirty && !error && (
-          <span className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
-            Unsaved changes
-          </span>
+            </div>
+          </>
         )}
-      </div>
+      </EditPanel>
     </div>
   );
 };

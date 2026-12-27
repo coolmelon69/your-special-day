@@ -50,6 +50,20 @@ export const useUnsaved = (key: string, unsaved: boolean) => {
   }, [key, unsaved, setUnsaved]);
 };
 
+let bars = 0;
+/** Keeps toasts clear of a Save bar at the bottom of the screen while one shows (see index.css). */
+export const useBottomBar = (shown: boolean) => {
+  useEffect(() => {
+    if (!shown) return;
+    bars += 1;
+    document.body.dataset.bottomBar = "";
+    return () => {
+      bars -= 1;
+      if (bars === 0) delete document.body.dataset.bottomBar;
+    };
+  }, [shown]);
+};
+
 /** The dialog and the unsaved-changes guard that every admin section shares. */
 export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
   const [question, setQuestion] = useState<AskOptions | null>(null);

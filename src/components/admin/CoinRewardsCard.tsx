@@ -1,23 +1,18 @@
 /**
  * The dials on the coin economy: what she earns, and how often the good stuff
- * turns up.
+ * turns up. The other half of the shelf: that sets what things cost, this sets
+ * what she has to spend on them.
  *
- * Sits on the Shop screen because it is the other half of the same sum: the
- * shelf below sets what things cost, this sets what she has to spend on them.
- *
- * Two groups, because the rows behave differently rather than to decorate the
- * card. The payouts are one-per-thing bounties `award_coins` settles; the drops
- * are what a checkpoint hands over, and the rare chance isn't money at all — it
- * is the odds the client rolls against. All six are rows in `coin_rewards`,
- * saved one at a time.
- *
- * Self-contained on purpose — it loads and saves its own rows rather than
- * threading state through ShopManager. Six numbers that share nothing with the
- * thirty-six item rows don't need to share their state either.
+ * Two groups, because the rows behave differently. The payouts are
+ * one-per-thing bounties `award_coins` settles; the drops are what a
+ * checkpoint hands over, and the rare chance isn't money at all, it is the
+ * odds the client rolls against. All are rows in `coin_rewards`, saved
+ * together from one bar.
  */
 import { useEffect, useState } from "react";
-import { Check, Coins, Dices, Loader2, Sparkles, TriangleAlert } from "lucide-react";
-import PokeCoin from "@/components/PokeCoin";
+import { toast } from "sonner";
+import { Empty, GroupLabel, Loading, SaveBar, SettingRow } from "@/components/admin/kit/Parts";
+import { numCls, sheetCls } from "@/components/admin/kit/styles";
 import {
   DEFAULT_REWARDS,
   PAYABLE_KINDS,
@@ -25,13 +20,8 @@ import {
   loadCoinRewards,
   saveCoinReward,
   type RewardKey,
+  type SaveRewardResult,
 } from "@/utils/coinRewards";
-
-const inputCls =
-  "w-24 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:border-primary focus:outline-none";
-
-const saveBtnCls =
-  "inline-flex min-w-[5.5rem] items-center justify-center gap-1.5 rounded-lg border border-primary bg-primary px-3 py-2 text-xs font-medium text-primary-foreground transition hover:brightness-95 disabled:opacity-40";
 
 /** The two rows `record_drop` reads. Split out of the settings so the odds row,
  *  which is a percent and needs a slider, isn't forced through a coin input. */
@@ -47,14 +37,21 @@ const oddsBlurb = (percent: number): string => {
   return `About 1 checkpoint in ${Math.round(100 / percent)} comes up rare.`;
 };
 
+const refusal = (result: Exclude<SaveRewardResult, "ok">, key: RewardKey): string => {
+  const { name } = REWARD_LABELS[key];
+  if (result === "no-table") return "The coin rewards aren't set up in the database yet. Run sql/2026-08-29-coin-rewards.sql in Supabase.";
+  if (result === "no-row") return `"${name}" isn't in the database yet. Run sql/2026-08-30-drop-tuning.sql in Supabase, then try again.`;
+  if (result === "forbidden") return "Only the pair owner can change the payouts. Sign in as the account that created the invite.";
+  return `Couldn't save "${name}". Please try again.`;
+};
+
 const CoinRewardsCard = () => {
-  /** null means the table isn't there — see `loadCoinRewards`. */
+  /** null means the table isn't there, see `loadCoinRewards`. */
   const [amounts, setAmounts] = useState<Record<string, number> | null>(null);
   const [loading, setLoading] = useState(true);
   /** Raw field text, so a field can sit empty mid-edit without snapping to 0. */
   const [drafts, setDrafts] = useState<Partial<Record<RewardKey, string>>>({});
-  const [savingKey, setSavingKey] = useState<RewardKey | null>(null);
-  const [savedKey, setSavedKey] = useState<RewardKey | null>(null);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     loadCoinRewards().then((rows) => {
@@ -64,179 +61,92 @@ const CoinRewardsCard = () => {
   }, []);
 
   const valueOf = (key: RewardKey): number => amounts?.[key] ?? DEFAULT_REWARDS[key];
-  const draftValue = (key: RewardKey): number => {
-    const draft = drafts[key];
-    return draft === undefined || draft === "" ? valueOf(key) : Number(draft);
-  };
-  const isDirty = (key: RewardKey): boolean => {
-    const draft = drafts[key];
-    return draft !== undefined && Number(draft) !== valueOf(key);
-  };
+  const changed = (Object.keys(drafts) as RewardKey[]).filter((key) => drafts[key] !== String(valueOf(key)));
+  const edit = (key: RewardKey, text: string) => setDrafts((current) => ({ ...current, [key]: text }));
 
-  const handleSave = async (key: RewardKey) => {
-    const raw = drafts[key];
-    if (raw === undefined) return;
-    const amount = Number(raw);
+  const handleSave = async () => {
     // The column carries the same check. Refusing here keeps a typo from
     // becoming a round trip that fails with a constraint name in the console.
-    if (!Number.isInteger(amount) || amount < 0 || amount > 100) {
-      alert(
-        REWARD_LABELS[key].unit === "percent"
-          ? "The rare chance has to be a whole percent between 0 and 100."
-          : "A reward has to be a whole number between 0 and 100.",
-      );
+    const wrong = changed.find((key) => !/^\d+$/.test(drafts[key]!.trim()) || Number(drafts[key]) > 100);
+    if (wrong) {
+      toast.error(`${REWARD_LABELS[wrong].name} has to be a whole number between 0 and 100.`);
       return;
     }
-
-    setSavingKey(key);
-    try {
-      const result = await saveCoinReward(key, amount);
-      if (result === "ok") {
-        setAmounts((current) => ({ ...(current ?? {}), [key]: amount }));
-        setDrafts((current) => {
-          const next = { ...current };
-          delete next[key];
-          return next;
-        });
-        setSavedKey(key);
-        window.setTimeout(() => setSavedKey((k) => (k === key ? null : k)), 2400);
-      } else if (result === "no-table") {
-        setAmounts(null);
-        alert("The coin_rewards table isn't there yet. Run sql/2026-08-29-coin-rewards.sql in Supabase.");
-      } else if (result === "no-row") {
-        alert(
-          `"${REWARD_LABELS[key].name}" has no row in coin_rewards yet. Run ` +
-            "sql/2026-08-30-drop-tuning.sql in Supabase, then try again.",
-        );
-      } else if (result === "forbidden") {
-        alert("Only the pair owner can change the payouts. Sign in as the account that created the invite.");
-      } else {
-        alert("Could not save that payout. Please try again.");
-      }
-    } finally {
-      setSavingKey(null);
-    }
+    setSaving(true);
+    const results = await Promise.all(
+      changed.map(async (key) => ({ key, amount: Number(drafts[key]), result: await saveCoinReward(key, Number(drafts[key])) })),
+    );
+    const kept = results.filter((r) => r.result === "ok");
+    setAmounts((current) => ({ ...(current ?? {}), ...Object.fromEntries(kept.map((r) => [r.key, r.amount])) }));
+    // What didn't save stays in its box, so nothing typed is lost.
+    setDrafts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !kept.some((r) => r.key === key))));
+    setSaving(false);
+    const failed = results.find((r) => r.result !== "ok");
+    if (failed && failed.result !== "ok") toast.error(refusal(failed.result, failed.key));
+    else toast.success("Saved");
   };
 
-  /** Save button — same in all seven rows, so it lives in one place. */
-  const saveButton = (key: RewardKey) => (
-    <button
-      type="button"
-      onClick={() => handleSave(key)}
-      disabled={!isDirty(key) || savingKey === key}
-      className={saveBtnCls}
-    >
-      {savingKey === key ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : savedKey === key ? (
-        <Check className="h-3.5 w-3.5" />
-      ) : null}
-      {savingKey === key ? "Saving" : savedKey === key ? "Saved" : "Save"}
-    </button>
-  );
+  if (loading) return <Loading />;
 
-  /** A whole-number coin row: label, blurb, number field, save. */
-  const coinRow = (key: RewardKey) => (
-    <div key={key} className="flex items-center gap-3 rounded-lg bg-muted/25 p-3">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm text-foreground">{REWARD_LABELS[key].name}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">{REWARD_LABELS[key].blurb}</p>
-      </div>
+  const row = (key: RewardKey) => (
+    <SettingRow key={key} title={REWARD_LABELS[key].name} note={REWARD_LABELS[key].blurb} htmlFor={`pay-${key}`}>
       <input
+        id={`pay-${key}`}
         type="number"
         inputMode="numeric"
         min={0}
         max={100}
-        aria-label={`${REWARD_LABELS[key].name} payout in coins`}
+        className={numCls}
         value={drafts[key] ?? String(valueOf(key))}
-        onChange={(e) => setDrafts((current) => ({ ...current, [key]: e.target.value }))}
-        className={inputCls}
+        onChange={(e) => edit(key, e.target.value)}
       />
-      {saveButton(key)}
-    </div>
+    </SettingRow>
   );
-
-  const rareChance = draftValue("rare_chance");
+  const rareChance = Number(drafts.rare_chance ?? valueOf("rare_chance"));
 
   return (
-    <div className="space-y-4 rounded-xl border border-border p-4">
-      <div className="flex items-start gap-3">
-        <PokeCoin size={16} className="mt-0.5" />
-        <div className="min-w-0">
-          <h3 className="text-sm font-medium text-foreground">Coin rewards</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            How many coins the day is worth. Each payout below is paid once per level tier, per
-            checkpoint photographed or per stamp, so raising a number doesn't re-pay what's already
-            been earned. Set
-            any payout to 0 to switch it off.
-          </p>
-        </div>
-      </div>
-
-      {!loading && !amounts && (
-        <div className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-          <TriangleAlert className="mt-0.5 h-4 w-4 flex-shrink-0 text-destructive" />
-          <p className="text-xs text-foreground">
-            Couldn't read the payouts, so these are the defaults and nothing saved
-            here will stick. Run{" "}
-            <code className="font-mono text-[11px]">sql/2026-08-29-coin-rewards.sql</code> and{" "}
-            <code className="font-mono text-[11px]">sql/2026-08-30-drop-tuning.sql</code> in
-            Supabase.
-          </p>
+    <div>
+      {!amounts && (
+        <div className="mt-3">
+          <Empty>
+            Couldn't read the payouts, so these are the defaults and saving may not stick. If this is the first time, run
+            sql/2026-08-29-coin-rewards.sql and sql/2026-08-30-drop-tuning.sql in Supabase.
+          </Empty>
         </div>
       )}
 
-      <div className="space-y-2">
-        <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          <Coins className="h-4 w-4" />
-          Payouts
-        </p>
-        {PAYABLE_KINDS.map(coinRow)}
-      </div>
+      <GroupLabel note="In coins, each paid once">Payouts</GroupLabel>
+      <div className={sheetCls}>{PAYABLE_KINDS.map(row)}</div>
+      <p className="mt-2 text-sm text-muted-foreground">Raising a number doesn't pay again for what's already been earned. 0 switches one off.</p>
 
-      <div className="space-y-2 border-t border-border pt-4">
-        <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          <Sparkles className="h-4 w-4 text-rose" />
-          Checkpoint drops
-        </p>
-        <p className="text-xs text-muted-foreground">
-          What she gets for checking in at a stamp that has a location. The database pays these. The
-          odds below are rolled in her browser and take effect on her next page load.
-        </p>
-        {DROP_PAYOUT_KEYS.map(coinRow)}
-
-        <div className="space-y-3 rounded-lg bg-muted/25 p-3">
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 text-sm text-foreground">
-                <Dices className="h-4 w-4 text-muted-foreground" />
-                {REWARD_LABELS.rare_chance.name}
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {REWARD_LABELS.rare_chance.blurb}
-              </p>
-            </div>
-            <span className="w-12 text-right font-mono text-sm tabular-nums text-foreground">
-              {rareChance}%
-            </span>
-            {saveButton("rare_chance")}
+      <GroupLabel note="At stops with a location">Checkpoint drops</GroupLabel>
+      <div className={sheetCls}>
+        {DROP_PAYOUT_KEYS.map(row)}
+        <div className="px-4 py-3.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <label htmlFor="pay-rare_chance" className="font-medium text-foreground">
+              {REWARD_LABELS.rare_chance.name}
+            </label>
+            <span className="font-mono text-foreground">{rareChance}%</span>
           </div>
           <input
+            id="pay-rare_chance"
             type="range"
             min={0}
             max={100}
             step={1}
             value={rareChance}
-            aria-label="Rare drop chance, percent"
             aria-describedby="rare-chance-odds"
-            onChange={(e) => setDrafts((current) => ({ ...current, rare_chance: e.target.value }))}
-            className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-border accent-rose"
+            onChange={(e) => edit("rare_chance", e.target.value)}
+            className="h-11 w-full cursor-pointer accent-primary"
           />
-          <p id="rare-chance-odds" className="text-xs text-muted-foreground">
-            {oddsBlurb(rareChance)}
+          <p id="rare-chance-odds" className="text-sm text-muted-foreground">
+            {oddsBlurb(rareChance)} New odds count from her next page load.
           </p>
         </div>
       </div>
+
+      <SaveBar unsaved={changed.length > 0} saving={saving} onSave={() => void handleSave()} onDiscard={() => setDrafts({})} />
     </div>
   );
 };

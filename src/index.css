@@ -746,6 +746,11 @@
     min-height: 44px;
   }
 
+  /* A Save bar sits at the bottom of the admin forms; toasts go above it. */
+  body[data-bottom-bar] [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: 5.5rem !important;
+  }
+
   .font-script {
     font-family: var(--font-script);
   }

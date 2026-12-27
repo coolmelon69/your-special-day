@@ -16,8 +16,8 @@ export const ADMIN_SECTIONS = [
   { id: "gifts", label: "Gifts", hint: "Printed cards to hide", group: "day" },
   { id: "shop", label: "Shop", hint: "Items, prices and coin rewards", group: "day" },
   { id: "wrapped", label: "Wrapped", hint: "The words on the slides", group: "keepsakes" },
+  { id: "home", label: "Home page", hint: "The words you both see first", group: "pair" },
   { id: "partner", label: "Partner and coins", hint: "Link, teams, coins, start over", group: "pair" },
-  { id: "home", label: "Home page", hint: "Words at the top of the main page", group: "site" },
   { id: "trainer", label: "Trainer ranks", hint: "XP and where each rank starts", group: "site" },
   { id: "site", label: "Site settings", hint: "Site lock and trainer card", group: "site" },
 ] as const satisfies readonly { id: string; label: string; hint: string; group: AdminGroupId }[];

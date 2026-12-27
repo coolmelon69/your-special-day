@@ -835,24 +835,19 @@ const CASES: Record<string, CopyCase[]> = {
   ],
   "Admin panel": [
     {
-      file: "src/components/admin/AdminSettings.tsx",
-      before: "Custom stamps and coupons are automatically shown together with default items. They appear after the default items in the list.",
-      after: "Custom stamps and coupons show up in the same list as the default ones, after them.",
-    },
-    {
-      file: "src/components/admin/AdminSettings.tsx",
+      file: "src/components/admin/SiteSettings.tsx",
       before: "When off, the site is public for everyone — the /cafes pages stay public either way.",
-      after: "When off, anyone can see the site. The /cafes pages stay public either way.",
+      after: "Visitors need a password to see the site. The cafe pages stay public either way.",
     },
     {
-      file: "src/components/admin/AdminSettings.tsx",
+      file: "src/components/admin/PartnerSettings.tsx",
       before: "The shop budget is deliberately tight. Use this if a rare-item roll or a tight day locked her out of something that matters — one grant, up to 500 coins at a time.",
-      after: "The shop budget is tight on purpose. If a rare-item roll or a tight day locked her out of something that matters, you can grant up to 500 coins at a time.",
+      after: "You can't take them back from here.",
     },
     {
-      file: "src/components/admin/AdminSettings.tsx",
+      file: "src/components/admin/PartnerSettings.tsx",
       before: "No linked partner yet — link one in Partner link above.",
-      after: "No linked partner yet. Link one in Partner link above.",
+      after: "Link your partner first to give them coins.",
     },
     {
       file: "src/components/admin/CoinRewardsCard.tsx",
@@ -862,12 +857,12 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/admin/CoinRewardsCard.tsx",
       before: "What the day is worth, in coins. The payouts below pay once per thing — one per level tier, one per checkpoint photographed, one per stamp — so raising a number doesn't re-pay what's already been earned.",
-      after: "How many coins the day is worth. Each payout below is paid once per level tier, per checkpoint photographed or per stamp, so raising a number doesn't re-pay what's already been earned.",
+      after: "Raising a number doesn't pay again for what's already been earned.",
     },
     {
       file: "src/components/admin/CoinRewardsCard.tsx",
       before: "What a stamp with a place to travel to hands over when she checks in there. The database pays these; the odds below are rolled in her browser and take effect on her next page load.",
-      after: "What she gets for checking in at a stamp that has a location. The database pays these. The odds below are rolled in her browser and take effect on her next page load.",
+      after: "New odds count from her next page load.",
     },
     {
       file: "src/components/admin/CouponsManager.tsx",
@@ -877,17 +872,17 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/admin/CouponsManager.tsx",
       before: "Coin price (optional — blank means free)",
-      after: "Coin price (optional, blank means free)",
+      after: "Leave it empty to make the coupon free.",
     },
     {
       file: "src/components/admin/MysteryGiftsManager.tsx",
       before: "A printed card, a sealed coupon. First scan takes it — after that the card is spent, even if someone photographs it.",
-      after: "Each gift is a printed card with a sealed coupon. The first scan takes it, and after that the card is spent, even if someone photographs it.",
+      after: "Each one is a printed card. The first scan opens it, and after that the card is spent.",
     },
     {
       file: "src/components/admin/MysteryGiftsManager.tsx",
       before: "The coupons route prints in rose only — see",
-      after: "The coupons route prints in rose only. See",
+      after: "Kept for the record. Cards print in rose.",
     },
     {
       file: "src/components/admin/MysteryGiftsManager.tsx",
@@ -897,7 +892,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/admin/PartnerLink.tsx",
       before: "Could not copy the code — select and copy it manually.",
-      after: "Could not copy the code. Select it and copy it yourself.",
+      after: "Couldn't copy the code. Select it and copy it yourself.",
     },
     {
       file: "src/components/admin/PartnerLink.tsx",
@@ -907,12 +902,12 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/admin/PartnerLink.tsx",
       before: "Linking joins your accounts into one shared adventure. Whoever redeems your code joins your journey — your stamps,",
-      after: "Linking joins your two accounts. Whoever redeems your code joins your journey. Your stamps,",
+      after: "Whoever types it in joins your day. Your stamps, coupons and photos become theirs too,",
     },
     {
       file: "src/components/admin/PartnerLink.tsx",
       before: "Shared from here on — stamps, coupons, photos and the timeline are one journey now.",
-      after: "You share stamps, coupons, photos and the timeline from here on.",
+      after: "You share stamps, coupons, photos and the timeline.",
     },
     {
       file: "src/components/admin/PartnerLink.tsx",
@@ -937,22 +932,22 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/admin/ShopManager.tsx",
       before: "What each item costs, how many are left to sell, and the promise it's redeemed for. Price decides which shelf it sits on, and a shelf is what a level unlocks. The eye takes an item out of the shop entirely — hidden isn't sold out, and a hidden coupon can't be spent from the bag either.",
-      after: "Set what each item costs, how many are left to sell and the promise it's redeemed for. The price decides which shelf an item sits on, and levels unlock shelves. The eye takes an item out of the shop completely. Hidden isn't the same as sold out, and a hidden coupon can't be spent from the bag either.",
+      after: "Off sale. A coupon she already has for it can't be spent either.",
     },
     {
       file: "src/components/admin/ShopManager.tsx",
       before: "stock — leave empty for unlimited",
-      after: "stock (leave empty for unlimited)",
+      after: "Stock is a whole number, or empty for unlimited.",
     },
     {
       file: "src/components/admin/ShopManager.tsx",
       before: "Hidden — tap to show",
-      after: "Hidden. Tap to show",
+      after: "is for sale again",
     },
     {
       file: "src/components/admin/ShopManager.tsx",
       before: "Showing — tap to hide",
-      after: "Showing. Tap to hide",
+      after: "is off sale",
     },
     {
       file: "src/components/admin/ShopManager.tsx",
@@ -962,27 +957,22 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/admin/StampsManager.tsx",
       before: "Hiding takes a stamp out of the journey and gives it back untouched when you show it again",
-      after: "Hiding takes a stamp out of the journey, and it comes back untouched when you show it again",
+      after: "is showing again",
     },
     {
       file: "src/components/admin/StampsManager.tsx",
       before: "` — ${hiddenCount} hidden right now`",
-      after: "` (${hiddenCount} hidden right now)`",
+      after: "countLine(",
     },
     {
       file: "src/components/admin/StampsManager.tsx",
       before: "sets what checking that stamp in is worth — both partners earn it.",
-      after: "sets what checking that stamp in is worth, and both partners earn it.",
+      after: "XP for both of you",
     },
     {
       file: "src/components/admin/StampsManager.tsx",
       before: "Wake up to your favorite breakfast...",
       after: "Your favorite breakfast...",
-    },
-    {
-      file: "src/components/admin/TeamControl.tsx",
-      before: "Picked once during setup and locked on the card itself. Change one here if it was a mis-tap — it recolours that trainer's whole card.",
-      after: "Each trainer picks a team once during setup, and the card locks it. If it was a mis-tap, change it here. It recolours that trainer's whole card.",
     },
     {
       file: "src/components/admin/TeamControl.tsx",
@@ -997,12 +987,12 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/admin/TrainerLevelsManager.tsx",
       before: "default — override per stamp in Stamps",
-      after: "default, override per stamp in Stamps",
+      after: "Unless a stop has its own number",
     },
     {
       file: "src/components/admin/TrainerLevelsManager.tsx",
       before: "Preview — your progress",
-      after: "Preview: your progress",
+      after: "Where you are now",
     },
     {
       file: "src/components/admin/WrappedSlidesManager.tsx",
@@ -1022,7 +1012,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/admin/WrappedTemplateEditor.tsx",
       before: "Heading — the emphasis part renders in rose italic",
-      after: "Heading (the emphasis part shows in rose italic)",
+      after: "Heading, the part in pink",
     },
     {
       file: "src/pages/PrintGiftsPage.tsx",

@@ -3,6 +3,10 @@ import { Link } from "react-router-dom";
 import { AlertCircle, Check } from "lucide-react";
 import { Eyebrow } from "@/components/editorial";
 import HeroHeading from "@/components/HeroHeading";
+import { useUnsaved } from "@/components/admin/kit/AdminProvider";
+import { SectionHead } from "@/components/admin/kit/Parts";
+import { hintCls, inputCls, primaryBtn, quietBtn } from "@/components/admin/kit/styles";
+import { useAdventure } from "@/contexts/AdventureContext";
 import { supabase } from "@/utils/supabaseClient";
 import {
   HERO_DEFAULTS,
@@ -18,7 +22,7 @@ import {
 } from "@/utils/heroCopy";
 
 type Field = keyof HeroCopy;
-type Status = "idle" | "saving" | "saved" | "not-owner" | "not-set-up" | "failed";
+type Status = "idle" | "saving" | "saved" | "not-allowed" | "signed-out" | "not-set-up" | "failed";
 
 const FIELDS: { id: Field; label: string; hint?: string; rows?: number }[] = [
   { id: "eyebrow", label: "Small line on top", hint: "Leave empty to hide it." },
@@ -28,21 +32,18 @@ const FIELDS: { id: Field; label: string; hint?: string; rows?: number }[] = [
 ];
 
 const ERRORS: Partial<Record<Status, string>> = {
-  "not-owner": "Only the site owner can change this. Sign in with the owner's account and try again.",
+  "not-allowed": "Only the one who set up your couple can change this.",
+  "signed-out": "You're signed out. Sign in and try again.",
   "not-set-up": "This isn't switched on in the database yet, so nothing was saved.",
   failed: "Couldn't save. Your words are still here. Check your connection and try again.",
 };
 
-/* 16px text so iPhones don't zoom in on tap. */
-const INPUT =
-  "w-full rounded-[10px] border border-border bg-background px-3 py-2.5 text-base text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40";
-const LINK = "min-h-11 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground";
-
 const same = (a: HeroCopy, b: HeroCopy) => FIELDS.every(({ id }) => a[id] === b[id]);
 
-/** Admin → Home page: the words at the top of the main page. */
+/** Admin → Home page: the words at the top of this couple's main page. */
 const HomePageEditor = () => {
-  /** What visitors see now. Null until it has loaded. */
+  const { user } = useAdventure();
+  /** What the main page shows now. Null until it has loaded. */
   const [live, setLive] = useState<HeroCopy | null>(null);
   const [draft, setDraft] = useState<HeroCopy>(HERO_DEFAULTS);
   const [loadError, setLoadError] = useState<"not-set-up" | "failed" | null>(null);
@@ -75,21 +76,18 @@ const HomePageEditor = () => {
   const save = async () => {
     if (!cleaned.ok || !changed) return;
     setStatus("saving");
-    const result = await saveHeroCopy(supabase, cleaned.value);
+    const result = await saveHeroCopy(supabase, user?.id ?? null, cleaned.value);
     if (result.ok === false) return setStatus(result.reason);
     // This device shows the new words on the very next visit to the main page.
-    writeCachedHero(localStorage, cleaned.value);
+    if (user) writeCachedHero(localStorage, user.id, cleaned.value);
     setLive(shown);
     setDraft(shown);
     setStatus("saved");
   };
 
-  const intro = (
-    <div>
-      <h2 className="font-serif text-2xl font-bold text-foreground">Home page</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Change the words at the top of your main page.</p>
-    </div>
-  );
+  useUnsaved("page", changed);
+
+  const intro = <SectionHead title="Home page" sub="The words at the top of your main page. Only the two of you see them." />;
 
   if (!live) {
     return (
@@ -103,7 +101,7 @@ const HomePageEditor = () => {
           ) : (
             <p>
               Couldn't load your words.{" "}
-              <button type="button" onClick={() => void load()} className={LINK}>
+              <button type="button" onClick={() => void load()} className={quietBtn}>
                 Try again
               </button>
             </p>
@@ -126,7 +124,7 @@ const HomePageEditor = () => {
           <p className="mt-3 break-words text-sm leading-relaxed text-muted-foreground">{shown.intro}</p>
         )}
       </section>
-      <p className="!mt-2 break-words text-xs text-muted-foreground">Browser tab: {heroPageTitle(shown)}</p>
+      <p className="!mt-2 break-words text-sm text-muted-foreground">Browser tab: {heroPageTitle(shown)}</p>
 
       <form
         className="space-y-5"
@@ -143,7 +141,7 @@ const HomePageEditor = () => {
             maxLength: HERO_LIMITS[id],
             disabled: status === "saving",
             "aria-describedby": hint ? `hero-${id}-hint` : undefined,
-            className: INPUT,
+            className: inputCls,
           };
           return (
             <div key={id} className="space-y-1.5">
@@ -156,7 +154,7 @@ const HomePageEditor = () => {
                 <input {...props} type="text" onChange={(e) => edit({ [id]: e.target.value })} />
               )}
               {hint && (
-                <p id={`hero-${id}-hint`} className="text-xs text-muted-foreground">
+                <p id={`hero-${id}-hint`} className={hintCls}>
                   {missing ? `“${draft.pink.trim()}” isn't in your headline, so nothing will be pink.` : hint}
                 </p>
               )}
@@ -174,12 +172,12 @@ const HomePageEditor = () => {
             <p className="flex flex-wrap items-center gap-x-2 text-foreground">
               <Check className="h-4 w-4 text-primary" />
               Saved. Your main page is updated.
-              <Link to="/" className="underline underline-offset-4">
+              <Link to="/" className="inline-flex min-h-11 items-center underline underline-offset-4">
                 View main page
               </Link>
             </p>
           ) : changed && status !== "saving" ? (
-            <p className="text-muted-foreground">Not saved yet. Visitors still see the old words.</p>
+            <p className="text-muted-foreground">Not saved yet. Your main page still has the old words.</p>
           ) : null}
         </div>
 
@@ -187,7 +185,7 @@ const HomePageEditor = () => {
           <button
             type="submit"
             disabled={!changed || !cleaned.ok || status === "saving"}
-            className="min-h-11 w-full rounded-[10px] bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground transition hover:brightness-95 disabled:opacity-50 sm:w-auto"
+            className={`${primaryBtn} w-full sm:w-auto sm:px-8`}
           >
             {status === "saving" ? "Saving…" : "Save"}
           </button>
@@ -196,7 +194,7 @@ const HomePageEditor = () => {
               type="button"
               onClick={() => edit(HERO_DEFAULTS)}
               disabled={status === "saving"}
-              className={LINK}
+              className={quietBtn}
             >
               Use the original words
             </button>

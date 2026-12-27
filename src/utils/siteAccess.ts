@@ -35,6 +35,16 @@ export const siteGateView = (
 };
 
 /**
+ * Pages anyone can open whatever the site lock says, signed in or not: the
+ * privacy policy, and deleting your own account. Exact matches only, so
+ * nothing private sits under them by accident.
+ */
+const ALWAYS_OPEN_PATHS = ["/privacy", "/delete-account"];
+
+export const isAlwaysOpenPath = (pathname: string): boolean =>
+  ALWAYS_OPEN_PATHS.includes(pathname.replace(/\/$/, ""));
+
+/**
  * The auth app_metadata role that marks the site owner, the only account
  * allowed to switch the site lock and trainer card (critical issue #2).
  * app_metadata can be set only from the Supabase dashboard or service role,
@@ -54,7 +64,7 @@ export const isSiteOwnerMetadata = (appMetadata: unknown): boolean =>
  * lock and the trainer card switch). Every other tab edits the
  * signed-in couple's own data, so their setter keeps it.
  */
-export const SITE_OWNER_ONLY_TABS: readonly string[] = ["trainer", "home", "site"];
+export const SITE_OWNER_ONLY_TABS: readonly string[] = ["trainer", "site"];
 
 /** The admin tabs to show, in their order. */
 export const visibleAdminTabs = <T extends string>(tabs: readonly T[], siteOwner: boolean): T[] =>
