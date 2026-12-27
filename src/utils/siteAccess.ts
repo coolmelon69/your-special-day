@@ -26,7 +26,10 @@ export const siteGateView = (
   siteLockEnabled: boolean | null,
   passwordLocked: boolean
 ): SiteGateView => {
-  // Same rule App.tsx uses today: an unknown toggle counts as locked.
-  const locked = (siteLockEnabled ?? true) && passwordLocked;
-  return locked ? "lockscreen" : "site";
+  // Unlocked session or public page: nothing to wait for.
+  if (!passwordLocked) return "site";
+  // Toggle still loading: show neither the password screen (it would flash
+  // and vanish when the lock is off) nor the site (the lock might be on).
+  if (siteLockEnabled === null) return "loading";
+  return siteLockEnabled ? "lockscreen" : "site";
 };
