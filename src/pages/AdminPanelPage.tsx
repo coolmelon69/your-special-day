@@ -116,7 +116,7 @@ const AdminPanelPage = () => {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
               >
-                {activeTab === "home" && siteOwner && <HomePageEditor />}
+                {activeTab === "home" && <HomePageEditor />}
                 {activeTab === "stamps" && <DatePlansManager />}
                 {activeTab === "coupons" && <CouponsManager />}
                 {activeTab === "gifts" && <MysteryGiftsManager />}

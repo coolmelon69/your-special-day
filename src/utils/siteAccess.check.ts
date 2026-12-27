@@ -51,10 +51,10 @@ console.log("siteAccess.check.ts: site owner assertions passed");
 import { SITE_OWNER_ONLY_TABS, visibleAdminTabs, canEditSiteWide } from "./siteAccess.ts";
 
 const ALL_TABS = ["stamps", "coupons", "gifts", "shop", "wrapped", "trainer", "settings"];
-// "home" is the main page's header from the editable-home-header branch,
-// stored in global_admin_settings, so it is whole-site too.
-assert.deepEqual([...SITE_OWNER_ONLY_TABS], ["trainer", "home"]);
-assert.deepEqual(visibleAdminTabs(["home", "stamps", "trainer"], false), ["stamps"]);
+// "home" is the main page's header: each couple's own words
+// (couple_hero_copy), so every couple's setter sees it (his ask, Dec 27).
+assert.deepEqual([...SITE_OWNER_ONLY_TABS], ["trainer"]);
+assert.deepEqual(visibleAdminTabs(["home", "stamps", "trainer"], false), ["home", "stamps"]);
 assert.deepEqual(visibleAdminTabs(ALL_TABS, true), ALL_TABS);
 assert.deepEqual(
   visibleAdminTabs(ALL_TABS, false),

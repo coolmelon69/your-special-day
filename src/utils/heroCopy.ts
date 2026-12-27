@@ -1,8 +1,10 @@
 /**
  * The words at the top of the main page, editable in Admin → Home page.
  *
- * Stored as `global_admin_settings.hero_copy` (null = the original words
- * below). Everyone can read it; only the pair owner can change it.
+ * Each couple has its own, in `couple_hero_copy` (null or no row = the
+ * original words below). Whoever set up the couple writes it and both of them
+ * read it. No other couple is affected, and signed-out visitors see the
+ * original words.
  *
  * Deliberately free of imports so `heroCopy.check.ts` runs under plain node.
  */
@@ -132,24 +134,24 @@ const DEFAULT_DESCRIPTION =
 export const heroDescription = (copy: HeroCopy): string =>
   isOriginal(copy) ? DEFAULT_DESCRIPTION : copy.intro || copy.heading;
 
-/* ── remembered on this device, so old words never flash first ──────────── */
+/* ── remembered per account on this device, so old words never flash first ─ */
 
-const CACHE_KEY = "home-hero-copy";
+const cacheKey = (userId: string): string => `home-hero-copy:${userId}`;
 type Storage = { getItem(key: string): string | null; setItem(key: string, value: string): void };
 
-/** The words this device saw last, or null if it has never loaded them. */
-export const readCachedHero = (storage: Storage): HeroCopy | null => {
+/** The words this account saw last here, or null if it has never loaded them. */
+export const readCachedHero = (storage: Storage, userId: string): HeroCopy | null => {
   try {
-    const raw = storage.getItem(CACHE_KEY);
+    const raw = storage.getItem(cacheKey(userId));
     return raw ? resolveHeroCopy(JSON.parse(raw).saved) : null;
   } catch {
     return null;
   }
 };
 
-export const writeCachedHero = (storage: Storage, saved: unknown): void => {
+export const writeCachedHero = (storage: Storage, userId: string, saved: unknown): void => {
   try {
-    storage.setItem(CACHE_KEY, JSON.stringify({ saved: saved ?? null }));
+    storage.setItem(cacheKey(userId), JSON.stringify({ saved: saved ?? null }));
   } catch {
     // Storage blocked or full: the page still works, it just loads each time.
   }
@@ -162,16 +164,20 @@ type HeroDb = {
   // The Supabase client, passed in so this file stays import-free.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   from(table: string): any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  rpc(fn: string): any;
 };
 
 export type HeroLoad =
   | { ok: true; saved: unknown }
   | { ok: false; reason: "not-set-up" | "failed" };
-export type HeroSave = { ok: true } | { ok: false; reason: "not-set-up" | "not-owner" | "failed" };
+export type HeroSave =
+  | { ok: true }
+  | { ok: false; reason: "not-set-up" | "not-allowed" | "signed-out" | "failed" };
 
 const TIMEOUT_MS = 10_000;
-/** Postgres / PostgREST codes for "the hero_copy column isn't there yet". */
-const NOT_SET_UP = ["42703", "PGRST204", "PGRST205"];
+/** Postgres / PostgREST codes for "the table or function isn't there yet". */
+const NOT_SET_UP = ["42P01", "42883", "PGRST202", "PGRST205"];
 
 const withTimeout = async (query: PromiseLike<Reply>, ms: number): Promise<Reply | null> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -189,45 +195,42 @@ const withTimeout = async (query: PromiseLike<Reply>, ms: number): Promise<Reply
   }
 };
 
+/** The signed-in account's header. The server picks whose words those are. */
 export const loadHeroCopy = async (db: HeroDb | null, ms = TIMEOUT_MS): Promise<HeroLoad> => {
   if (!db) return { ok: false, reason: "failed" };
-  const reply = await withTimeout(
-    db.from("global_admin_settings").select("hero_copy").eq("id", "global"),
-    ms
-  );
+  const reply = await withTimeout(db.rpc("my_hero_copy"), ms);
   if (!reply) return { ok: false, reason: "failed" };
   if (reply.error) {
     return { ok: false, reason: NOT_SET_UP.includes(reply.error.code ?? "") ? "not-set-up" : "failed" };
   }
-  const row = (reply.data as { hero_copy: unknown }[] | null)?.[0];
-  return { ok: true, saved: row?.hero_copy ?? null };
+  return { ok: true, saved: reply.data ?? null };
 };
 
-/**
- * Writes only the header words. Never goes through `updateAdminSettings`,
- * which resends the site lock and the other switches from this device.
- */
+/** Saves the header for the couple `userId` set up, and for nobody else. */
 export const saveHeroCopy = async (
   db: HeroDb | null,
+  userId: string | null,
   value: HeroCopy | null,
   ms = TIMEOUT_MS
 ): Promise<HeroSave> => {
+  if (!userId) return { ok: false, reason: "signed-out" };
   if (!db) return { ok: false, reason: "failed" };
   const reply = await withTimeout(
     db
-      .from("global_admin_settings")
-      .update({ hero_copy: value, updated_at: new Date().toISOString() })
-      .eq("id", "global")
-      .select("hero_copy"),
+      .from("couple_hero_copy")
+      .upsert(
+        { owner_id: userId, content: value, updated_at: new Date().toISOString() },
+        { onConflict: "owner_id" }
+      )
+      .select("owner_id"),
     ms
   );
   if (!reply) return { ok: false, reason: "failed" };
   if (reply.error) {
     const code = reply.error.code ?? "";
-    if (code === "42501") return { ok: false, reason: "not-owner" };
+    if (code === "42501") return { ok: false, reason: "not-allowed" };
     return { ok: false, reason: NOT_SET_UP.includes(code) ? "not-set-up" : "failed" };
   }
-  // The security rules refuse a write by matching no rows, without an error.
-  if (!(reply.data as unknown[] | null)?.length) return { ok: false, reason: "not-owner" };
+  if (!(reply.data as unknown[] | null)?.length) return { ok: false, reason: "not-allowed" };
   return { ok: true };
 };
