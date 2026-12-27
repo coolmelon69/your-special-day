@@ -13,3 +13,20 @@ export const hasSiteAccess = (
   siteLockEnabled: boolean,
   unlocked: boolean
 ): boolean => !siteLockEnabled || unlocked;
+
+/** What the site gate shows: a neutral splash, the password screen, or the site. */
+export type SiteGateView = "loading" | "lockscreen" | "site";
+
+/**
+ * The gate's one decision. `siteLockEnabled` is the admin toggle as loaded
+ * from Supabase, or `null` while that load is still in flight.
+ * `passwordLocked` is true on a private page this session hasn't unlocked.
+ */
+export const siteGateView = (
+  siteLockEnabled: boolean | null,
+  passwordLocked: boolean
+): SiteGateView => {
+  // Same rule App.tsx uses today: an unknown toggle counts as locked.
+  const locked = (siteLockEnabled ?? true) && passwordLocked;
+  return locked ? "lockscreen" : "site";
+};
