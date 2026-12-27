@@ -43,7 +43,10 @@ create table public.custom_wrapped_slides (id text primary key, user_id uuid not
 create table public.date_plans (row_id uuid primary key default gen_random_uuid(), id text not null, user_id uuid not null references auth.users(id) on delete cascade, couple_id uuid, name text not null, plan_date date, stop_order text[] not null default '{}', disabled_defaults text[] not null default '{}', excluded_stops text[] not null default '{}', archived boolean not null default false, is_live boolean not null default false, copied_from text, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
 create unique index date_plans_user_id_id_key on date_plans (user_id, id);
 create unique index date_plans_couple_id_id_key on date_plans (couple_id, id);
-create table public.diary_entries (id uuid primary key default gen_random_uuid(), user_id uuid not null default auth.uid() references auth.users(id) on delete cascade, couple_id uuid references couples(id), entry_date date not null default current_date, title text, body text not null, mood text, photos text[] not null default '{}', created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table public.diary_entries (id uuid primary key default gen_random_uuid(), user_id uuid not null default auth.uid() references auth.users(id) on delete cascade, couple_id uuid references couples(id), entry_date date not null default current_date, title text, body text not null, mood text, photos text[] not null default '{}', design text, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+-- Same tables as sql/diary-postcards/2026-12-27-diary-postcards.sql.
+create table public.postcard_designs (id uuid primary key default gen_random_uuid(), created_by uuid not null references auth.users(id) on delete cascade, name text not null, shared boolean not null default false, width integer not null, height integer not null, front_path text, back_path text, layout jsonb not null default '{}', created_at timestamptz not null default now(), retired_at timestamptz, check (front_path is not null or back_path is not null), check ((front_path is null or split_part(front_path, '/', 1) = created_by::text) and (back_path is null or split_part(back_path, '/', 1) = created_by::text)));
+create table public.postcard_hidden (user_id uuid not null references auth.users(id) on delete cascade, design text not null, created_at timestamptz not null default now(), primary key (user_id, design));
 create table public.diary_reactions (entry_id uuid not null references diary_entries(id) on delete cascade, user_id uuid not null default auth.uid() references auth.users(id) on delete cascade, emoji text not null, created_at timestamptz not null default now(), primary key (entry_id, user_id));
 create table public.mystery_gifts (id uuid primary key default gen_random_uuid(), code text not null unique, payload jsonb not null, note text, created_by uuid not null constraint mystery_gifts_created_by_fkey references auth.users(id) on delete cascade, created_at timestamptz not null default now(), claimed_by uuid references auth.users(id) on delete set null, claimed_at timestamptz, print_hero text, print_mark text);
 create table public.push_events (kind text not null, ref_id uuid not null, created_at timestamptz not null default now(), primary key (kind, ref_id));
@@ -103,6 +106,14 @@ insert into cafe_places (category_id, name, note, photo_url, rating_him, user_id
   select ('00000000-0000-4000-8000-' || right(id::text, 12))::uuid, 'Cafe by ' || name, 'note by ' || name, id || '/cafe/1.jpg', 4.5, id, pair_of(id) from people;
 insert into diary_entries (id, user_id, couple_id, body, photos)
   select ('11111111-0000-4000-8000-' || right(id::text, 12))::uuid, id, pair_of(id), 'Entry by ' || name, array[id || '/diary/x/0.jpg'] from people;
+-- A card each. a's has both sides, everyone else's just the writing side.
+insert into postcard_designs (id, created_by, name, width, height, front_path, back_path)
+  select ('33333333-0000-4000-8000-' || right(id::text, 12))::uuid, id, 'Card by ' || name, 900, 600, case when name = 'a' then id || '/k/front.jpg' end, id || '/k/back.jpg' from people;
+-- b and a each sent an entry in the other's card.
+update diary_entries set design = '33333333-0000-4000-8000-aaaaaaaaaaaa' where user_id = who('b');
+update diary_entries set design = '33333333-0000-4000-8000-bbbbbbbbbbbb' where user_id = who('a');
+-- a switched two built-in cards off, one of which b had switched off too.
+insert into postcard_hidden (user_id, design) values (who('a'), 'seaside'), (who('a'), 'airmail'), (who('b'), 'airmail'), (who('c'), 'seaside');
 insert into push_events (kind, ref_id) select 'diary_entry', id from diary_entries;
 insert into push_subscriptions (user_id, endpoint, p256dh, auth) select id, 'https://push.example/' || name, 'k', 'a' from people;
 insert into ai_usage (user_id, day, count) select id, '2026-01-01', 3 from people;

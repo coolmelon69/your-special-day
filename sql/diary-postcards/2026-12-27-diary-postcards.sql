@@ -14,8 +14,10 @@
 --   * shared = true offers it to every couple. Only is_site_owner() can do
 --     that, never is_pair_owner(): any account that makes an invite passes that.
 --   * Files sit in their own private bucket, opened by one-hour signed links.
---   * Designs are retired, not deleted, so entries sent in one keep it. They
---     go with the account that made them; entries then show as a plain page.
+--   * Designs are retired, not deleted, so entries sent in one keep it. When
+--     their maker deletes their account the partner gets them
+--     (sql/2026-12-27-account-deletion.sql, run again after this file).
+--     With no partner they go too.
 
 begin;
 
