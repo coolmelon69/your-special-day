@@ -1,5 +1,5 @@
 import { Helmet } from "react-helmet-async";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { House, Settings, CheckSquare, Gift, IdCard, LogOut, Shield, Sparkles, Store, PackageOpen } from "lucide-react";
@@ -15,11 +15,25 @@ import WrappedSlidesManager from "@/components/admin/WrappedSlidesManager";
 import WrappedTemplateEditor from "@/components/admin/WrappedTemplateEditor";
 import { DisplayHeading } from "@/components/editorial";
 import { logout } from "@/utils/adminAuth";
+import { isSiteOwner } from "@/utils/couples";
+import { visibleAdminTabs } from "@/utils/siteAccess";
 
 type Tab = "home" | "stamps" | "coupons" | "gifts" | "shop" | "wrapped" | "trainer" | "settings";
 
 const AdminPanelPage = () => {
   const [activeTab, setActiveTab] = useState<Tab>("stamps");
+  // Whole-site tabs (Trainer) show only for the site owner; every other tab
+  // is the couple's own. False until checked, so nothing flashes.
+  const [siteOwner, setSiteOwner] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    isSiteOwner().then((owner) => {
+      if (!cancelled) setSiteOwner(owner);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -27,7 +41,7 @@ const AdminPanelPage = () => {
     navigate("/admin/login", { replace: true });
   };
 
-  const tabs: { id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  const allTabs: { id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: "home", label: "Home page", icon: House },
     { id: "stamps", label: "Stamps", icon: CheckSquare },
     { id: "coupons", label: "Coupons", icon: Gift },
@@ -37,6 +51,8 @@ const AdminPanelPage = () => {
     { id: "trainer", label: "Trainer", icon: IdCard },
     { id: "settings", label: "Settings", icon: Settings },
   ];
+  const shownIds = visibleAdminTabs(allTabs.map((t) => t.id), siteOwner);
+  const tabs = allTabs.filter((t) => shownIds.includes(t.id));
 
   return (
     <ProtectedRoute>
@@ -100,7 +116,7 @@ const AdminPanelPage = () => {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
               >
-                {activeTab === "home" && <HomePageEditor />}
+                {activeTab === "home" && siteOwner && <HomePageEditor />}
                 {activeTab === "stamps" && <DatePlansManager />}
                 {activeTab === "coupons" && <CouponsManager />}
                 {activeTab === "gifts" && <MysteryGiftsManager />}
@@ -113,7 +129,7 @@ const AdminPanelPage = () => {
                     </div>
                   </div>
                 )}
-                {activeTab === "trainer" && <TrainerLevelsManager />}
+                {activeTab === "trainer" && siteOwner && <TrainerLevelsManager />}
                 {activeTab === "settings" && <AdminSettings />}
               </motion.div>
             </AnimatePresence>

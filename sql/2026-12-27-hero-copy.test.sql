@@ -29,10 +29,12 @@ select 'signed-out visitors can read it',
                 and cmd = 'SELECT' and qual = 'true'
             ) then 'pass' else 'FAIL' end
 union all
-select 'every write still needs is_pair_owner()',
+-- Dec 27: writes moved from any pair owner to the one site owner
+-- (sql/2026-12-19-site-lock-owner.sql), which is stricter.
+select 'every write needs is_site_owner()',
        case when not exists (
               select 1 from pg_policies
               where schemaname = 'public' and tablename = 'global_admin_settings'
                 and cmd <> 'SELECT'
-                and coalesce(qual, '') || coalesce(with_check, '') not like '%is_pair_owner%'
+                and coalesce(qual, '') || coalesce(with_check, '') not like '%is_site_owner%'
             ) then 'pass' else 'FAIL' end;
