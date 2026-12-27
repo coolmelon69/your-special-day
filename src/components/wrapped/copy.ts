@@ -11,7 +11,7 @@ export const INTRO = {
   headingBefore: "Ready to review ",
   headingEmphasis: "our 2025",
   hint: "Tap right to turn the page",
-  mockHint: "Nothing collected yet — here's a preview",
+  mockHint: "Nothing collected yet, so here's a preview",
 } as const;
 
 /**

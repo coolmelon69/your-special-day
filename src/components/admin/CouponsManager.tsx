@@ -637,7 +637,7 @@ const CouponsManager = () => {
         </motion.button>
       </div>
       <p className="text-sm text-muted-foreground mb-5 flex items-center gap-2 flex-wrap">
-        <span>Drag to reorder. Hiding takes a coupon out of her book — even one she already unlocked — and gives it back untouched when you show it again.</span>
+        <span>Drag to reorder. Hiding takes a coupon out of her book, even one she already unlocked. Show it again and it comes back untouched.</span>
         {hiddenCount > 0 && (
           <span className="inline-flex items-center gap-2 text-muted-foreground">
             <EyeOff className="w-4 h-4" />
@@ -847,7 +847,7 @@ const CouponsManager = () => {
                   <label className={labelCls}>
                     <span className="inline-flex items-center gap-2">
                       <Coins className="w-4 h-4" />
-                      Coin price (optional — blank means free)
+                      Coin price (optional, blank means free)
                     </span>
                   </label>
                   <input

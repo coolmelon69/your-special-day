@@ -41,7 +41,7 @@ const db = () => {
 const cafeScope = async (): Promise<Scope> => {
   const scope = await currentScope();
   if (!scope) {
-    throw new Error("Sign in first — the café lists are tied to your account.");
+    throw new Error("Sign in first. The café lists are tied to your account.");
   }
   return scope;
 };
@@ -110,7 +110,7 @@ export const useCafePlaces = (categoryId: string | undefined) => {
  */
 const writeError = (message: string): Error =>
   /row-level security/i.test(message)
-    ? new Error("Sign in first — only signed-in accounts can change the lists.")
+    ? new Error("Sign in first. Only signed-in accounts can change the lists.")
     : new Error(message);
 
 export const useCreateCategory = () => {

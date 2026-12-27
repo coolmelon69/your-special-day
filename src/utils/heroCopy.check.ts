@@ -30,19 +30,19 @@ const kinds = (heading: string, pink: string) =>
 assert.deepEqual(resolveHeroCopy(null), HERO_DEFAULTS);
 assert.deepEqual(resolveHeroCopy(undefined), HERO_DEFAULTS);
 assert.equal(HERO_DEFAULTS.eyebrow, "Today's issue");
-assert.equal(HERO_DEFAULTS.heading, "Happy birthday, Mochi. One whole day, kept in one place.");
+assert.equal(HERO_DEFAULTS.heading, "Happy birthday, Mochi. Your whole day is in one place.");
 assert.deepEqual(kinds(HERO_DEFAULTS.heading, HERO_DEFAULTS.pink), [
   "plain:Happy birthday, ",
   "pink:Mochi",
-  "plain:. One whole day, kept in one place",
+  "plain:. Your whole day is in one place",
   "dot:.",
 ]);
-assert.equal(heroPageTitle(HERO_DEFAULTS), "Happy birthday, Mochi — Your Special Day");
+assert.equal(heroPageTitle(HERO_DEFAULTS), "Happy birthday, Mochi - Your Special Day");
 
 // ── 2. Saved words replace the built-in ones ───────────────────────────────
 const saved = { eyebrow: "Year two", heading: "Happy anniversary, Mochi!", pink: "anniversary", intro: "Hi." };
 assert.deepEqual(resolveHeroCopy(saved), saved);
-assert.equal(heroPageTitle(resolveHeroCopy(saved)), "Happy anniversary, Mochi — Your Special Day");
+assert.equal(heroPageTitle(resolveHeroCopy(saved)), "Happy anniversary, Mochi - Your Special Day");
 
 // ── 3. Cleared on purpose hides a line; missing or broken falls back ───────
 assert.equal(resolveHeroCopy({ ...saved, eyebrow: "" }).eyebrow, "", "a cleared small line stays hidden");
@@ -88,10 +88,15 @@ const long = cleanHeroForSave(own({ heading: "x".repeat(500), intro: "y".repeat(
 assert.ok(long.ok && long.value && long.value.heading.length === 120 && long.value.intro.length === 300);
 
 // ── 7. Browser tab and description ─────────────────────────────────────────
-assert.equal(heroPageTitle(own({ heading: "Hello you" })), "Hello you — Your Special Day");
+assert.equal(heroPageTitle(own({ heading: "Hello you" })), "Hello you - Your Special Day");
 assert.ok(heroPageTitle(own({ heading: "word ".repeat(24).trim() })).length <= 80);
+assert.equal(
+  heroDescription(HERO_DEFAULTS),
+  "Mochi's whole day in one place: the itinerary, the photos and the coupons to cash in.",
+  "nothing saved: the description stays as it is today"
+);
 assert.equal(heroDescription(own({ intro: "Come in." })), "Come in.");
-assert.equal(heroDescription(own({ intro: "" })), HERO_DEFAULTS.intro);
+assert.equal(heroDescription(own({ heading: "Hello", intro: "" })), "Hello");
 
 // ── 8. Remembered on the device, so the old words never flash first ────────
 const box = new Map<string, string>();

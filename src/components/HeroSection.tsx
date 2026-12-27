@@ -142,7 +142,7 @@ const HeroSection = ({ copy }: HeroSectionProps) => {
             </motion.span>
           </EditorialFigure>
 
-          <figcaption className="figure-cap">Exhibit A — the general feeling</figcaption>
+          <figcaption className="figure-cap">Exhibit A: the general feeling</figcaption>
         </motion.figure>
       </div>
     </section>

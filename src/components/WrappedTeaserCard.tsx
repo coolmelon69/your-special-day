@@ -34,8 +34,8 @@ const WrappedTeaserCard = () => {
               <span className="dot-accent">.</span>
             </DisplayHeading>
             <p className="text-lg text-muted-foreground max-w-[44ch] mt-5">
-              Eleven little chapters of us — the turning point, the day it got official,
-              the days we've counted, and a promise or two. Press play.
+              Eleven little chapters about us: the turning point, the day it got official, the days
+              we've counted and a promise or two.
             </p>
 
             <div className="flex flex-wrap items-center gap-4 mt-8">

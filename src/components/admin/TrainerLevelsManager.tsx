@@ -23,7 +23,7 @@ const labelCls = "block font-mono text-[10px] uppercase tracking-wide text-muted
 
 const WEIGHT_FIELDS: { key: keyof TrainerCardConfig["weights"]; label: string; hint: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { key: "badge", label: "Per badge", hint: "café achievement", icon: Award },
-  { key: "stamp", label: "Per stamp", hint: "default — override per stamp in Stamps", icon: Stamp },
+  { key: "stamp", label: "Per stamp", hint: "default, override per stamp in Stamps", icon: Stamp },
   { key: "visit", label: "Per visit", hint: "café marked visited", icon: Coffee },
   { key: "rareItem", label: "Per rare item", hint: "rare checkpoint drop", icon: Sparkles },
 ];
@@ -218,7 +218,7 @@ const TrainerLevelsManager = () => {
       {/* Live preview against your own progress */}
       <section className="rounded-xl border border-border bg-muted/30 p-4">
         <h3 className="font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
-          Preview — your progress
+          Preview: your progress
         </h3>
         <p className="text-sm text-muted-foreground mt-1">
           {badges} badges · {stamps} stamps · {visits} visits · {rareItems} rare ={" "}

@@ -127,7 +127,7 @@ const PlaceSheet = ({
       const photoId = `${slugify(form.name) || "place"}-${Date.now()}`;
       const url = await uploadPhotoToStorage(dataURL, "cafes", photoId);
       if (!url) {
-        toast.error("Photo upload failed — you may need to sign in first");
+        toast.error("Photo upload failed. You may need to sign in first");
         return;
       }
       set("photo_url", url);

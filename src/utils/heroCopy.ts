@@ -20,10 +20,10 @@ export type HeroCopy = {
 
 export const HERO_DEFAULTS: HeroCopy = {
   eyebrow: "Today's issue",
-  heading: "Happy birthday, Mochi. One whole day, kept in one place.",
+  heading: "Happy birthday, Mochi. Your whole day is in one place.",
   pink: "Mochi",
   intro:
-    "Every stop we're making, every photo we take, every coupon you get to cash in. It all lives on this page, so start at the top and work your way down the day.",
+    "The stops we're making, the photos we take and the coupons you can cash in are all here. Start at the top and work your way down the day.",
 };
 
 export const HERO_LIMITS: Record<keyof HeroCopy, number> = {
@@ -34,6 +34,9 @@ export const HERO_LIMITS: Record<keyof HeroCopy, number> = {
 };
 
 const FIELDS = Object.keys(HERO_DEFAULTS) as (keyof HeroCopy)[];
+
+const isOriginal = (copy: HeroCopy): boolean =>
+  FIELDS.every((field) => copy[field] === HERO_DEFAULTS[field]);
 
 /** One line, no doubled or odd spaces. */
 const tidy = (text: string): string => text.normalize("NFC").replace(/\s+/gu, " ").trim();
@@ -60,8 +63,7 @@ export const cleanHeroForSave = (draft: HeroCopy): CleanHero => {
     value[field] = Array.from(tidy(draft[field])).slice(0, HERO_LIMITS[field]).join("").trim();
   }
   if (!value.heading) return { ok: false };
-  const original = FIELDS.every((field) => value[field] === HERO_DEFAULTS[field]);
-  return { ok: true, value: original ? null : value };
+  return { ok: true, value: isOriginal(value) ? null : value };
 };
 
 /* ── the headline ───────────────────────────────────────────────────────── */
@@ -120,10 +122,15 @@ export const heroPageTitle = (copy: HeroCopy): string => {
   const sentence = copy.heading.match(/^(.+?)[.!?…]+(?=\s|$)/u)?.[1] ?? copy.heading;
   const chars = Array.from(sentence);
   const short = chars.length > TITLE_LIMIT ? `${chars.slice(0, TITLE_LIMIT - 1).join("").trim()}…` : sentence;
-  return `${short} — ${SITE_NAME}`;
+  return `${short} - ${SITE_NAME}`;
 };
 
-export const heroDescription = (copy: HeroCopy): string => copy.intro || HERO_DEFAULTS.intro;
+const DEFAULT_DESCRIPTION =
+  "Mochi's whole day in one place: the itinerary, the photos and the coupons to cash in.";
+
+/** What search results and link previews say about the page. */
+export const heroDescription = (copy: HeroCopy): string =>
+  isOriginal(copy) ? DEFAULT_DESCRIPTION : copy.intro || copy.heading;
 
 /* ── remembered on this device, so old words never flash first ──────────── */
 

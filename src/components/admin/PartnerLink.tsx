@@ -87,7 +87,7 @@ const PartnerLink = () => {
       window.setTimeout(() => setCopied(false), 2000);
     } catch (error) {
       console.error("Error copying invite code:", error);
-      setActionError("Could not copy the code — select and copy it manually.");
+      setActionError("Could not copy the code. Select it and copy it yourself.");
     }
   };
 
@@ -97,7 +97,7 @@ const PartnerLink = () => {
     try {
       const ok = await unlinkCouple();
       if (!ok) {
-        setActionError("Could not unlink. Only the pair owner can — check you're signed in as them.");
+        setActionError("Could not unlink. Only the pair owner can, so check you're signed in as them.");
         return;
       }
       // Reload rather than refresh(): unlinking flips the scope of every
@@ -124,8 +124,8 @@ const PartnerLink = () => {
         <div>
           <p className="text-sm font-medium text-foreground">Partner link</p>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Linking joins your accounts into one shared adventure. Whoever redeems your code joins
-            your journey — your stamps, coupons and photos become theirs too, and anything they
+            Linking joins your two accounts. Whoever redeems your code joins your journey. Your
+            stamps, coupons and photos become theirs too, and anything they
             collected on their own is replaced.
           </p>
         </div>
@@ -227,8 +227,8 @@ const PartnerLink = () => {
             Linked
           </p>
           <p className="text-sm text-muted-foreground">
-            Paired on {formatLinkedDate(couple.linkedAt as string)}. Shared from here on — stamps,
-            coupons, photos and the timeline are one journey now.
+            Paired on {formatLinkedDate(couple.linkedAt as string)}. You share stamps, coupons,
+            photos and the timeline from here on.
           </p>
 
           {/* Testing control. Deliberately plain and last: unlinking is not part
@@ -257,8 +257,8 @@ const PartnerLink = () => {
                       </p>
                       <p>
                         They do get split by author, though: anything your partner made while linked
-                        goes with them, not with you. And their own progress from before you linked
-                        was already removed at link time — unlinking can't bring that back.
+                        goes with them, not with you. Their own progress from before you linked was
+                        already removed at link time, and unlinking can't bring that back.
                       </p>
                     </div>
                   </AlertDialogDescription>

@@ -172,7 +172,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
       <div className="rounded-[26px] border border-dashed border-border bg-card p-10 text-center">
         <Package className="mx-auto h-4 w-4 text-muted-foreground" aria-hidden />
         <p className="mt-3 font-sans text-sm text-muted-foreground">
-          Your bag fills as the day unfolds.
+          Your bag fills up as the day goes on.
         </p>
         <p className="mt-1 font-sans text-sm text-muted-foreground">
           Everything in it can be cashed in for something real.
@@ -220,7 +220,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
     if (ok) setFanfare(spent);
     else
       setError(
-        "That didn't go through — it may already have been spent on another device. Your coupon is still here; try again in a moment.",
+        "That didn't go through. It may already have been spent on another device. Your coupon is still here, so try again in a moment.",
       );
   };
 
@@ -463,7 +463,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
                           className="mt-2 inline-flex items-center gap-2 font-sans text-sm italic text-muted-foreground underline decoration-dotted underline-offset-4"
                         >
                           <EyeOff className="h-4 w-4" aria-hidden />
-                          Teasing — tap to reveal
+                          Teasing. Tap to reveal
                         </button>
                       ) : (
                         <p className="mt-2 font-serif text-lg leading-snug text-foreground">
@@ -480,7 +480,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
                     <motion.div variants={SHEET_ITEM} className="flex flex-col items-center">
                       <p className="mt-5 inline-flex items-start gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-left font-sans text-xs leading-relaxed text-muted-foreground">
                         <PauseCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                        On hold — this one's been taken off the shop for now. It stays in your bag,
+                        This one's on hold because it's off the shop for now. It stays in your bag,
                         and you can spend it once it's back.
                       </p>
                     </motion.div>
@@ -512,7 +512,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
                           ? "This can't be undone."
                           : qtyOf(active) > 1
                             ? `Uses one up. ${qtyOf(active) - 1} would be left.`
-                            : "Redeeming uses it up. It leaves your bag."}
+                            : "Redeeming uses it up and takes it out of your bag."}
                       </p>
 
                       {/* A redeem that fails used to say nothing at all — the

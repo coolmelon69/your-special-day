@@ -265,7 +265,7 @@ const VoucherModal = ({
                 )}
                 {showStamp ? (
                   <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-rose">
-                    ✓ Spent — hope it was a good one
+                    ✓ Spent. Hope it was a good one
                   </p>
                 ) : (
                   <div className="flex flex-col gap-3 sm:flex-row">

@@ -90,7 +90,7 @@ const placesLibrary = async (): Promise<any> => {
   await loadGoogleMapsScript();
   const places = (window as any).google?.maps?.places;
   if (!places?.Place) {
-    throw new Error("Google Places did not load — check the API key restrictions");
+    throw new Error("Google Places did not load. Check the API key restrictions");
   }
   return places;
 };
