@@ -96,6 +96,10 @@ const cases: Array<[string, () => void]> = [
     assert.match(page, /Draft/);
     if (CONTACT_EMAIL !== null) assert.match(CONTACT_EMAIL, /^[^\s@]+@[^\s@]+\.[^\s@]+$/);
   }],
+  ["there is an address to write to, and the page links it", () => {
+    assert.match(CONTACT_EMAIL ?? "", /^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+    assert.match(file("src/pages/PrivacyPage.tsx"), /mailto:\$\{CONTACT_EMAIL\}/);
+  }],
   ["it reads like the rest of the site", () => {
     assert.doesNotMatch(text, /[—–]/);
     assert.doesNotMatch(text, /\b(leverage|utili[sz]e|pursuant|herein|aforementioned|seamless|robust|committed to|value your privacy|at any time)\b/i);

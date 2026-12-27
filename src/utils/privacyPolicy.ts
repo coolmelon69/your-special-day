@@ -10,7 +10,7 @@
  * Where people write about their information. While this is null the page
  * carries a "Draft" notice, because a policy nobody can answer isn't finished.
  */
-export const CONTACT_EMAIL: string | null = null;
+export const CONTACT_EMAIL: string | null = "adaamdanial123@gmail.com";
 
 export const POLICY_DATE = "27 December 2026";
 
