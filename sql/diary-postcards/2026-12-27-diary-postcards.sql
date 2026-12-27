@@ -1,8 +1,8 @@
 -- Diary postcards: which design an entry was sent in, designs made from a
 -- photo of a real card, and which designs a couple has switched off.
 --
--- NOT RUN. Run in the Supabase SQL editor (project special_day) BEFORE the
--- branch claude/diary-postcards goes live. Safe to run twice.
+-- Run on special_day on 27 Dec 2026 (migration "diary_postcards"). Safe to
+-- run twice.
 -- Test cases: bash sql/diary-postcards/run-local.sh
 --
 -- Who may do what:
