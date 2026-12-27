@@ -20,12 +20,12 @@ interface CopyCase {
 const CASES: Record<string, CopyCase[]> = {
   "Home": [
     {
-      file: "src/components/HeroSection.tsx",
+      file: "src/utils/heroCopy.ts",
       before: "One whole day, kept in one place",
       after: "Your whole day is in one place",
     },
     {
-      file: "src/components/HeroSection.tsx",
+      file: "src/utils/heroCopy.ts",
       before: "Every stop we're making, every photo we take, every coupon you get to cash in. It all lives on this page, so start at the top and work your way down the day.",
       after: "The stops we're making, the photos we take and the coupons you can cash in are all here. Start at the top and work your way down the day.",
     },
@@ -35,12 +35,7 @@ const CASES: Record<string, CopyCase[]> = {
       after: "Exhibit A: the general feeling",
     },
     {
-      file: "src/pages/HomePage.tsx",
-      before: "Happy birthday, Mochi — Your Special Day",
-      after: "Happy birthday, Mochi - Your Special Day",
-    },
-    {
-      file: "src/pages/HomePage.tsx",
+      file: "src/utils/heroCopy.ts",
       before: "One whole day for Mochi, kept in one place: the itinerary, the photos, and every coupon there is to cash in.",
       after: "Mochi's whole day in one place: the itinerary, the photos and the coupons to cash in.",
     },

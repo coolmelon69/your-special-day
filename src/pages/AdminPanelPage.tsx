@@ -2,8 +2,9 @@ import { Helmet } from "react-helmet-async";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { Settings, CheckSquare, Gift, IdCard, LogOut, Shield, Sparkles, Store, PackageOpen } from "lucide-react";
+import { House, Settings, CheckSquare, Gift, IdCard, LogOut, Shield, Sparkles, Store, PackageOpen } from "lucide-react";
 import ProtectedRoute from "@/components/admin/ProtectedRoute";
+import HomePageEditor from "@/components/admin/HomePageEditor";
 import DatePlansManager from "@/components/admin/DatePlansManager";
 import CouponsManager from "@/components/admin/CouponsManager";
 import MysteryGiftsManager from "@/components/admin/MysteryGiftsManager";
@@ -17,7 +18,7 @@ import { logout } from "@/utils/adminAuth";
 import { isSiteOwner } from "@/utils/couples";
 import { visibleAdminTabs } from "@/utils/siteAccess";
 
-type Tab = "stamps" | "coupons" | "gifts" | "shop" | "wrapped" | "trainer" | "settings";
+type Tab = "home" | "stamps" | "coupons" | "gifts" | "shop" | "wrapped" | "trainer" | "settings";
 
 const AdminPanelPage = () => {
   const [activeTab, setActiveTab] = useState<Tab>("stamps");
@@ -41,6 +42,7 @@ const AdminPanelPage = () => {
   };
 
   const allTabs: { id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: "home", label: "Home page", icon: House },
     { id: "stamps", label: "Stamps", icon: CheckSquare },
     { id: "coupons", label: "Coupons", icon: Gift },
     { id: "gifts", label: "Gifts", icon: PackageOpen },
@@ -114,6 +116,7 @@ const AdminPanelPage = () => {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
               >
+                {activeTab === "home" && siteOwner && <HomePageEditor />}
                 {activeTab === "stamps" && <DatePlansManager />}
                 {activeTab === "coupons" && <CouponsManager />}
                 {activeTab === "gifts" && <MysteryGiftsManager />}
