@@ -30,6 +30,9 @@ export interface ShopDetailProps {
    *  shop still says a promise is attached; it just doesn't read it out on a
    *  screen somebody else might be looking at. */
   realActionHidden?: boolean;
+  /** Present when the cover can come off right here. Built-in teasing items
+   *  leave it out: those are uncovered from the Bag tab. */
+  onReveal?: () => void;
   price: number;
   coins: number;
   owned: boolean;
@@ -58,6 +61,8 @@ export interface ShopDetailProps {
   origin?: OriginRect | null;
   /** Fire the sparkle burst behind the sprite on open. */
   burst?: boolean;
+  /** Present on an item the couple made: offers a way to change it. */
+  onEdit?: () => void;
 }
 
 /** The four numbers of a `DOMRect` that matter here, kept as a plain object so a
@@ -108,6 +113,7 @@ const ShopDetailDialog = ({
   description,
   realAction,
   realActionHidden,
+  onReveal,
   price,
   coins,
   owned,
@@ -121,6 +127,7 @@ const ShopDetailDialog = ({
   onBuy,
   origin,
   burst,
+  onEdit,
 }: ShopDetailProps) => {
   const reduceMotion = useReducedMotion();
   const [qty, setQty] = useState(1);
@@ -246,16 +253,26 @@ const ShopDetailDialog = ({
                   <Gift className="h-4 w-4" aria-hidden />
                   Redeem for
                 </p>
-                <p
-                  className={cn(
-                    "mt-1.5 leading-snug",
-                    realActionHidden
-                      ? "font-sans text-sm italic text-muted-foreground"
-                      : "font-serif text-base text-foreground",
-                  )}
-                >
-                  {realActionHidden ? "Teasing. Reveal it from the Bag tab." : realAction}
-                </p>
+                {realActionHidden && onReveal ? (
+                  <button
+                    type="button"
+                    onClick={onReveal}
+                    className="flex min-h-[44px] w-full items-center rounded-lg text-left font-sans text-sm italic text-muted-foreground underline decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Covered. Tap to read
+                  </button>
+                ) : (
+                  <p
+                    className={cn(
+                      "mt-1.5 leading-snug",
+                      realActionHidden
+                        ? "font-sans text-sm italic text-muted-foreground"
+                        : "font-serif text-base text-foreground",
+                    )}
+                  >
+                    {realActionHidden ? "Teasing. Reveal it from the Bag tab." : realAction}
+                  </p>
+                )}
               </div>
             )}
 
@@ -374,6 +391,16 @@ const ShopDetailDialog = ({
                 )}
               </motion.button>
             </div>
+
+            {onEdit && (
+              <button
+                type="button"
+                onClick={onEdit}
+                className="mx-auto -mb-3 mt-2 flex min-h-[44px] items-center px-4 font-sans text-sm font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Edit
+              </button>
+            )}
           </div>
               </motion.div>
             </DialogPrimitive.Content>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "framer-motion";
 import { AlertCircle, Eye, EyeOff, Gift, Package, PauseCircle, Sparkles, X } from "lucide-react";
-import { qtyOf, type OwnedItem } from "@/utils/profile";
+import { itemLook, qtyOf, withBagCopy, type OwnedItem } from "@/utils/bagItems";
 import { loadItemShop, type ItemShopConfig } from "@/utils/itemShopConfig";
 import { fetchItemDetails, type ItemDetails } from "@/utils/pokeItems";
 import { actionFor, loadSpicyRevealed, resolveAction, saveSpicyRevealed } from "@/utils/itemActions";
@@ -72,7 +72,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
   /** The shelf, only for its hidden flags: an item the admin has pulled can't be
    *  redeemed either (`redeem_item`, sql/2026-08-25-shop-visibility.sql), and a
    *  button that fails on tap is worse than one that says why beforehand. */
-  const [shopConfig, setShopConfig] = useState<ItemShopConfig | null>(null);
+  const [liveShop, setLiveShop] = useState<ItemShopConfig | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   /** The tile that opened the sheet, so closing hands focus back to where it
    *  came from instead of dropping it on the body. */
@@ -89,7 +89,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
   // Fetch sprite/flavour text for every distinct slug in the bag once, cached in
   // `pokeItems.ts` already — this effect just keeps the component's own state in sync.
   useEffect(() => {
-    const slugs = [...new Set(sorted.map((item) => item.slug))];
+    const slugs = [...new Set(sorted.filter((item) => !item.custom).map((item) => item.slug))];
     const missing = slugs.filter((slug) => !details[slug]);
     if (!missing.length) return;
 
@@ -116,7 +116,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
   useEffect(() => {
     let cancelled = false;
     loadItemShop().then((config) => {
-      if (!cancelled && config) setShopConfig(config);
+      if (!cancelled && config) setLiveShop(config);
     });
     return () => {
       cancelled = true;
@@ -181,8 +181,14 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
     );
   }
 
+  /** An item the couple made carries its own name and picture. */
+  const lookOf = (item: OwnedItem) => itemLook(item) ?? details[item.slug];
+  const nameOf = (item: OwnedItem) =>
+    item.custom?.name ?? (details[item.slug]?.name ?? item.slug).replace(/-/g, " ");
+
   const active = openIndex !== null ? sorted[openIndex] : null;
-  const activeDetails = active ? details[active.slug] : null;
+  const activeDetails = active ? lookOf(active) : null;
+  const shopConfig = withBagCopy(liveShop, active);
   /** The admin's custom promise when there is one, the built-in one otherwise —
    *  the same words the shop showed when she bought it. */
   const activeAction = active ? resolveAction(active.slug, shopConfig) : null;
@@ -193,7 +199,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
   const activePulled = !!active && !!shopConfig?.[active.slug]?.hidden;
   /** Copies, not rows — three berries in one stack are three things to spend. */
   const toSpend = sorted.reduce((n, item) => n + qtyOf(item), 0);
-  const hasSpicy = sorted.some((item) => actionFor(item.slug)?.spicy);
+  const hasSpicy = sorted.some((item) => item.custom?.covered || actionFor(item.slug)?.spicy);
 
   const handleRedeem = async () => {
     if (!active || pending || activePulled) return;
@@ -265,7 +271,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
 
       <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
         {sorted.map((item, index) => {
-          const d = details[item.slug];
+          const d = lookOf(item);
           const isRare = item.rarity === "rare";
           const held = qtyOf(item);
           return (
@@ -281,7 +287,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
                 openedFrom.current = item.source;
                 setOpenIndex(index);
               }}
-              aria-label={`${d?.name.replace(/-/g, " ") ?? item.slug}, ${item.rarity}${held > 1 ? `, ${held} of them` : ""}`}
+              aria-label={`${nameOf(item)}, ${item.rarity}${held > 1 ? `, ${held} of them` : ""}`}
               whileHover={reduceMotion ? undefined : { y: -3, scale: 1.03 }}
               whileTap={{ scale: 0.97 }}
               className={cn(
@@ -321,7 +327,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
                 <div className="relative h-10 w-10 animate-pulse rounded-md bg-muted" aria-hidden />
               )}
               <p className="relative line-clamp-1 font-mono text-[10px] capitalize tracking-wide text-foreground">
-                {d?.name.replace(/-/g, " ") ?? item.slug.replace(/-/g, " ")}
+                {nameOf(item)}
               </p>
               {/* Stack count. Rare drops never stack, so this and the sparkle
                   can't want the same corner. */}
@@ -425,7 +431,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
                     variants={SHEET_ITEM}
                     className="mt-4 font-serif text-3xl font-bold capitalize leading-[1.05] tracking-tight sm:text-4xl"
                   >
-                    {(activeDetails?.name ?? active.slug).replace(/-/g, " ")}
+                    {nameOf(active)}
                   </motion.h2>
                   {qtyOf(active) > 1 && (
                     <motion.p
