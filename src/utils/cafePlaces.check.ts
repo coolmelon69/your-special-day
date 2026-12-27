@@ -111,9 +111,12 @@ assert.deepEqual(await fetchPlacePhoto(photo, "p1"), PHOTO, "a linked place's ph
 assert.deepEqual(photo.calls, [{ name: "places-proxy", body: { action: "photo", placeId: "p1" } }]);
 
 const signedOut = fakeClient({ data: { photo: PHOTO }, error: null }, false);
-assert.equal(await fetchPlacePhoto(signedOut, "p1"), null);
-assert.equal(signedOut.calls.length, 0, "signed out: no photo and no call");
-assert.equal(await fetchPlacePhoto(fakeClient(refusal(502, "places_unavailable")), "p1"), null, "a failed photo is just no photo");
+// A failure must not look like "this place has no photo", or the page would
+// remember it and keep the photo hidden after signing in.
+await assert.rejects(fetchPlacePhoto(signedOut, "p1"), /Sign in/);
+assert.equal(signedOut.calls.length, 0, "signed out: no call");
+await assert.rejects(fetchPlacePhoto(fakeClient(refusal(502, "places_unavailable")), "p1"), /isn't available/);
+assert.equal(await fetchPlacePhoto(fakeClient({ data: { photo: null }, error: null }), "p1"), null, "no photo at Google");
 
 // --- Fortune Teller cards ------------------------------------------------------
 

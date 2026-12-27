@@ -1,16 +1,18 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { ExternalLink } from "lucide-react";
+import type { PlacePhoto } from "@/utils/cafePlaces";
 import { fetchPlace } from "@/utils/googlePlaces";
+import { supabase } from "@/utils/supabaseClient";
 
 interface LocationCardProps {
   spot: string;
   activity: string;
   cost: string;
   searchUrl: string;
-  imageUrl: string | null;
+  photo: PlacePhoto | null;
   locationName: string;
-  onImageUpdate: (url: string) => void;
+  onPhotoUpdate: (photo: PlacePhoto) => void;
   onPlaceIdUpdate?: (locationName: string, placeId: string) => void;
 }
 
@@ -19,45 +21,45 @@ const LocationCard = ({
   activity,
   cost,
   searchUrl,
-  imageUrl,
+  photo,
   locationName,
-  onImageUpdate,
+  onPhotoUpdate,
   onPlaceIdUpdate,
 }: LocationCardProps) => {
-  const [currentImageUrl, setCurrentImageUrl] = useState<string | null>(imageUrl || null);
-  const [isLoading, setIsLoading] = useState(!imageUrl);
+  const [currentPhoto, setCurrentPhoto] = useState<PlacePhoto | null>(photo);
+  const [isLoading, setIsLoading] = useState(!photo);
 
-  // Sync when a parent-provided URL arrives later.
+  // Sync when a parent-provided photo arrives later.
   useEffect(() => {
-    if (imageUrl) {
-      setCurrentImageUrl(imageUrl);
+    if (photo) {
+      setCurrentPhoto(photo);
       setIsLoading(false);
     }
-  }, [imageUrl]);
+  }, [photo]);
 
   // Resolve a Google photo for this location if we don't already have one.
   useEffect(() => {
     let cancelled = false;
 
     const resolvePhoto = async () => {
-      const { photoUrl, placeId } = await fetchPlace(locationName);
+      const { photo: found, placeId } = await fetchPlace(supabase, locationName);
       if (cancelled) return;
       if (placeId) onPlaceIdUpdate?.(locationName, placeId);
-      if (photoUrl) {
-        setCurrentImageUrl(photoUrl);
-        onImageUpdate(photoUrl);
+      if (found) {
+        setCurrentPhoto(found);
+        onPhotoUpdate(found);
       }
       setIsLoading(false);
     };
 
-    if (!imageUrl) {
+    if (!photo) {
       resolvePhoto();
     } else {
-      // Verify the supplied URL still loads; re-fetch fresh if it fails.
+      // Verify the supplied photo still loads; re-fetch fresh if it fails.
       const img = new Image();
       img.onload = () => {
         if (cancelled) return;
-        setCurrentImageUrl(imageUrl);
+        setCurrentPhoto(photo);
         setIsLoading(false);
       };
       img.onerror = () => {
@@ -65,7 +67,7 @@ const LocationCard = ({
         setIsLoading(true);
         resolvePhoto();
       };
-      img.src = imageUrl;
+      img.src = photo.uri;
     }
 
     return () => {
@@ -89,13 +91,13 @@ const LocationCard = ({
           <div className="w-full h-full bg-gradient-to-br from-primary/30 via-secondary/30 to-accent/30 flex items-center justify-center">
             <span className="text-2xl animate-pulse">📍</span>
           </div>
-        ) : currentImageUrl ? (
+        ) : currentPhoto ? (
           <img
-            src={currentImageUrl}
+            src={currentPhoto.uri}
             alt={`${spot} location`}
             className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
             loading="lazy"
-            onError={() => setCurrentImageUrl(null)}
+            onError={() => setCurrentPhoto(null)}
           />
         ) : (
           <div className="w-full h-full bg-gradient-to-br from-primary/30 via-secondary/30 to-accent/30 flex items-center justify-center">
@@ -103,6 +105,12 @@ const LocationCard = ({
           </div>
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent" />
+        {/* Google requires the contributor to be credited when it names one. */}
+        {!isLoading && currentPhoto && currentPhoto.attributions.length > 0 && (
+          <span className="absolute bottom-1 right-1 max-w-[80%] truncate rounded bg-black/50 px-1.5 py-0.5 text-[10px] text-white">
+            Photo: {currentPhoto.attributions.map((credit) => credit.name).join(", ")}
+          </span>
+        )}
       </div>
 
       {/* Card Content */}

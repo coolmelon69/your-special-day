@@ -4,6 +4,7 @@ import { Sparkles, Wand2 } from "lucide-react";
 import { generatePrediction, type PredictionType } from "@/utils/aiService";
 import { getPresetPrediction } from "@/utils/predictions";
 import { parseLocationEntries } from "@/utils/parseLocations";
+import type { PlacePhoto } from "@/utils/cafePlaces";
 import { getLocationShareUrl } from "@/utils/googlePlaces";
 import LocationCard from "./LocationCard";
 import CrystalBall from "./CrystalBall";
@@ -22,7 +23,7 @@ const FortuneTellerSection = () => {
   const [selectedType, setSelectedType] = useState<PredictionType | null>(null);
   const [currentPrediction, setCurrentPrediction] = useState<string>("");
   const [isRevealing, setIsRevealing] = useState(false);
-  const [locationImages, setLocationImages] = useState<Record<string, string>>({});
+  const [locationPhotos, setLocationPhotos] = useState<Record<string, PlacePhoto>>({});
   const [locationPlaceIds, setLocationPlaceIds] = useState<Record<string, string>>({});
 
   const generateAIPrediction = async (type: PredictionType): Promise<string | null> => {
@@ -36,8 +37,8 @@ const FortuneTellerSection = () => {
     }
   };
 
-  const handleImageUpdate = useCallback((locationName: string, url: string) => {
-    setLocationImages((prev) => ({ ...prev, [locationName]: url }));
+  const handlePhotoUpdate = useCallback((locationName: string, photo: PlacePhoto) => {
+    setLocationPhotos((prev) => ({ ...prev, [locationName]: photo }));
   }, []);
 
   const handlePlaceIdUpdate = useCallback((name: string, placeId: string) => {
@@ -63,9 +64,9 @@ const FortuneTellerSection = () => {
               activity={activity}
               cost={cost}
               searchUrl={getLocationShareUrl(spot, locationPlaceIds[spot])}
-              imageUrl={locationImages[spot] ?? null}
+              photo={locationPhotos[spot] ?? null}
               locationName={spot}
-              onImageUpdate={(url) => handleImageUpdate(spot, url)}
+              onPhotoUpdate={(photo) => handlePhotoUpdate(spot, photo)}
               onPlaceIdUpdate={handlePlaceIdUpdate}
             />
           ))}

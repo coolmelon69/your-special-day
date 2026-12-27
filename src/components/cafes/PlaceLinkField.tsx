@@ -3,8 +3,8 @@ import { ExternalLink, Loader2, MapPin, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useGooglePlacePhoto } from "@/hooks/useGooglePlacePhoto";
+import { supabase } from "@/utils/supabaseClient";
 import {
-  hasPlacesKey,
   mapsUrlForPlace,
   searchCafePlaces,
   type CafePlaceMatch,
@@ -27,9 +27,9 @@ const FieldLabel = () => (
 /**
  * Optional link between a café entry and a Google place.
  *
- * Renders nothing at all when there is no API key — that absence is the feature
- * toggle. The link exists to give the row a photo without an upload; the place
- * ID is the only thing that reaches the database.
+ * Renders nothing at all without Supabase, since lookups go through its
+ * places-proxy function. The link exists to give the row a photo without an
+ * upload; the place ID is the only thing that reaches the database.
  */
 const PlaceLinkField = ({ placeId, nameHint, onLink, onUnlink }: PlaceLinkFieldProps) => {
   const [query, setQuery] = useState("");
@@ -39,7 +39,7 @@ const PlaceLinkField = ({ placeId, nameHint, onLink, onUnlink }: PlaceLinkFieldP
   const [hasSearched, setHasSearched] = useState(false);
   const linkedPhoto = useGooglePlacePhoto(placeId);
 
-  if (!hasPlacesKey()) return null;
+  if (!supabase) return null;
 
   const runSearch = async () => {
     const text = query.trim() || nameHint.trim();
@@ -50,7 +50,7 @@ const PlaceLinkField = ({ placeId, nameHint, onLink, onUnlink }: PlaceLinkFieldP
     setIsSearching(true);
     setError(null);
     try {
-      const matches = await searchCafePlaces(text);
+      const matches = await searchCafePlaces(supabase, text);
       setResults(matches);
       setHasSearched(true);
     } catch (searchError) {
