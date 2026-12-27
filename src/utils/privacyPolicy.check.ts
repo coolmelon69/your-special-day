@@ -57,6 +57,15 @@ const cases: Array<[string, () => void]> = [
       if (words !== null) assert.ok(saved.includes(words.toLowerCase()), `${table}: "${words}" is missing`);
     }
   }],
+  ["account deletion deals with every table that holds something of yours", () => {
+    const sql = file("sql/2026-12-27-account-deletion.sql");
+    // Goes by itself with the diary entry or the account it belongs to.
+    const followsAlong = new Set(["diary_reactions"]);
+    const forgotten = Object.entries(SAVED_TABLES)
+      .filter(([table, words]) => words !== null && !followsAlong.has(table) && !new RegExp(`\\b${table}\\b`).test(sql))
+      .map(([table]) => table);
+    assert.deepEqual(forgotten, []);
+  }],
   ["phone notifications are covered as soon as the site asks for them", () => {
     if (/pushManager/i.test(code)) assert.match(text, /notification/i);
   }],
@@ -73,8 +82,8 @@ const cases: Array<[string, () => void]> = [
   ["it says where the data is kept", () => assert.match(section("where"), /Mumbai, India/)],
   ["what happens to shared memories matches the rule the server uses", () => {
     const del = section("deleting");
-    if (SHARED_MEMORIES_RULE === "handover") assert.match(del, /stays with your partner/);
-    else assert.doesNotMatch(del, /stays with your partner/);
+    if (SHARED_MEMORIES_RULE === "handover") assert.match(del, /stays? with your partner/);
+    else assert.doesNotMatch(del, /stays? with your partner/);
     assert.match(del, /can't be undone/);
   }],
   ["it says how to see, fix and get a copy of your information", () => {

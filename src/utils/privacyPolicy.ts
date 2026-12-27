@@ -156,7 +156,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
     ],
     items: [
       "What goes: your sign-in, trainer card, coins, photos, diary entries and reactions.",
-      "If you have a partner: the date plans, stops, stamps, coupons, cafés and Wrapped slides you share: all of this stays with your partner, with your photos taken out. Notes you wrote in them stay too.",
+      "If you have a partner: the things you share stay with your partner, with your photos taken out. That's the date plans, stops, stamps, coupons, cafés and Wrapped slides, and any notes you wrote in them.",
       "What your partner added: nothing of theirs is deleted. Gifts they've already opened stay theirs, and the two accounts are unlinked.",
       "If you don't have a partner: everything goes.",
     ],
