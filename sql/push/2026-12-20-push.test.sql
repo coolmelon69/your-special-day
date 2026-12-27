@@ -144,6 +144,60 @@ begin
     else fails := fails + 1; out := out || ' | 11 FAIL sender reads and cleans: ' || n; end if;
   exception when others then execute 'reset role'; fails := fails + 1; out := out || ' | 11 FAIL sender reads and cleans: ' || sqlerrm; end;
 
+  -- 12 signed-in users can never read the push keys
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    begin
+      execute 'select count(*) from public.push_vapid_keys' into n;
+      ok := false;
+    exception when insufficient_privilege then ok := true; end;
+    execute 'reset role';
+    if ok then passes := passes + 1; out := out || ' | 12 PASS users cannot read push keys';
+    else fails := fails + 1; out := out || ' | 12 FAIL users cannot read push keys: query ran'; end if;
+  exception when others then execute 'reset role'; fails := fails + 1; out := out || ' | 12 FAIL users cannot read push keys: ' || sqlerrm; end;
+
+  -- 13 signed-out visitors can never read the push keys
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    execute 'set local role anon';
+    begin
+      execute 'select count(*) from public.push_vapid_keys' into n;
+      ok := false;
+    exception when insufficient_privilege then ok := true; end;
+    execute 'reset role';
+    if ok then passes := passes + 1; out := out || ' | 13 PASS anon cannot read push keys';
+    else fails := fails + 1; out := out || ' | 13 FAIL anon cannot read push keys: query ran'; end if;
+  exception when others then execute 'reset role'; fails := fails + 1; out := out || ' | 13 FAIL anon cannot read push keys: ' || sqlerrm; end;
+
+  -- 14 signed-in users cannot plant their own keys
+  begin
+    perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true);
+    execute 'set local role authenticated';
+    begin
+      execute 'insert into public.push_vapid_keys (id, public_key, private_key) values (1, ''p'', ''q'')';
+      ok := false;
+    exception when insufficient_privilege then ok := true; end;
+    execute 'reset role';
+    if ok then passes := passes + 1; out := out || ' | 14 PASS users cannot plant keys';
+    else fails := fails + 1; out := out || ' | 14 FAIL users cannot plant keys: insert went through'; end if;
+  exception when others then execute 'reset role'; fails := fails + 1; out := out || ' | 14 FAIL users cannot plant keys: ' || sqlerrm; end;
+
+  -- 15 the sender keeps exactly one pair: a second save never replaces the first
+  begin
+    execute 'set local role service_role';
+    execute 'insert into public.push_vapid_keys (id, public_key, private_key) values (1, ''first-pub'', ''first-priv'') on conflict (id) do nothing';
+    execute 'insert into public.push_vapid_keys (id, public_key, private_key) values (1, ''second-pub'', ''second-priv'') on conflict (id) do nothing';
+    begin
+      execute 'insert into public.push_vapid_keys (id, public_key, private_key) values (2, ''x'', ''y'')';
+      ok := false;
+    exception when check_violation then ok := true; end;
+    execute 'select count(*) from public.push_vapid_keys where public_key = ''first-pub''' into n;
+    execute 'reset role';
+    if ok and n = 1 then passes := passes + 1; out := out || ' | 15 PASS one pair, never replaced';
+    else fails := fails + 1; out := out || ' | 15 FAIL one pair, never replaced: extra row refused=' || ok || ' first kept=' || n; end if;
+  exception when others then execute 'reset role'; fails := fails + 1; out := out || ' | 15 FAIL one pair, never replaced: ' || sqlerrm; end;
+
   raise exception 'RESULTS pass=% fail=% %', passes, fails, out;
 end
 $tests$;
