@@ -7,6 +7,7 @@ import { Eyebrow, DisplayHeading } from "@/components/editorial";
 import { Skeleton } from "@/components/ui/skeleton";
 import DiaryComposer from "@/components/diary/DiaryComposer";
 import DiaryEntryCard from "@/components/diary/DiaryEntryCard";
+import NotifyMeButton from "@/components/diary/NotifyMeButton";
 import { useDiary, useDiaryUnread } from "@/hooks/useDiary";
 import { usePostcards } from "@/hooks/usePostcards";
 import { sortEntries } from "@/utils/diaryValidation";
@@ -151,6 +152,8 @@ const DiaryPage = () => {
                 Write today's page
               </button>
             )}
+
+            {isLinked && <NotifyMeButton />}
           </motion.header>
 
           {showSolo && (

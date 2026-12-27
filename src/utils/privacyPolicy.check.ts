@@ -60,7 +60,10 @@ const cases: Array<[string, () => void]> = [
   ["account deletion deals with every table that holds something of yours", () => {
     const sql = file("sql/2026-12-27-account-deletion.sql");
     // Goes by itself with the diary entry or the account it belongs to.
-    const followsAlong = new Set(["diary_reactions"]);
+    // push_subscriptions: user_id references auth.users on delete cascade, and
+    // delete_account_data deletes the auth user (case 16 in
+    // sql/push/2026-12-20-push.test.sql checks the cascade on the database).
+    const followsAlong = new Set(["diary_reactions", "couple_hero_copy", "push_subscriptions"]);
     const forgotten = Object.entries(SAVED_TABLES)
       .filter(([table, words]) => words !== null && !followsAlong.has(table) && !new RegExp(`\\b${table}\\b`).test(sql))
       .map(([table]) => table);

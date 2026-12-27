@@ -63,7 +63,7 @@ export const isSiteOwnerMetadata = (appMetadata: unknown): boolean =>
  * Admin tabs that edit one row for the whole site. Every other tab edits the
  * signed-in couple's own data, so their setter keeps it.
  */
-export const SITE_OWNER_ONLY_TABS: readonly string[] = ["trainer", "home"];
+export const SITE_OWNER_ONLY_TABS: readonly string[] = ["trainer"];
 
 /** The admin tabs to show, in their order. */
 export const visibleAdminTabs = <T extends string>(tabs: readonly T[], siteOwner: boolean): T[] =>

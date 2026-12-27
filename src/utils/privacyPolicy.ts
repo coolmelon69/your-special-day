@@ -24,7 +24,7 @@ export interface PolicySection {
 /** Every service outside the site's own code, and the addresses it's reached at. */
 export const OUTSIDE_SERVICES: ReadonlyArray<{ name: string; hosts: string[] }> = [
   { name: "Supabase", hosts: [] },
-  { name: "Vercel", hosts: [] },
+  { name: "Vercel", hosts: ["special-day-alpha.vercel.app"] },
   {
     name: "Google",
     hosts: [
@@ -59,6 +59,7 @@ export const SAVED_TABLES: Record<string, string | null> = {
   coupon_achievements: "coupons",
   custom_wrapped_slides: "Wrapped slides",
   couple_wrapped_copy: "Wrapped slides and wording",
+  couple_hero_copy: "settings",
   date_plans: "date plans",
   admin_settings: "settings",
   cafe_categories: "lists",
@@ -69,6 +70,9 @@ export const SAVED_TABLES: Record<string, string | null> = {
   shop_settings: null,
   trainer_card_config: null,
   wrapped_template_copy: null,
+  push_subscriptions: "notifications",
+  push_events: null,
+  push_vapid_keys: null,
 };
 
 export const POLICY_SUMMARY: string[] = [
@@ -97,6 +101,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
       "Your partner: which account you're linked with, and the invite code.",
       "What you add: photos and captions, diary entries and reactions, diary cards made from a photo, stamps, stops, coupons, date plans, Wrapped slides and wording, gifts and settings.",
       "Cafés: your lists, ratings, notes and visit dates.",
+      "Notifications: if you tap Notify me in the diary, the address your phone gives for notifications, so it can tell you when your partner writes a page.",
       "Crystal ball: how many times a day you ask it something, because there's a daily limit. The answers aren't saved.",
     ],
   },
@@ -141,6 +146,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
       "jsDelivr and PokéAPI: provide the item pictures and names.",
       "Unsplash: provides some of the photos on the home page.",
       "Waze: opens only when you tap it for directions.",
+      "Your phone's notification service (Apple, Google or Mozilla): if you turn on notifications, it carries each one to your phone. The message is locked, so the service can't read it. It says who wrote a page, never what they wrote.",
     ],
   },
   {
@@ -158,7 +164,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
       "Choose Delete account in the account menu and type your password. It happens straight away, and it can't be undone.",
     ],
     items: [
-      "What goes: your sign-in, trainer card, coins, photos, diary entries and reactions.",
+      "What goes: your sign-in, trainer card, coins, photos, diary entries and reactions, and the phones you turned notifications on for.",
       "If you have a partner: the things you share stay with your partner, with your photos taken out. That's the date plans, stops, stamps, coupons, cafés and Wrapped, and any notes you wrote in them. Diary cards you made from a photo stay too, picture included.",
       "What your partner added: nothing of theirs is deleted. Gifts they've already opened stay theirs, and the two accounts are unlinked.",
       "If you don't have a partner: everything goes.",
