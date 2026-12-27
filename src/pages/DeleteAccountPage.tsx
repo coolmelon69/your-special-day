@@ -156,7 +156,7 @@ const DeleteAccountPage = () => {
                   {hasPartner ? (
                     <li className="border-l border-border pl-4">
                       <strong className="text-foreground">What your partner keeps:</strong> everything they added, and
-                      the date plans, stops, stamps, coupons, cafés and Wrapped slides you share, without your photos.
+                      the date plans, stops, stamps, coupons, cafés and Wrapped you share, without your photos.
                       The two accounts are unlinked.
                     </li>
                   ) : (

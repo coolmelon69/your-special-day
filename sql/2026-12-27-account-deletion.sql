@@ -132,6 +132,18 @@ begin
         end loop;
       end if;
 
+      -- The pair's Wrapped words are one row named after the pair, and it would
+      -- go with the pair. Rename it to the partner's own row.
+      if p_shared = 'remove' then
+        delete from couple_wrapped_copy where couple_id = v_couple.id and user_id = p_user;
+      end if;
+      if exists (select 1 from couple_wrapped_copy where couple_id = v_couple.id) then
+        delete from couple_wrapped_copy where id = 'user:' || v_partner;
+        update couple_wrapped_copy
+           set id = 'user:' || v_partner, user_id = v_partner, couple_id = null
+         where couple_id = v_couple.id;
+      end if;
+
       -- Only one plan may be live. The pair's live plan is the one in use.
       if exists (select 1 from date_plans where couple_id = v_couple.id and user_id = v_partner and is_live) then
         update date_plans set is_live = false

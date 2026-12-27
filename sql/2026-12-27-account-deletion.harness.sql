@@ -52,6 +52,10 @@ create table public.site_lock (id text primary key default 'global', password_ha
 create table public.stamps_progress (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade, stamp_key text not null, is_active boolean not null default false, is_past boolean not null default false, updated_at timestamptz not null default now(), checked_at timestamptz, image_url text, couple_id uuid references couples(id), unique (user_id, stamp_key));
 create unique index stamps_progress_couple_unique on stamps_progress (couple_id, stamp_key);
 
+create table public.couple_wrapped_copy (id text primary key, user_id uuid not null references auth.users(id) on delete cascade, couple_id uuid references couples(id) on delete cascade, content jsonb not null default '{}', updated_at timestamptz not null default now(),
+  constraint couple_wrapped_copy_id_matches_scope check ((couple_id is not null and id = 'couple:' || couple_id::text) or (couple_id is null and id = 'user:' || user_id::text)));
+create table public.places_usage (user_id uuid not null references auth.users(id) on delete cascade, day date not null, units integer not null default 0, primary key (user_id, day));
+
 -- ---------- made-up people ----------
 -- a + b: linked, a is the owner. c + d: another linked pair. s: on their own.
 -- p: made an invite nobody used, then joined q's pair instead.
@@ -102,6 +106,12 @@ insert into diary_entries (id, user_id, couple_id, body, photos)
 insert into push_events (kind, ref_id) select 'diary_entry', id from diary_entries;
 insert into push_subscriptions (user_id, endpoint, p256dh, auth) select id, 'https://push.example/' || name, 'k', 'a' from people;
 insert into ai_usage (user_id, day, count) select id, '2026-01-01', 3 from people;
+insert into places_usage (user_id, day, units) select id, '2026-01-01', 2 from people;
+-- The pair's Wrapped words are one row, saved by whoever made the pair.
+insert into couple_wrapped_copy (id, user_id, couple_id, content)
+  select coalesce('couple:' || pair_of(id), 'user:' || id), id, pair_of(id), jsonb_build_object('words', 'Wrapped by ' || name) from people where name in ('a', 'c', 's', 'q');
+-- b's own words from before linking, hidden while linked.
+insert into couple_wrapped_copy (id, user_id, content) values ('user:' || who('b'), who('b'), '{"words":"b before linking"}');
 -- Only one of a pair ever holds these two: the row is the couple's.
 insert into admin_settings (user_id, use_custom_stamps, couple_id) select id, true, pair_of(id) from people where name in ('a', 'c', 's', 'q');
 insert into coupon_achievements (user_id, redeemed_coupon_ids, couple_id) select id, '[1,2]', pair_of(id) from people where name in ('a', 'c', 's', 'q');

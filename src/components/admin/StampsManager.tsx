@@ -38,6 +38,7 @@ import { getCurrentUser } from "@/utils/auth";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { stampKeyOf, type TrainerCardConfig } from "@/utils/trainerCard";
 import { syncTrainerCardConfig } from "@/utils/supabaseSync";
+import { isSiteOwner } from "@/utils/couples";
 import { Pill } from "@/components/editorial";
 import { LEGACY_PLAN_ID, planProgressKey, setPlanStops, type DatePlan } from "@/utils/datePlans";
 import { duplicateStampDraft, insertAfter, carryStampXp } from "@/utils/duplicateAdminItems";
@@ -105,6 +106,7 @@ function buildOrderedStampList(
 function SortableStampRow({
   item,
   xpValue,
+  showXp,
   xpDefault,
   xpSaved,
   onXpChange,
@@ -119,6 +121,8 @@ function SortableStampRow({
   item: StampListItem;
   /** Raw input text — empty means "no override, use the default weight". */
   xpValue: string;
+  /** Per-stamp XP lives in the whole-site trainer config, so only the site owner sets it. */
+  showXp: boolean;
   xpDefault: number;
   /** True right after a save landed, so the row can say so. */
   xpSaved: boolean;
@@ -194,7 +198,7 @@ function SortableStampRow({
           </div>
         )}
       </div>
-      <label
+      {showXp && <label
         className="flex items-center gap-1.5 flex-shrink-0"
         title={`XP both partners earn when this stamp is checked in (default ${xpDefault})`}
       >
@@ -219,7 +223,7 @@ function SortableStampRow({
           className={`w-4 h-4 text-rose transition-opacity ${xpSaved ? "opacity-100" : "opacity-0"}`}
           aria-hidden="true"
         />
-      </label>
+      </label>}
       <button
         type="button"
         onClick={() => onReset(item)}
@@ -273,6 +277,18 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
   const { trainerConfig, setTrainerConfig } = useAdventure();
   /** Input text per stamp key while typing; committed to the config on blur. */
   const [xpDraft, setXpDraft] = useState<Record<string, string>>({});
+  // Per-stamp XP is saved in the whole-site trainer config, so only the site
+  // owner sees and sets it (critical issue #2). False until checked.
+  const [siteOwner, setSiteOwner] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    isSiteOwner().then((owner) => {
+      if (!cancelled) setSiteOwner(owner);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   /** Key of the stamp whose XP just saved, for the tick beside its box. */
   const [xpSavedKey, setXpSavedKey] = useState<string | null>(null);
   const [stamps, setStamps] = useState<CustomStamp[]>([]);
@@ -686,14 +702,16 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
       if (editingStamp) delete nextMap[stampKeyOf(editingStamp)];
       const parsedXp = Number(formData.xp.trim());
       const newKey = stampKeyOf(stampData);
-      if (formData.xp.trim() !== "" && Number.isFinite(parsedXp) && parsedXp >= 0) {
-        nextMap[newKey] = parsedXp;
-      } else {
-        delete nextMap[newKey];
+      if (siteOwner) {
+        if (formData.xp.trim() !== "" && Number.isFinite(parsedXp) && parsedXp >= 0) {
+          nextMap[newKey] = parsedXp;
+        } else {
+          delete nextMap[newKey];
+        }
+        const nextConfig: TrainerCardConfig = { ...trainerConfig, stampXp: nextMap };
+        setTrainerConfig(nextConfig);
+        await syncTrainerCardConfig(nextConfig);
       }
-      const nextConfig: TrainerCardConfig = { ...trainerConfig, stampXp: nextMap };
-      setTrainerConfig(nextConfig);
-      await syncTrainerCardConfig(nextConfig);
 
       setShowForm(false);
       setEditingStamp(null);
@@ -763,6 +781,7 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
                     key={item.id}
                     item={item}
                     xpValue={xpDraft[stampKeyOf(item.stamp)] ?? ""}
+                    showXp={siteOwner}
                     xpDefault={trainerConfig.weights.stamp}
                     xpSaved={xpSavedKey === stampKeyOf(item.stamp)}
                     onXpChange={handleXpChange}
@@ -1009,8 +1028,8 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
                   </label>
                 </div>
 
-                {/* XP granted on check-in */}
-                <div>
+                {/* XP granted on check-in (whole-site trainer config: site owner only) */}
+                {siteOwner && <div>
                   <label className={labelCls} htmlFor="stamp-xp">
                     XP on check-in
                   </label>
@@ -1031,7 +1050,7 @@ const StampsManager = ({ plan = null, onPlanChange }: StampsManagerProps = {}) =
                     Both partners earn this when the stamp is checked in. Blank uses the default of{" "}
                     {trainerConfig.weights.stamp} XP.
                   </p>
-                </div>
+                </div>}
 
                 {/* Submit button */}
                 <motion.button

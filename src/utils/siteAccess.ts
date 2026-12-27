@@ -43,3 +43,36 @@ const ALWAYS_OPEN_PATHS = ["/privacy", "/delete-account"];
 
 export const isAlwaysOpenPath = (pathname: string): boolean =>
   ALWAYS_OPEN_PATHS.includes(pathname.replace(/\/$/, ""));
+
+/**
+ * The auth app_metadata role that marks the site owner, the only account
+ * allowed to switch the site lock and trainer card (critical issue #2).
+ * app_metadata can be set only from the Supabase dashboard or service role,
+ * so nobody can grant it to themselves. RLS on global_admin_settings checks
+ * the same claim (sql/2026-12-19-site-lock-owner.sql).
+ */
+export const SITE_OWNER_ROLE = "owner";
+
+/** Whether an account's app_metadata (never user_metadata) marks it as the site owner. */
+export const isSiteOwnerMetadata = (appMetadata: unknown): boolean =>
+  typeof appMetadata === "object" &&
+  appMetadata !== null &&
+  (appMetadata as Record<string, unknown>).site_role === SITE_OWNER_ROLE;
+
+/**
+ * Admin tabs that edit one row for the whole site. Every other tab edits the
+ * signed-in couple's own data, so their setter keeps it.
+ */
+export const SITE_OWNER_ONLY_TABS: readonly string[] = ["trainer", "home"];
+
+/** The admin tabs to show, in their order. */
+export const visibleAdminTabs = <T extends string>(tabs: readonly T[], siteOwner: boolean): T[] =>
+  tabs.filter((tab) => siteOwner || !SITE_OWNER_ONLY_TABS.includes(tab));
+
+/**
+ * Whether this account may change whole-site settings. Being a couple's owner
+ * (is_pair_owner) never counts: any new account becomes one by making a
+ * partner invite. Only the app_metadata role does.
+ */
+export const canEditSiteWide = ({ appMetadata }: { isPairOwner: boolean; appMetadata: unknown }): boolean =>
+  isSiteOwnerMetadata(appMetadata);
