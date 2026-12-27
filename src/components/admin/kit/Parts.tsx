@@ -52,7 +52,7 @@ export const ListTools = ({
     ) : (
       <>
         {onReordering && (
-          <button type="button" className={cn(quietBtn, "px-3")} onClick={() => onReordering(true)} aria-label="Reorder">
+          <button type="button" className={cn(quietBtn, "min-w-11 px-3")} onClick={() => onReordering(true)} aria-label="Reorder">
             <ArrowUpDown aria-hidden />
             <span className="hidden sm:inline">Reorder</span>
           </button>

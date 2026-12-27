@@ -19,6 +19,7 @@ import { useAdminTools } from "@/components/admin/kit/AdminProvider";
 import EditPanel from "@/components/admin/kit/EditPanel";
 import ItemList, { actionItems, type ListItem } from "@/components/admin/kit/ItemList";
 import { BigSwitch, Empty, Field, GroupLabel, Loading, SectionHead, SectionTabs } from "@/components/admin/kit/Parts";
+import { toastUndo } from "@/components/admin/kit/toastUndo";
 import { inputCls } from "@/components/admin/kit/styles";
 import { rowActions, sameDraft, type RowActionId } from "@/utils/adminItems";
 import { ITEM_SHOP_POOL, SHELF_ORDER, tierOf, type ShelfTier } from "@/utils/itemShop";
@@ -156,9 +157,7 @@ const Shelf = () => {
       put(row, row);
       explain(result, hidden ? "hide that item" : "show that item");
     } else if (!undoing) {
-      toast(hidden ? `${row.name} is off sale` : `${row.name} is for sale again`, {
-        action: { label: "Undo", onClick: () => void setHidden({ ...row, hidden }, !hidden, true) },
-      });
+      toastUndo(hidden ? `${row.name} is off sale` : `${row.name} is for sale again`, () => void setHidden({ ...row, hidden }, !hidden, true));
     }
   };
 

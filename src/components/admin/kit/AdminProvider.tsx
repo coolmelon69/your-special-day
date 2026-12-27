@@ -135,7 +135,7 @@ export const AdminProvider = ({ children }: { children: React.ReactNode }) => {
     <AdminContext.Provider value={tools}>
       {children}
       <AlertDialog open={open} onOpenChange={(next) => !next && settle(false)}>
-        <AlertDialogContent className="z-[80] w-[calc(100%-2rem)] max-w-md rounded-2xl motion-reduce:!animate-none sm:rounded-2xl">
+        <AlertDialogContent overlayClassName="z-[75] bg-foreground/40 motion-reduce:!animate-none" className="z-[80] w-[calc(100%-2rem)] max-w-md rounded-2xl motion-reduce:!animate-none sm:rounded-2xl">
           <AlertDialogHeader className="text-left">
             <AlertDialogTitle className="font-serif text-2xl font-bold leading-tight">{question?.title}</AlertDialogTitle>
             <AlertDialogDescription className="text-base text-muted-foreground">{question?.body}</AlertDialogDescription>

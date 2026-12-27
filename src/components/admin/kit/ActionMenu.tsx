@@ -55,7 +55,7 @@ const ActionMenu = ({ title, items, onPick, trigger, label, align = "end" }: Act
         <span className="contents" onClick={() => setOpen(true)}>
           {button}
         </span>
-        <DrawerContent className="z-[70] max-h-[85dvh] rounded-t-3xl border-border bg-card px-2 pb-[max(1rem,env(safe-area-inset-bottom))] motion-reduce:!transition-none">
+        <DrawerContent overlayClassName="z-[65] bg-foreground/40" className="z-[70] max-h-[85dvh] rounded-t-3xl border-border bg-card px-2 pb-[max(1rem,env(safe-area-inset-bottom))] motion-reduce:!transition-none">
           <DrawerTitle className="truncate px-3 pb-1 pt-4 text-sm font-medium tracking-normal text-muted-foreground">{title}</DrawerTitle>
           <DrawerDescription className="sr-only">Pick what to do</DrawerDescription>
           <div role="menu" aria-label={title} className="overflow-y-auto">

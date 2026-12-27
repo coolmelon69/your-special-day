@@ -6,6 +6,7 @@ import { useAdminTools } from "@/components/admin/kit/AdminProvider";
 import EditPanel from "@/components/admin/kit/EditPanel";
 import ItemList, { actionItems, type ListItem } from "@/components/admin/kit/ItemList";
 import { BigSwitch, Empty, Field, Fold, ListTools, Loading } from "@/components/admin/kit/Parts";
+import { toastUndo } from "@/components/admin/kit/toastUndo";
 import { inputCls, labelCls, plainBtn } from "@/components/admin/kit/styles";
 import { rowActions, sameDraft, type RowActionId } from "@/utils/adminItems";
 import { countLine } from "@/utils/adminSections";
@@ -416,9 +417,7 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
   const handleHide = async (item: StampListItem) => {
     const wasHidden = isItemHidden(item);
     if (!(await handleToggleVisibility(item))) return;
-    toast(wasHidden ? `${item.stamp.title} is showing again` : `${item.stamp.title} is hidden`, {
-      action: { label: "Undo", onClick: () => void latestToggle.current(item.id) },
-    });
+    toastUndo(wasHidden ? `${item.stamp.title} is showing again` : `${item.stamp.title} is hidden`, () => void latestToggle.current(item.id));
   };
   /* Undo can be tapped after other changes, so it looks the stop up again
      instead of replaying the lists it was made with. */

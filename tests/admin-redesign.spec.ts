@@ -13,7 +13,7 @@ const test = base.extend({
   },
 });
 
-const row = (page: Page, title: string) => page.getByRole("listitem").filter({ hasText: title }).first();
+const row = (page: Page, title: string) => page.getByRole("main").getByRole("listitem").filter({ hasText: title }).first();
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test("opens on a contents page that reaches every section", async ({ page }) => {

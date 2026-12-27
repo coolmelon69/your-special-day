@@ -188,7 +188,7 @@ const PartnerSettings = () => {
 
       <GroupLabel note={`Up to ${MAX_GRANT} at a time`}>Give coins</GroupLabel>
       <div className={cn(sheetCls, "divide-y-0 p-4")}>
-        <ChoiceRow
+        <ChoiceRow<"me" | "partner">
           label="Who gets the coins"
           value={grantTarget}
           options={[
