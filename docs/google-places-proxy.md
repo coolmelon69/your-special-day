@@ -1,7 +1,7 @@
 # Google Places: keep the key out of the browser
 
-Status: built on a branch. The SQL is not run, the function is not deployed and
-nothing is merged.
+Status: on 2026-12-27 the SQL was run and the function deployed on special_day.
+The app change is on a branch, not merged, and the new key is not set yet.
 
 ## What was wrong
 
@@ -39,8 +39,8 @@ The live site keeps using the old key until step 5, so nothing breaks before it.
 2. **Supabase secrets (you):** add `GOOGLE_PLACES_API_KEY`. Check
    `ALLOWED_ORIGINS` is there too, with the live site's address (`groq-proxy`
    uses the same one).
-3. Run `sql/2026-12-27-places-usage.sql`, then its test file.
-4. Deploy `places-proxy` with verify_jwt on.
+3. Done: run `sql/2026-12-27-places-usage.sql`, then its test file.
+4. Done: deploy `places-proxy` with verify_jwt on.
 5. Merge to main, then try a cafe search and a Fortune Teller card on the site.
 6. **Google Cloud (you):** delete the old key. Only this stops the exposed one,
    because older Vercel deployments still carry it.

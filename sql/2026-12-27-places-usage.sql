@@ -1,6 +1,6 @@
 -- Daily Google lookup counts for the places-proxy Edge Function.
 --
--- NOT RUN YET. Run this on the special_day project before deploying places-proxy.
+-- Run on the special_day project on 2026-12-27 (migration places_usage).
 --
 -- Separate from ai_usage: that table allows 20 AI answers a day, while one page
 -- of cafe photos can be dozens of lookups, so sharing it would block one with
