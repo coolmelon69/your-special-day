@@ -320,8 +320,9 @@ test("an entry sent as a postcard shows as one, and turns over", async ({ page }
   const body = entryBody("postcard");
   const composer = await openComposer(page);
   await composer.getByTestId("diary-body").fill(body);
-  await composer.getByTestId("diary-next").click();
+  // The cards are there while writing, not only on the next screen.
   await composer.getByTestId("postcard-pick-seaside").click();
+  await composer.getByTestId("diary-next").click();
   await expect(composer.getByTestId("postcard")).toHaveAttribute("data-design", "seaside");
   await page.waitForTimeout(600);
   createdAny = true;
