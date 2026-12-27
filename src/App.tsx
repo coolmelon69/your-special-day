@@ -30,6 +30,7 @@ import LockscreenPage from "./pages/LockscreenPage";
 import TrainerCardPage from "./pages/TrainerCardPage";
 import PrintGiftsPage from "./pages/PrintGiftsPage";
 import { isSiteUnlocked } from "@/utils/adminAuth";
+import { siteGateView } from "@/utils/siteAccess";
 import { useDayReminders } from "@/hooks/useDayReminders";
 
 // Day-of reminders run app-wide while the site is open (see useDayReminders).
@@ -105,14 +106,21 @@ const SiteContent = ({
   passwordLocked: boolean;
   onUnlock: () => void;
 }) => {
-  const { siteLockEnabled } = useAdventure();
+  const { siteLockSetting } = useAdventure();
   const location = useLocation();
-  const locked = siteLockEnabled && passwordLocked;
+  const view = siteGateView(siteLockSetting, passwordLocked);
 
   // The nav sits outside the page's boundary, so one page crashing leaves the
   // nav on screen and she can still get to every other page. The boundary
   // clears itself on navigation; "Try again" remounts the page.
-  return locked ? (
+  // While the lock toggle is still loading, a plain screen in the page's own
+  // colour: no password box that flashes and vanishes when the lock is off,
+  // and no site before we know the lock is off.
+  if (view === "loading") {
+    return <main className="min-h-screen bg-background" aria-busy="true" />;
+  }
+
+  return view === "lockscreen" ? (
     <LockscreenPage onUnlock={onUnlock} />
   ) : (
     <>

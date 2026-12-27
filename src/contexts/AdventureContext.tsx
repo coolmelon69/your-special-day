@@ -196,6 +196,8 @@ interface AdventureContextType {
   setTrainerCardEnabled: (enabled: boolean) => void;
   /** Global admin switch: require the site-wide password lockscreen. */
   siteLockEnabled: boolean;
+  /** The same toggle, but `null` until it has loaded — for the site gate. */
+  siteLockSetting: boolean | null;
   setSiteLockEnabled: (enabled: boolean) => void;
   /** Global admin-tuned XP weights + rank ladder. */
   trainerConfig: TrainerCardConfig;
@@ -1504,6 +1506,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         trainerCardEnabled: trainerCardEnabled ?? true,
         setTrainerCardEnabled,
         siteLockEnabled: siteLockEnabled ?? true,
+        siteLockSetting: siteLockEnabled,
         setSiteLockEnabled,
         trainerConfig,
         setTrainerConfig,
