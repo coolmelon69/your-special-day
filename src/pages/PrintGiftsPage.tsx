@@ -23,6 +23,7 @@ import { DisplayHeading, Eyebrow } from "@/components/editorial";
 import { toast } from "@/hooks/use-toast";
 import { formatGiftCode, listMyMysteryGifts, type MysteryGift } from "@/utils/mysteryGifts";
 import { attachGiftPrintImage, clearGiftPrintImage, type PrintSlot } from "@/utils/giftPrintImages";
+import { ACCEPT_IMAGE_TYPES, checkImageFile } from "@/utils/uploadGuard";
 
 /**
  * The print bench: pick the gifts, pick a design for each, lay them on sheets.
@@ -137,6 +138,13 @@ const PrintGiftsPage = () => {
   const handleUpload = useCallback(
     async (giftId: string, slot: PrintSlot, file: File | undefined) => {
       if (!file) return;
+
+      // Say why up front: a refused type or size is not a connection problem.
+      const check = checkImageFile(file);
+      if (check.ok === false) {
+        toast({ variant: "destructive", title: "Could not attach that image", description: check.message });
+        return;
+      }
 
       setFocusId(giftId);
       setBusySlot(`${giftId}:${slot}`);
@@ -374,7 +382,7 @@ const PrintGiftsPage = () => {
               {rows.length > 1 && (
                 <section className="mt-10">
                   <p className="mb-3 font-mono text-[10px] uppercase tracking-[0.28em] text-muted-foreground">
-                    Order on the sheet — drag to rearrange
+                    Order on the sheet (drag to rearrange)
                   </p>
                   <ul className="space-y-1.5">
                     {cards.map(({ row, gift, number }, i) => (
@@ -515,7 +523,7 @@ const PreviewPanel = ({
         </div>
         {!onSheet && (
           <p className="mt-2 text-[11px] leading-snug text-muted-foreground">
-            Not on the sheet yet — tick it to include it.
+            Not on the sheet yet. Tick it to include it.
           </p>
         )}
       </>
@@ -578,7 +586,7 @@ const ImageSlotButton = ({
       <input
         ref={input}
         type="file"
-        accept="image/*"
+        accept={ACCEPT_IMAGE_TYPES}
         className="hidden"
         onChange={(e) => {
           onPick(e.target.files?.[0]);

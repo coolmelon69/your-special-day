@@ -16,6 +16,9 @@ export type CustomStamp = {
   is_secret?: boolean;
   /** Hidden by an admin: gone from the journey, but the row (and its order) is kept. */
   hidden?: boolean;
+  /** Frozen progress key, set on the first rename or retime so the stop keeps
+   *  its stamp, photos and coins (see src/utils/stopKey.ts). */
+  stampKey?: string;
   createdAt: number;
   updatedAt: number;
 };

@@ -144,7 +144,7 @@ const DiaryComposer = ({
     setPicked((current) => [...current, ...accepted]);
     setNotice(
       files.length > accepted.length
-        ? `Only ${accepted.length === 1 ? "one" : accepted.length} of those fit — ${MAX_PHOTOS} photos per entry.`
+        ? `Only ${accepted.length === 1 ? "one" : accepted.length} of those fit. Each entry takes ${MAX_PHOTOS} photos.`
         : null
     );
   };
@@ -210,8 +210,8 @@ const DiaryComposer = ({
     }
     setError(
       isEditing
-        ? "That rewrite didn't save. Your words are still here — try again."
-        : "That didn't save. Your words are still here — try again."
+        ? "That rewrite didn't save. Your words are still here, so try again."
+        : "That didn't save. Your words are still here, so try again."
     );
   };
 
@@ -233,7 +233,7 @@ const DiaryComposer = ({
               {isEditing ? "Say it again, better" : "Dear diary"}
             </SheetTitle>
             <SheetDescription className="sr-only">
-              Write an entry for the shared diary — a title, the entry itself, how the day felt,
+              Write an entry for the shared diary: a title, the entry itself, how the day felt,
               and up to {MAX_PHOTOS} photos.
             </SheetDescription>
             <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.16em] text-rose">
@@ -247,7 +247,7 @@ const DiaryComposer = ({
                 htmlFor="diary-title-field"
                 className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground"
               >
-                Title — optional
+                Title (optional)
               </label>
               <input
                 id="diary-title-field"
@@ -280,14 +280,14 @@ const DiaryComposer = ({
                 data-testid="diary-body"
                 value={body}
                 onChange={(event) => setBody(event.target.value)}
-                placeholder="How the day actually went. Jangan malu-malu — nobody else is reading this."
+                placeholder="How the day actually went. Jangan malu-malu, nobody else is reading this."
                 className="mt-2 min-h-[180px] rounded-[10px] border-border bg-card text-[15px] leading-relaxed"
               />
             </div>
 
             <div>
               <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-                How it felt — optional
+                How it felt (optional)
               </p>
               <div className="mt-2">
                 <MoodPicker value={mood} onChange={setMood} />
@@ -301,7 +301,7 @@ const DiaryComposer = ({
               onRemove={handleRemove}
               disabled={isSaving}
               notice={
-                full ? `${MAX_PHOTOS} is the limit — remove one to swap it in.` : notice
+                full ? `${MAX_PHOTOS} is the limit. Remove one to swap it in.` : notice
               }
             />
           </div>

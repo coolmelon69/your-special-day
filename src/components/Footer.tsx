@@ -20,7 +20,7 @@ const Footer = () => {
           <div>
             <Eyebrow>Colophon</Eyebrow>
             <p className="display mt-4 max-w-[26ch] font-serif text-2xl leading-snug text-foreground md:text-3xl">
-              Made by hand, over more nights than I'll admit, for <em>Mochi</em>
+              Made by hand for <em>Mochi</em>, over a lot of nights
               <span className="dot-accent">.</span>
             </p>
           </div>
@@ -28,7 +28,7 @@ const Footer = () => {
           <div className="space-y-1.5 font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground md:text-right">
             <p>Built by Melon</p>
             <p>Set in Cormorant Garamond &amp; DM Sans</p>
-            <p>{year} · no rights reserved, all of it yours</p>
+            <p>{year} · no rights reserved, it's all yours</p>
             <p className="flex items-center gap-2 md:justify-end">
               <Tag className="h-4 w-4 text-muted-foreground" />v{pkg.version}
             </p>

@@ -1,7 +1,7 @@
 import { Helmet } from "react-helmet-async";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
-import { Download, BookOpen, Trash2, X, Calendar, MapPin, Images, Printer } from "lucide-react";
+import { Download, BookOpen, Trash2, X, Calendar, MapPin, Images, Printer, ChevronLeft, ChevronRight } from "lucide-react";
 import { useAdventure } from "@/contexts/AdventureContext";
 import {
   generateMemoryBookPages,
@@ -15,8 +15,24 @@ import { useLocation } from "react-router-dom";
 import { loadCouponAchievements, syncCheckpointPhoto } from "@/utils/supabaseSync";
 import { Eyebrow, KineticHeading, EditorialFigure } from "@/components/editorial";
 import DevelopFilmPanel from "@/components/DevelopFilmPanel";
+import { mosaicLayout, stepPhotoIndex, type MosaicVariant } from "@/utils/memoryBookMosaic";
+import { cn } from "@/lib/utils";
 
 const ACHIEVEMENT_STORAGE_KEY = "coupon-achievements";
+
+// Desktop grid card: the photo panel's shape follows the stop's photo count.
+const MOSAIC_GRID: Record<MosaicVariant, string> = {
+  one: "grid-cols-1",
+  two: "grid-cols-2",
+  three: "grid-cols-[2fr_1fr] grid-rows-2",
+  many: "grid-cols-[2fr_1fr] grid-rows-3",
+};
+const MOSAIC_FIRST_TILE: Record<MosaicVariant, string> = {
+  one: "",
+  two: "",
+  three: "row-span-2",
+  many: "row-span-3",
+};
 const DEVELOPED_STORAGE_KEY = "memory-book-developed";
 
 // ponytail: `checkpoint_photos` has no `is_developed` column, and reloadPhotosFromCloud wipes the
@@ -162,7 +178,7 @@ const MemoryBookPage = () => {
         // Only photos already in Storage have a cloud row worth updating; local-only captures
         // would push their whole data URL into the metadata table.
         if (user && photo.storageUrl) {
-          await syncCheckpointPhoto(filed);
+          if (await syncCheckpointPhoto(filed)) await upsertPhoto({ ...filed, cloudSynced: true });
         }
         developedIds.add(photo.id);
       }
@@ -182,13 +198,31 @@ const MemoryBookPage = () => {
     setSelectedPhoto(null);
   };
 
+  // Previous / next inside the open stop, so photos behind a "+N" tile are reachable.
+  const stepSelectedPhoto = (delta: number) => {
+    setSelectedPhoto((current) => {
+      if (!current) return current;
+      const list = current.page.photos;
+      const index = list.findIndex((p) => p.id === current.photo.id);
+      const next = stepPhotoIndex(index, delta, list.length);
+      return next === index ? current : { photo: list[next], page: current.page };
+    });
+  };
+
+  const selectedIndex = selectedPhoto
+    ? selectedPhoto.page.photos.findIndex((p) => p.id === selectedPhoto.photo.id)
+    : -1;
+  const selectedTotal = selectedPhoto ? selectedPhoto.page.photos.length : 0;
+
   useEffect(() => {
     if (!selectedPhoto) return;
-    const handleEscape = (e: KeyboardEvent) => {
+    const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSelectedPhoto(null);
+      if (e.key === "ArrowLeft") stepSelectedPhoto(-1);
+      if (e.key === "ArrowRight") stepSelectedPhoto(1);
     };
-    window.addEventListener("keydown", handleEscape);
-    return () => window.removeEventListener("keydown", handleEscape);
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
   }, [selectedPhoto]);
 
   const formatTimestamp = (timestamp: number) => {
@@ -221,7 +255,7 @@ const MemoryBookPage = () => {
     return (
       <>
         <Helmet>
-          <title>Memory Book — Your Special Day</title>
+          <title>Memory Book - Your Special Day</title>
         </Helmet>
         <div className="min-h-screen flex items-center justify-center bg-background pt-20 px-4">
           <motion.div
@@ -236,7 +270,7 @@ const MemoryBookPage = () => {
               No Memories Yet.
             </h2>
             <p className="font-sans font-light text-muted-foreground leading-relaxed">
-              Start capturing photos at stamps to build your memory book — every adventure deserves a page.
+              Take photos at your stamps to start building your memory book.
             </p>
           </motion.div>
         </div>
@@ -249,7 +283,7 @@ const MemoryBookPage = () => {
   return (
     <>
       <Helmet>
-        <title>Memory Book — Your Special Day</title>
+        <title>Memory Book - Your Special Day</title>
       </Helmet>
 
       <main className="min-h-screen bg-background pt-20 pb-24">
@@ -314,11 +348,18 @@ const MemoryBookPage = () => {
           </AnimatePresence>
 
           {/* Memory pages */}
-          <div className="space-y-10 max-w-4xl mx-auto">
-            {pages.map((page, pageIndex) => (
+          {/* One stop per row on phones, tablets and print; three across from lg (1024px). */}
+          <div
+            data-testid="memory-pages"
+            className="grid grid-cols-1 gap-10 max-w-4xl mx-auto lg:max-w-none lg:grid-cols-3 lg:gap-x-8 lg:gap-y-10 print:block print:space-y-10 print:max-w-4xl"
+          >
+            {pages.map((page, pageIndex) => {
+              const layout = mosaicLayout(page.photos.length);
+              return (
+              <Fragment key={`${page.checkpoint.time}-${page.checkpoint.title}`}>
               <motion.div
-                key={`${page.checkpoint.time}-${page.checkpoint.title}`}
-                className="bg-card border border-border rounded-2xl overflow-hidden shadow-lavender"
+                data-testid="memory-stop-card"
+                className="bg-card border border-border rounded-2xl overflow-hidden shadow-lavender lg:hidden print:block"
                 initial={{ opacity: 0, y: 30 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: pageIndex * 0.08, duration: 0.5 }}
@@ -373,7 +414,79 @@ const MemoryBookPage = () => {
                   </div>
                 </div>
               </motion.div>
-            ))}
+
+              {/* Desktop grid card: one photo panel, then the stop's time, title and description. */}
+              <motion.article
+                data-testid="memory-grid-card"
+                className="hidden lg:flex print:hidden flex-col h-full bg-card border border-border rounded-2xl overflow-hidden shadow-lavender"
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: pageIndex * 0.06, duration: 0.5 }}
+              >
+                <div className={cn("grid aspect-[4/3] gap-[3px] bg-card", MOSAIC_GRID[layout.variant])}>
+                  {page.photos.slice(0, layout.shown).map((photo, photoIndex) => {
+                    const more = photoIndex === layout.shown - 1 ? layout.hidden : 0;
+                    return (
+                      <div
+                        key={photo.id}
+                        data-testid="memory-grid-tile"
+                        className={cn("relative overflow-hidden min-h-0 group", photoIndex === 0 && MOSAIC_FIRST_TILE[layout.variant])}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handlePhotoClick(photo, page)}
+                          className="block w-full h-full bg-muted cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                          aria-label={`Open photo ${photoIndex + 1} of ${page.photos.length}, ${page.checkpoint.title}${more ? `, and ${more} more` : ""}`}
+                        >
+                          <img
+                            src={photo.storageUrl || photo.src}
+                            alt={photo.caption || "Memory"}
+                            loading="lazy"
+                            className="w-full h-full object-cover vintage-film transition-transform duration-700 group-hover:scale-[1.04]"
+                          />
+                        </button>
+                        {more > 0 ? (
+                          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center bg-foreground/55 text-white">
+                            <span className="font-serif italic font-medium text-3xl leading-none">+{more}</span>
+                            <span className="font-mono-caption mt-1 opacity-85">more</span>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleDeletePhoto(photo.id, false); }}
+                            disabled={deletingPhotoId === photo.id}
+                            className="absolute top-2 left-2 z-10 grid place-items-center w-[30px] h-[30px] rounded-[9px] border border-border bg-card/85 backdrop-blur-sm text-destructive hover:bg-destructive hover:text-destructive-foreground hover:border-transparent [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed no-print"
+                            title="Delete photo"
+                            aria-label={`Delete photo ${photoIndex + 1} of ${page.checkpoint.title}`}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-col flex-1 px-[22px] pt-[18px] pb-[22px]">
+                  <div className="flex items-center justify-between gap-3 font-mono-caption">
+                    <span className="inline-flex items-center gap-2 text-primary/70">
+                      <span className="inline-block w-[1.125rem] h-px bg-primary/50" />
+                      {String(pageIndex + 1).padStart(2, "0")} · {page.checkpoint.time}
+                    </span>
+                    <span className="text-muted-foreground tracking-[0.08em]">
+                      {page.photos.length} {page.photos.length === 1 ? "photo" : "photos"}
+                    </span>
+                  </div>
+                  <h2 className="font-serif text-2xl font-semibold leading-tight text-foreground mt-2 mb-1.5 line-clamp-2">
+                    {page.checkpoint.title}
+                  </h2>
+                  <p className="font-sans font-light text-sm leading-relaxed text-muted-foreground line-clamp-2">
+                    {page.checkpoint.description}
+                  </p>
+                </div>
+              </motion.article>
+              </Fragment>
+              );
+            })}
           </div>
         </div>
 
@@ -406,6 +519,11 @@ const MemoryBookPage = () => {
                     </h3>
                   </div>
                   <div className="flex items-center gap-2">
+                    {selectedTotal > 1 && (
+                      <span className="font-mono text-xs text-muted-foreground mr-1">
+                        {selectedIndex + 1} / {selectedTotal}
+                      </span>
+                    )}
                     <motion.button
                       onClick={() => handleDeletePhoto(selectedPhoto.photo.id, true)}
                       disabled={deletingPhotoId === selectedPhoto.photo.id}
@@ -429,11 +547,35 @@ const MemoryBookPage = () => {
 
                 {/* Image */}
                 <div className="p-6 md:p-8">
+                  <div className="relative">
+                  {selectedTotal > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => stepSelectedPhoto(-1)}
+                        disabled={selectedIndex <= 0}
+                        aria-label="Previous photo"
+                        className="absolute left-2 top-1/2 -translate-y-1/2 z-10 grid place-items-center w-10 h-10 rounded-full border border-border bg-card/90 backdrop-blur-sm shadow-lavender text-foreground disabled:opacity-35 disabled:cursor-default"
+                      >
+                        <ChevronLeft size={18} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => stepSelectedPhoto(1)}
+                        disabled={selectedIndex >= selectedTotal - 1}
+                        aria-label="Next photo"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 z-10 grid place-items-center w-10 h-10 rounded-full border border-border bg-card/90 backdrop-blur-sm shadow-lavender text-foreground disabled:opacity-35 disabled:cursor-default"
+                      >
+                        <ChevronRight size={18} />
+                      </button>
+                    </>
+                  )}
                   <img
                     src={selectedPhoto.photo.storageUrl || selectedPhoto.photo.src}
                     alt={selectedPhoto.photo.caption || "Memory"}
                     className="w-full h-auto object-contain max-h-[55vh] mx-auto rounded-xl"
                   />
+                  </div>
 
                   {/* Details */}
                   <div className="mt-6 space-y-3">

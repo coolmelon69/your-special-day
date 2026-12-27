@@ -13,3 +13,23 @@ export const hasSiteAccess = (
   siteLockEnabled: boolean,
   unlocked: boolean
 ): boolean => !siteLockEnabled || unlocked;
+
+/** What the site gate shows: a neutral splash, the password screen, or the site. */
+export type SiteGateView = "loading" | "lockscreen" | "site";
+
+/**
+ * The gate's one decision. `siteLockEnabled` is the admin toggle as loaded
+ * from Supabase, or `null` while that load is still in flight.
+ * `passwordLocked` is true on a private page this session hasn't unlocked.
+ */
+export const siteGateView = (
+  siteLockEnabled: boolean | null,
+  passwordLocked: boolean
+): SiteGateView => {
+  // Unlocked session or public page: nothing to wait for.
+  if (!passwordLocked) return "site";
+  // Toggle still loading: show neither the password screen (it would flash
+  // and vanish when the lock is off) nor the site (the lock might be on).
+  if (siteLockEnabled === null) return "loading";
+  return siteLockEnabled ? "lockscreen" : "site";
+};

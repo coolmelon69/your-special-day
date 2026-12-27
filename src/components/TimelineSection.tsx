@@ -152,7 +152,7 @@ export const checkLocation = (
             }
             break;
           case error.POSITION_UNAVAILABLE:
-            errorMessage += "Location information is unavailable. Please ensure location services are enabled on your device.";
+            errorMessage += "We couldn't get your location. Check that location services are on.";
             break;
           case error.TIMEOUT:
             errorMessage += "Location request timed out. Please try again.";
@@ -193,6 +193,9 @@ export type Photo = {
   stickers?: Sticker[]; // Array of sticker overlays
   caption?: string;
   isDeveloped?: boolean;
+  /** True once the cloud row is known to exist; false when the upload worked
+   *  but the row failed. A cloud reload keeps a photo the cloud hasn't seen. */
+  cloudSynced?: boolean;
 };
 
 // Export types for use in other components
@@ -211,13 +214,14 @@ export type ItineraryItem = {
     radius: number; // radius in meters
   };
   photos?: Photo[]; // Photos captured at this checkpoint
+  stampKey?: string; // A renamed custom stop's frozen progress key (utils/stopKey.ts)
 };
 
 export const initialItinerary: ItineraryItem[] = [
   {
     time: "9:00 AM",
     title: "Breakfast Quest",
-    description: "Wake up to your favorite breakfast with fresh flowers and orange juice",
+    description: "Your favorite breakfast, with fresh flowers and orange juice",
     sprite: "coffee",
     isActive: true,
     isPast: false,
@@ -230,7 +234,7 @@ export const initialItinerary: ItineraryItem[] = [
   {
     time: "11:00 AM",
     title: "Flower Gathering",
-    description: "Pick out the most beautiful bouquet from the local flower market",
+    description: "Pick out a bouquet at the local flower market",
     sprite: "flower",
     isActive: false,
     isPast: false,
@@ -256,7 +260,7 @@ export const initialItinerary: ItineraryItem[] = [
   {
     time: "3:30 PM",
     title: "Memory Capture",
-    description: "Capturing beautiful moments at our favorite spot in the park",
+    description: "Photos at our favorite spot in the park",
     sprite: "camera",
     isActive: false,
     isPast: false,
@@ -282,7 +286,7 @@ export const initialItinerary: ItineraryItem[] = [
   {
     time: "9:00 PM",
     title: "Starlight Banquet",
-    description: "Elegant candlelit dinner with a stunning city view",
+    description: "Candlelit dinner with a view of the city",
     sprite: "dinner",
     isActive: false,
     isPast: false,
@@ -991,14 +995,22 @@ const [pendingReveal, setPendingReveal] = useState<{
     try {
       await addPhoto(photoData.checkpointId, photoData);
       if (selectedEvent) {
-        const checkpointId = activeCheckpointKey(selectedEvent);
-        const photos = await getPhotosByCheckpoint(checkpointId);
-        setCheckpointPhotos(photos);
+        // The photo is saved by now; a failed refresh of the list isn't a
+        // failed save, so it mustn't make the editor say it didn't save.
+        try {
+          const checkpointId = activeCheckpointKey(selectedEvent);
+          const photos = await getPhotosByCheckpoint(checkpointId);
+          setCheckpointPhotos(photos);
+        } catch (refreshError) {
+          console.warn("Saved the photo, but couldn't refresh the list:", refreshError);
+        }
       }
       setShowPhotoEditor(false);
       setCapturedPhotoSrc("");
     } catch (error) {
       console.error("Error saving photo:", error);
+      // Let the editor see it: it stays open and tells her the photo didn't save.
+      throw error;
     }
   };
 
@@ -1069,10 +1081,10 @@ const [pendingReveal, setPendingReveal] = useState<{
         setIsCheckingLocation(false);
         if (locationResult.distance !== undefined) {
           setLocationError(
-            `You are ${locationResult.distance}m away from the location. Please go to ${item.title} location to check in.`
+            `You're ${locationResult.distance}m away. Go to ${item.title} to check in.`
           );
         } else {
-          setLocationError(locationResult.error || "Unable to verify your location. Please try again.");
+          setLocationError(locationResult.error || "We couldn't check your location. Please try again.");
         }
         return;
       }

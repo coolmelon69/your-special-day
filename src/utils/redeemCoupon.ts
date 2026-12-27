@@ -1,8 +1,14 @@
 import {
   syncCouponAchievements,
   loadCouponAchievements,
+  loadCouponRowForRedeem,
+  saveCouponRowIfUnchanged,
+  callRedeemCouponRpc,
   type AchievementData,
 } from "@/utils/supabaseSync";
+import { redeemCouponWith, convertCouponId } from "@/utils/couponRedemption";
+
+export { convertCouponId };
 
 export type RedeemResult =
   | { status: "redeemed"; data: AchievementData }
@@ -10,18 +16,37 @@ export type RedeemResult =
   | { status: "error" };
 
 /**
- * Maps a coupon's id (number for defaults, string for custom coupons) to the
- * numeric id used in `redeemedCouponIds`. Custom coupons hash into the 10000+
- * range so they never collide with default coupon ids (1-3).
+ * A redeem can also stop because the current list didn't load. Nothing is
+ * saved then, so the screen should ask the user to try again rather than
+ * report a failed write.
  */
-export const convertCouponId = (id: number | string): number => {
-  if (typeof id === "number") return id;
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) {
-    hash = (hash << 5) - hash + id.charCodeAt(i);
-    hash = hash & hash;
+export type RedeemCouponResult =
+  | RedeemResult
+  | { status: "load_failed" }
+  | { status: "not_enough_coins" }
+  | { status: "unknown_coupon" }
+  | { status: "needs_update" };
+
+/** What to show when a redeem stops because the list didn't load. */
+export const LOAD_FAILED_MESSAGE =
+  "We couldn't load your coupons, so nothing was redeemed. Check your connection and try again.";
+
+/** Screen text for every way a redeem can stop with nothing changed. */
+export const redeemStopMessage = (
+  status: Exclude<RedeemCouponResult["status"], "redeemed" | "already">
+): string => {
+  switch (status) {
+    case "load_failed":
+      return LOAD_FAILED_MESSAGE;
+    case "not_enough_coins":
+      return "Not enough coins for this coupon yet. Nothing was spent.";
+    case "unknown_coupon":
+      return "This coupon isn't in your book.";
+    case "needs_update":
+      return "Paid coupons are switched off until the app's database update is done. Nothing was spent.";
+    default:
+      return "The magic had a hiccup, try again!";
   }
-  return 10000 + Math.abs(hash);
 };
 
 /**
@@ -29,66 +54,38 @@ export const convertCouponId = (id: number | string): number => {
  * redemption. Shared by the ticket modal and the QR scanner so both write the
  * same row instead of drifting apart.
  *
- * Always re-reads the DB first so two devices redeeming at once don't clobber
- * each other's list.
+ * Re-reads the DB first and refuses to write if that read fails (a failed read
+ * used to be treated as an empty list, wiping every earlier redemption). The
+ * save only lands if the row is unchanged since the read, so two devices
+ * redeeming at once each add their own coupon. See `couponRedemption.ts`.
  */
 /**
- * NOT SPENDING COINS HERE. A coupon can now carry `priceCoins`
- * (see `CustomCoupon.priceCoins` in src/types/admin.ts) and the UI shows it
- * locked when the wallet is short, but redemption below never debits the
- * balance. Coupons aren't in the `buy_sku` SQL catalogue
- * (sql/2026-08-08-items-shop.sql), so there is no server-side function that
- * can safely charge for one yet — and deducting coins client-side here would
- * be trivially forgeable (nothing stops a call straight to `redeemCoupon`
- * bypassing any client-side check). Wiring this up for real needs a coupon
- * branch added to `buy_sku` and a call to it before/at redemption.
+ * Coins: a priced coupon is charged by `redeem_coupon` in the database
+ * (sql/2026-12-19-coupon-redeem.sql), which reads the price from
+ * `custom_coupons.price_coins`, never from here. Before that function is
+ * installed, priced coupons are refused instead of being given away free.
  */
 export const redeemCoupon = async (
-  couponId: number,
+  /** The coupon as it is in the book: its own id (number or string) and price. */
+  coupon: { id: number | string; priceCoins?: number },
   totalCoupons: number,
   fallbackData?: AchievementData
-): Promise<RedeemResult> => {
+): Promise<RedeemCouponResult> => {
   try {
-    const remote = await loadCouponAchievements();
-    const current: AchievementData = remote?.data ??
-      fallbackData ?? {
-        redeemedCouponIds: [],
-        achievementsUnlocked: [],
-        achievementTimestamps: {},
-      };
-
-    if (current.redeemedCouponIds.includes(couponId)) {
-      return { status: "already", data: current };
-    }
-
-    const nextRedeemed = [...current.redeemedCouponIds, couponId];
-    const now = Date.now();
-    const nextUnlocked = [...(current.achievementsUnlocked || [])];
-    const nextTimestamps = { ...(current.achievementTimestamps || {}) };
-
-    const unlock = (id: string, threshold: number) => {
-      if (nextRedeemed.length >= threshold && !nextUnlocked.includes(id)) {
-        nextUnlocked.push(id);
-        nextTimestamps[id] = now;
-      }
-    };
-
-    unlock("adventure-seeker", 1);
-    unlock("romantic-explorer", 5);
-    if (totalCoupons > 0) unlock("coupon-master", totalCoupons);
-
-    const nextData: AchievementData = {
-      redeemedCouponIds: nextRedeemed,
-      achievementsUnlocked: nextUnlocked,
-      achievementTimestamps: nextTimestamps,
-    };
-
-    const ok = await syncCouponAchievements(nextData);
-    if (!ok) return { status: "error" };
+    const result = await redeemCouponWith(
+      {
+        store: { load: loadCouponRowForRedeem, save: saveCouponRowIfUnchanged },
+        server: callRedeemCouponRpc,
+      },
+      coupon,
+      totalCoupons,
+      fallbackData
+    );
+    if (result.status !== "redeemed") return result;
 
     // Re-validate from the DB after a successful write.
     const refreshed = await loadCouponAchievements();
-    return { status: "redeemed", data: refreshed?.data ?? nextData };
+    return { status: "redeemed", data: refreshed?.data ?? result.data };
   } catch (e) {
     console.error("Error redeeming coupon:", e);
     return { status: "error" };

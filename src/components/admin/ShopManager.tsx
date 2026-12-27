@@ -58,9 +58,9 @@ const TIER_LABEL: Record<ShelfTier, string> = {
 /** What a shelf's price band opens, so the pricing decision carries its
  *  consequence: moving an item across a boundary re-gates it. */
 const TIER_NOTE: Record<ShelfTier, string> = {
-  pocket: "Under 9 coins — open from level 1.",
-  saving: "9 to 16 coins — opens at level 2.",
-  prime: "17 coins and up — opens at level 3.",
+  pocket: "Under 9 coins, open from level 1.",
+  saving: "9 to 16 coins, opens at level 2.",
+  prime: "17 coins and up, opens at level 3.",
 };
 
 /** The editable fields as text, because "no stock limit" is an empty box and a
@@ -265,10 +265,10 @@ const ShopManager = () => {
       <div>
         <h2 className="font-serif text-2xl font-bold text-foreground">Shop shelf</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          What each item costs, how many are left to sell, and the promise it's redeemed for. Price
-          decides which shelf it sits on, and a shelf is what a level unlocks. The eye takes an item
-          out of the shop entirely — hidden isn't sold out, and a hidden coupon can't be spent from
-          the bag either.
+          Set what each item costs, how many are left to sell and the promise it's redeemed for. The
+          price decides which shelf an item sits on, and levels unlock shelves. The eye takes an
+          item out of the shop completely. Hidden isn't the same as sold out, and a hidden coupon
+          can't be spent from the bag either.
         </p>
       </div>
 
@@ -450,7 +450,7 @@ const ShopManager = () => {
                           </div>
 
                           <label className="sr-only" htmlFor={`stock-${row.slug}`}>
-                            {row.name} stock — leave empty for unlimited
+                            {row.name} stock (leave empty for unlimited)
                           </label>
                           <div className="relative">
                             <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
@@ -486,7 +486,7 @@ const ShopManager = () => {
                                 ? `Show ${row.name} in the shop`
                                 : `Hide ${row.name} from the shop`
                             }
-                            title={hidden ? "Hidden — tap to show" : "Showing — tap to hide"}
+                            title={hidden ? "Hidden. Tap to show" : "Showing. Tap to hide"}
                             className={cn(
                               "grid h-9 w-9 place-items-center rounded-[10px] border transition-colors focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:opacity-50",
                               hidden
@@ -540,7 +540,7 @@ const ShopManager = () => {
                           {savedSlug === row.slug && !dirty ? (
                             <p className="inline-flex items-center gap-2 font-sans text-xs text-rose">
                               <Save className="w-4 h-4" />
-                              Saved — the shop is showing this now.
+                              Saved. The shop is showing this now.
                             </p>
                           ) : (
                             <>

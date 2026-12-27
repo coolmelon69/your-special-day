@@ -121,11 +121,11 @@ const DiaryPage = () => {
           >
             <Eyebrow no="Nº 08">The diary</Eyebrow>
             <DisplayHeading className="mt-4">
-              The things we <em>meant</em> to say out loud<span className="dot-accent">.</span>
+              Things we <em>meant</em> to tell each other<span className="dot-accent">.</span>
             </DisplayHeading>
             <p className="mt-4 max-w-[52ch] font-sans text-base leading-relaxed text-muted-foreground">
-              One page each, whenever the day earns it. Write it down, pick the mood it arrived
-              in, keep a photo or four — then go and leave something on theirs.
+              One page each, on any day worth writing about. Pick a mood, add up to four photos,
+              then go and leave something on theirs.
             </p>
 
             {ordered.length > 0 && (
@@ -166,8 +166,8 @@ const DiaryPage = () => {
                   Just you, for now
                 </p>
                 <p className="mt-2 font-sans text-sm leading-relaxed text-muted-foreground">
-                  Nobody is paired with this diary yet, so every page is yours alone — which is a
-                  perfectly good way to keep one. Link up and you'll be writing into the same book.
+                  Nobody is paired with this diary yet, so every page is yours. That's fine too.
+                  Link up and you'll both write in the same book.
                 </p>
                 <Link
                   to="/trainer-card"
@@ -195,8 +195,8 @@ const DiaryPage = () => {
                 We couldn't reach the diary just now.
               </p>
               <p className="mt-2 max-w-[52ch] font-sans text-sm leading-relaxed text-muted-foreground">
-                Nothing either of you wrote is lost — this is only the fetch failing. Give it a
-                moment and open it again.
+                Nothing either of you wrote is lost. The page just didn't load, so give it a moment
+                and open it again.
               </p>
               {error?.message && (
                 <p className="mt-3 break-words font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
@@ -231,8 +231,8 @@ const DiaryPage = () => {
                 The first page is still blank.
               </p>
               <p className="mx-auto mt-3 max-w-[38ch] font-sans text-sm leading-relaxed text-muted-foreground">
-                Start with today — the tiny, unremarkable version of it. Those are the ones worth
-                having written down a year from now.
+                Start with today, even if nothing much happened. Those are the days worth having
+                written down a year from now.
               </p>
               <button
                 type="button"

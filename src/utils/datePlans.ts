@@ -17,6 +17,8 @@
  * run it under plain `node`.
  */
 
+import { stopBaseKey, type KeyedStop } from "./stopKey.ts";
+
 export const LEGACY_PLAN_ID = "original";
 export const LEGACY_PLAN_NAME = "Original plan";
 
@@ -47,6 +49,8 @@ export type JourneyStop = {
   isActive: boolean;
   isPast: boolean;
   location?: { latitude: number; longitude: number; radius: number };
+  /** A renamed custom stop's frozen progress key (see stopKey.ts). */
+  stampKey?: string;
 };
 
 export type JourneyCustomStamp = {
@@ -58,6 +62,7 @@ export type JourneyCustomStamp = {
   isPast: boolean;
   hidden?: boolean;
   location?: { latitude: number; longitude: number; radius: number };
+  stampKey?: string;
 };
 
 const cleanName = (name: string): string => {
@@ -188,9 +193,9 @@ export const sortPlans = (plans: DatePlan[]): DatePlan[] => {
 /** The stamps_progress / photo key for a stop within a plan. */
 export const planProgressKey = (
   plan: Pick<DatePlan, "id"> | null | undefined,
-  stop: { time: string; title: string },
+  stop: KeyedStop,
 ): string => {
-  const base = `${stop.time}-${stop.title}`;
+  const base = stopBaseKey(stop);
   return !plan || plan.id === LEGACY_PLAN_ID ? base : `${plan.id}:${base}`;
 };
 
@@ -243,6 +248,7 @@ export const buildJourney = <S extends JourneyStop>(input: {
     isActive: false,
     isPast: s.isPast,
     location: s.location,
+    ...(s.stampKey ? { stampKey: s.stampKey } : {}),
   }));
 
   if (order.length > 0) {
@@ -271,9 +277,9 @@ export const buildJourney = <S extends JourneyStop>(input: {
 
   // No order yet: defaults first, then custom, de-duplicated by time-title.
   const byKey = new Map<string, S | JourneyStop>();
-  for (const s of base) byKey.set(`${s.time}-${s.title}`, s);
+  for (const s of base) byKey.set(stopBaseKey(s), s);
   for (const s of converted) {
-    const key = `${s.time}-${s.title}`;
+    const key = stopBaseKey(s);
     if (!byKey.has(key)) byKey.set(key, s);
   }
   return Array.from(byKey.values());

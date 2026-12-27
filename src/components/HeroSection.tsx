@@ -2,12 +2,19 @@ import { useEffect } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, CheckSquare, Gift } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { Eyebrow, DisplayHeading, EditorialFigure } from "@/components/editorial";
+import { Eyebrow, EditorialFigure } from "@/components/editorial";
+import HeroHeading from "@/components/HeroHeading";
+import { HERO_DEFAULTS, type HeroCopy } from "@/utils/heroCopy";
 import { sideConfetti } from "@/utils/particles";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
-const HeroSection = () => {
+interface HeroSectionProps {
+  /** The header words, or null while a first visit is still loading them. */
+  copy: HeroCopy | null;
+}
+
+const HeroSection = ({ copy }: HeroSectionProps) => {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
 
@@ -29,30 +36,33 @@ const HeroSection = () => {
     transition: { duration: 0.7, delay, ease: EASE },
   });
 
+  // While loading, the original words hold the space but stay out of sight.
+  const words = copy ?? HERO_DEFAULTS;
+
   return (
     <section className="bg-gradient-hero py-14 md:py-24 lg:flex lg:min-h-[calc(100svh-5rem)] lg:items-center">
       <div className="container grid items-center gap-14 px-6 lg:grid-cols-[1.05fr_1fr] lg:gap-20">
         {/* ── The cover story ── */}
-        <div>
-          <motion.div {...printIn(0)}>
-            <Eyebrow no="Nº 01">Today's issue</Eyebrow>
-          </motion.div>
+        {/* Keyed so the cover prints in when the words arrive, not before. */}
+        <div key={copy ? "ready" : "loading"} className={copy ? undefined : "invisible"}>
+          {words.eyebrow && (
+            <motion.div {...printIn(0)}>
+              <Eyebrow no="Nº 01">{words.eyebrow}</Eyebrow>
+            </motion.div>
+          )}
 
           <motion.div {...printIn(0.08)}>
-            <DisplayHeading className="mt-5">
-              Happy birthday, <em>Mochi</em>. One <strong>whole day</strong>, kept in
-              one place<span className="dot-accent">.</span>
-            </DisplayHeading>
+            <HeroHeading copy={words} className="mt-5 break-words" />
           </motion.div>
 
-          <motion.p
-            className="mt-6 max-w-[52ch] text-lg leading-relaxed text-muted-foreground"
-            {...printIn(0.16)}
-          >
-            Every stop we're making, every photo we take, every coupon you get to cash
-            in. It all lives on this page, so start at the top and work your way down
-            the day.
-          </motion.p>
+          {words.intro && (
+            <motion.p
+              className="mt-6 max-w-[52ch] break-words text-lg leading-relaxed text-muted-foreground"
+              {...printIn(0.16)}
+            >
+              {words.intro}
+            </motion.p>
+          )}
 
           <motion.div
             className="mt-9 flex flex-wrap items-center gap-3"
@@ -132,7 +142,7 @@ const HeroSection = () => {
             </motion.span>
           </EditorialFigure>
 
-          <figcaption className="figure-cap">Exhibit A — the general feeling</figcaption>
+          <figcaption className="figure-cap">Exhibit A: the general feeling</figcaption>
         </motion.figure>
       </div>
     </section>

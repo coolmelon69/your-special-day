@@ -26,7 +26,7 @@ import {
   type ItemSku,
   type ShelfTier,
 } from "@/utils/itemShop";
-import { actionFor, loadSpicyRevealed } from "@/utils/itemActions";
+import { actionFor, loadSpicyRevealed, resolveAction } from "@/utils/itemActions";
 import { loadItemShop, type ItemShopConfig } from "@/utils/itemShopConfig";
 import { fetchItemDetails, type ItemDetails } from "@/utils/pokeItems";
 import { qtyOf, type BuyItemResult, type OwnedItem } from "@/utils/profile";
@@ -45,7 +45,7 @@ const TIER_LABEL: Record<ShelfTier, string> = {
 /** What to say when a purchase doesn't happen. Three failures, three different
  *  next moves — "check your balance" is wrong advice for two of them. */
 const BUY_MESSAGE: Record<Exclude<BuyItemResult, "ok">, string> = {
-  refused: "That didn't go through — check your balance, or the last one may have just sold out.",
+  refused: "That didn't go through. Check your balance, or the last one may have just sold out.",
   "unknown-item":
     "The shop knows this one but the database doesn't yet. Run the latest file in sql/ and try again.",
   error: "Couldn't reach the shop just now. Try again in a moment.",
@@ -246,7 +246,7 @@ const ShopTab = ({
   const supplyOf = (slug: string): number | null => shopConfig?.[slug]?.stock ?? null;
   const isSoldOut = (slug: string) => supplyOf(slug) === 0;
   /** The admin's promise for this item, or the one written in `itemActions.ts`. */
-  const promiseFor = (slug: string) => shopConfig?.[slug]?.action?.trim() || actionFor(slug)?.action || null;
+  const promiseFor = (slug: string) => resolveAction(slug, shopConfig)?.action ?? null;
   // Rotating the phone changes how many pages there are. Clamp rather than
   // remap: four pages become three, and landing on the last one is close enough
   // to where she was that hunting for the exact tile isn't worth the state.
@@ -313,7 +313,7 @@ const ShopTab = ({
     try {
       const bought = await purchase(skuId);
       if (!bought) {
-        setMessage("That didn't go through — check your balance, or you may already own it.");
+        setMessage("That didn't go through. Check your balance, or you may already own it.");
       } else {
         celebrate(skuId);
       }
@@ -479,7 +479,7 @@ const ShopTab = ({
             <div className="px-4 py-12 text-center">
               <PackageX className="mx-auto h-4 w-4 text-muted-foreground" aria-hidden />
               <p className="mt-3 font-sans text-sm text-muted-foreground">
-                The shelves are bare right now. Come back — the Mart restocks.
+                The shelves are bare right now. Come back later, the Mart restocks.
               </p>
             </div>
           ) : (

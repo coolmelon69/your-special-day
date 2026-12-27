@@ -15,7 +15,7 @@ import {
   subscribeToCouponAchievements,
   type AchievementData as AchievementDataType,
 } from "@/utils/supabaseSync";
-import { redeemCoupon, convertCouponId } from "@/utils/redeemCoupon";
+import { redeemCoupon, convertCouponId, redeemStopMessage } from "@/utils/redeemCoupon";
 
 export interface Coupon {
   id: number;
@@ -345,10 +345,17 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
     setProcessingCouponId(id);
     setRedeemError(null);
     try {
-      const result = await redeemCoupon(id, coupons.length, achievementData);
+      // Redeem by the coupon's own id (custom coupons are strings) so the
+      // database can look up its price; the ticket only knows the number.
+      const source = contextCoupons.find((c) => convertCouponId(c.id) === id);
+      const result = await redeemCoupon(
+        source ? { id: source.id, priceCoins: source.priceCoins } : { id },
+        coupons.length,
+        achievementData
+      );
 
-      if (result.status === "error") {
-        setRedeemError(redeemErrorMessage("failed"));
+      if (result.status !== "redeemed" && result.status !== "already") {
+        setRedeemError(redeemStopMessage(result.status));
         return false;
       }
 
@@ -464,8 +471,7 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
               const isProcessing = processingCouponId === coupon.id;
               // Priced coupons show a Coins badge; if the wallet is short they
               // read as locked too, even once the stamp requirement is met.
-              // No spend happens here — see the "not spending" note near
-              // isCouponUnlocked below.
+              // The coins are taken by redeem_coupon in the database.
               const coinsShort = !!coupon.priceCoins && walletCoins < coupon.priceCoins;
 
               return (
@@ -510,7 +516,7 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
               ))}
             </ol>
             <p className="mt-5 font-mono text-[11px] uppercase tracking-[0.16em] text-rose">
-              No expiry, ever — use them whenever you like
+              They never expire, so use them whenever you like
             </p>
           </footer>
         </div>
@@ -534,10 +540,10 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
           viewport={{ once: true }}
         >
           <DisplayHeading as="h2">
-            The day's <em>yours</em>. Go collect it<span className="dot-accent">.</span>
+            Go and collect more <em>stamps</em><span className="dot-accent">.</span>
           </DisplayHeading>
           <p className="mb-8 mt-4 text-lg text-muted-foreground">
-            Every stamp you press prints one more ticket into the book.
+            Every stamp you press adds one more ticket to the book.
           </p>
           <Link
             to="/stamps"

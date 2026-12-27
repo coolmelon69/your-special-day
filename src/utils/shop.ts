@@ -24,14 +24,14 @@ export const SHOP_CATALOGUE: ShopSku[] = [
     id: "card.material.fullart",
     category: "card",
     name: "Full Art",
-    blurb: "The chase pull. Art to the edge, gold rim, your name stamped in foil.",
+    blurb: "The chase pull, with art to the edge, a gold rim and your name stamped in foil.",
     price: 80,
   },
   {
     id: "card.material.holo",
     category: "card",
     name: "Holo Finish",
-    blurb: "The real thing. Tilt it and the art window catches the light.",
+    blurb: "The art window catches the light when you tilt it.",
     price: 50,
   },
   {
@@ -59,7 +59,7 @@ export const SHOP_CATALOGUE: ShopSku[] = [
     id: "card.title",
     category: "card",
     name: "Custom Title",
-    blurb: "A line under your name that only you get to have.",
+    blurb: "Your own line under your name.",
     price: 30,
   },
 
@@ -75,7 +75,7 @@ export const SHOP_CATALOGUE: ShopSku[] = [
     id: "sticker.pack.cats",
     category: "sticker",
     name: "Cat Pack",
-    blurb: "Four cats, four moods.",
+    blurb: "Four cats, each in a different mood.",
     price: 15,
   },
   {

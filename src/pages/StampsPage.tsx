@@ -19,6 +19,7 @@ import { playStampSound } from "@/utils/sound";
 import PhotoCaptureModal from "@/components/PhotoCaptureModal";
 import PhotoEditor from "@/components/PhotoEditor";
 import { syncCheckpointPhoto, syncSingleStamp } from "@/utils/supabaseSync";
+import OfflineSyncPill from "@/components/OfflineSyncPill";
 import { uploadPhotoToStorage } from "@/utils/photoUpload";
 import DistanceIndicator from "@/components/DistanceIndicator";
 import { XP_WEIGHTS } from "@/utils/trainerCard";
@@ -28,10 +29,11 @@ import { stampReason } from "@/utils/coinRewards";
 import PokeStopMarker from "@/components/PokeStopMarker";
 import { activeCheckpointKey } from "@/utils/activePlan";
 import { toast } from "sonner";
+import DayRemindersSwitch from "@/components/DayRemindersSwitch";
 
 const StampsPage = () => {
   const location = useLocation();
-  const { itineraryState, resetProgress, setItineraryState, addPhoto, upsertPhoto, getPhotosByCheckpoint, deletePhoto, reloadStampsFromCloud, user, claimDrop, claimReward } = useAdventure();
+  const { itineraryState, resetProgress, setItineraryState, addPhoto, upsertPhoto, getPhotosByCheckpoint, deletePhoto, reloadStampsFromCloud, user, claimDrop, claimReward, flushOffline, queuePhotoUpload } = useAdventure();
   const [isLoadingStamps, setIsLoadingStamps] = useState(false);
   const hasLoadedOnMountRef = useRef(false);
   const [selectedEvent, setSelectedEvent] = useState<ItineraryItem | null>(null);
@@ -123,23 +125,17 @@ const StampsPage = () => {
       return updated;
     });
 
-    let synced = false;
-    try {
-      synced = await syncSingleStamp(updatedItem);
-      if (synced) {
-        console.log(`Stamp ${updatedItem.title} synced successfully to Supabase`);
-      } else {
-        console.warn(`Failed to sync stamp ${updatedItem.title} to Supabase`);
-      }
-    } catch (error) {
-      console.error(`Error syncing stamp ${updatedItem.title}:`, error);
-    }
-
     playStampSound();
-    // The stamp is kept on this phone either way, but say so when it didn't
-    // reach the shared journey, so it isn't mistaken for saved.
-    if (!synced && user) {
-      toast.error("Stamped on this phone, but it didn't save online. Check your connection and try again.");
+
+    // Weak signal mode: the stamp is saved on this phone and the queue sends
+    // it (now, or once the signal is back). Give the queue a moment to pick it
+    // up, then say so if it is still waiting, so it isn't mistaken for synced.
+    if (user) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      const waiting = await flushOffline();
+      if (waiting > 0) {
+        toast("Stamped on this phone. It will sync when the signal comes back.");
+      }
     }
   };
 
@@ -172,10 +168,10 @@ const StampsPage = () => {
         setIsCheckingLocation(false);
         if (locationResult.distance !== undefined) {
           setLocationError(
-            `You are ${locationResult.distance}m away from the location. Please go to ${item.title} location to check in.`
+            `You're ${locationResult.distance}m away. Go to ${item.title} to check in.`
           );
         } else {
-          setLocationError(locationResult.error || "Unable to verify your location. Please try again.");
+          setLocationError(locationResult.error || "We couldn't check your location. Please try again.");
         }
         return;
       }
@@ -239,15 +235,26 @@ const StampsPage = () => {
         id: photoId,
         timestamp,
         storageUrl,
+        // Uploaded but no cloud row yet: a cloud reload keeps it and retries the row.
+        cloudSynced: storageUrl ? false : undefined,
       };
 
       // Save locally with stable ID (upsert to avoid collisions)
       await upsertPhoto(photoToSave);
 
+      // Weak signal: the upload failed, so queue it to upload once the signal
+      // is back (and keep it safe from the next cloud photo reload).
+      if (user && !storageUrl && selectedEvent) {
+        queuePhotoUpload(photoToSave, activeCheckpointKey(selectedEvent));
+        void flushOffline();
+      }
+
       // Sync photo metadata to Supabase for cross-device Memory Book
       if (user && storageUrl) {
         try {
-          await syncCheckpointPhoto(photoToSave);
+          if (await syncCheckpointPhoto(photoToSave)) {
+            await upsertPhoto({ ...photoToSave, cloudSynced: true });
+          }
         } catch (err) {
           console.warn("Failed to sync checkpoint photo metadata:", err);
         }
@@ -286,14 +293,22 @@ const StampsPage = () => {
       }
       
       if (selectedEvent) {
-        const checkpointId = activeCheckpointKey(selectedEvent);
-        const photos = await getPhotosByCheckpoint(checkpointId);
-        setCheckpointPhotos(photos);
+        // The photo is saved by now; a failed refresh of the list isn't a
+        // failed save, so it mustn't make the editor say it didn't save.
+        try {
+          const checkpointId = activeCheckpointKey(selectedEvent);
+          const photos = await getPhotosByCheckpoint(checkpointId);
+          setCheckpointPhotos(photos);
+        } catch (refreshError) {
+          console.warn("Saved the photo, but couldn't refresh the list:", refreshError);
+        }
       }
       setShowPhotoEditor(false);
       setCapturedPhotoSrc("");
     } catch (error) {
       console.error("Error saving photo:", error);
+      // Let the editor see it: it stays open and tells her the photo didn't save.
+      throw error;
     }
   };
 
@@ -341,6 +356,7 @@ const StampsPage = () => {
       </Helmet>
 
       <main className="overflow-x-hidden pt-16 md:pt-20">
+        <OfflineSyncPill />
         {/* Editorial hero */}
         <section className="py-14 md:py-24">
           <div className="container px-6 grid lg:grid-cols-[1.05fr_1fr] gap-12 lg:gap-20 items-center">
@@ -351,13 +367,14 @@ const StampsPage = () => {
             >
               <Eyebrow no="Nº 01">The Itinerary</Eyebrow>
               <DisplayHeading className="mt-4">
-                Every <em>stop</em> we make becomes <strong>a stamp</strong> we keep
+                We get <strong>a stamp</strong> at every <em>stop</em>
                 <span className="dot-accent">.</span>
               </DisplayHeading>
               <p className="text-lg text-muted-foreground max-w-[52ch] mt-6">
-                Check in at each place along the way. Snap a memory, press the stamp, and
-                watch the day fill in — every checkpoint unlocks a little reward.
+                Check in at each place, take a photo and press the stamp. Every checkpoint unlocks a
+                little reward.
               </p>
+              <DayRemindersSwitch />
             </motion.div>
 
             <motion.div
@@ -374,9 +391,9 @@ const StampsPage = () => {
                   <>
                     {totalStamps} stops,
                     <br />
-                    one day worth
+                    all in
                     <br />
-                    keeping.
+                    one day.
                   </>
                 }
                 caption="Your special day"
@@ -412,7 +429,7 @@ const StampsPage = () => {
               <StatBlock
                 value={completedStamps}
                 unit={`/ ${totalStamps}`}
-                label="stamps collected — keep going, the day's just warming up."
+                label="stamps collected. Keep going!"
               />
               <StatBlock
                 value={totalStamps - completedStamps}
@@ -420,7 +437,7 @@ const StampsPage = () => {
               />
               <StatBlock
                 value={`${totalStamps ? Math.round((completedStamps / totalStamps) * 100) : 0}%`}
-                label="of the day complete and stamped in."
+                label="of the day done."
               />
             </div>
           </div>
@@ -524,7 +541,7 @@ const StampsPage = () => {
                               Mystery Stop
                             </DisplayHeading>
                             <p className="text-muted-foreground leading-relaxed mb-5">
-                              Follow the indicator to discover this secret location!
+                              Follow the indicator to find this secret spot!
                             </p>
                           </>
                         );

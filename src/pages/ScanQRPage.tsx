@@ -6,7 +6,8 @@ import { Keyboard, X } from "lucide-react";
 import QrScanner from "qr-scanner";
 import { toast } from "@/hooks/use-toast";
 import { useAdventure } from "@/contexts/AdventureContext";
-import { redeemCoupon } from "@/utils/redeemCoupon";
+import { redeemCoupon, redeemStopMessage } from "@/utils/redeemCoupon";
+import { resolveScannedCoupon } from "@/utils/couponRedemption";
 import { claimMysteryGift, extractGiftCode } from "@/utils/mysteryGifts";
 import { Helmet } from "react-helmet-async";
 
@@ -17,9 +18,14 @@ const ScanQRPage = () => {
      flag would still read `false` on every frame after the first hit. */
   const busyRef = useRef(false);
   const navigate = useNavigate();
-  const { coupons, user, refreshCoupons } = useAdventure();
+  const { coupons, user, refreshCoupons, itineraryState } = useAdventure();
   const totalCouponsRef = useRef(coupons.length);
   totalCouponsRef.current = coupons.length;
+  /* Refs for the same reason as busyRef: the scan callback is captured once. */
+  const couponsRef = useRef(coupons);
+  couponsRef.current = coupons;
+  const completedStampsRef = useRef(0);
+  completedStampsRef.current = itineraryState.filter((item) => item.isPast).length;
 
   /** Show the problem, then hand the camera back so they can try again. */
   const rejectScan = useCallback((title: string, description: string) => {
@@ -58,7 +64,7 @@ const ScanQRPage = () => {
         }
 
         if (claim.status === "already") {
-          rejectScan("Already opened", "This gift has already found its home.");
+          rejectScan("Already opened", "Someone has already opened this gift.");
           return;
         }
         if (claim.status === "invalid") {
@@ -93,10 +99,39 @@ const ScanQRPage = () => {
         return;
       }
 
-      const result = await redeemCoupon(couponId, totalCouponsRef.current);
+      /* The QR only says which coupon. Whether it exists, whether its stamps
+         are done and what it costs all come from this book, never the QR. */
+      const resolved = resolveScannedCoupon(
+        couponId,
+        couponsRef.current,
+        completedStampsRef.current
+      );
+      if (resolved.status === "unknown") {
+        rejectScan("Unknown coupon", "This QR code isn't a coupon in your book.");
+        return;
+      }
+      if (resolved.status === "locked") {
+        rejectScan("Not unlocked yet", "Collect more stamps before redeeming this coupon.");
+        return;
+      }
+
+      const result = await redeemCoupon(
+        { id: resolved.coupon.id, priceCoins: resolved.coupon.priceCoins },
+        totalCouponsRef.current
+      );
+
+      if (result.status === "load_failed") {
+        rejectScan("Couldn't load your coupons", redeemStopMessage(result.status));
+        return;
+      }
 
       if (result.status === "error") {
-        rejectScan("Redemption failed", "Unable to redeem coupon. Please try again.");
+        rejectScan("Redemption failed", "We couldn't redeem that coupon. Please try again.");
+        return;
+      }
+
+      if (result.status !== "redeemed" && result.status !== "already") {
+        rejectScan("Not redeemed", redeemStopMessage(result.status));
         return;
       }
 
@@ -106,7 +141,7 @@ const ScanQRPage = () => {
       }
 
       navigate("/redemption-success", {
-        state: { couponTitle: parsedData.title || "Coupon", couponId },
+        state: { couponTitle: resolved.coupon.title || "Coupon", couponId },
       });
     },
     [navigate, refreshCoupons, rejectScan, user]
@@ -125,7 +160,7 @@ const ScanQRPage = () => {
           toast({
             variant: "destructive",
             title: "Camera not available",
-            description: "Your device doesn't have a camera or camera access is not supported.",
+            description: "This device has no camera, or the browser can't use it.",
           });
           navigate("/coupons");
           return;
@@ -155,7 +190,7 @@ const ScanQRPage = () => {
         toast({
           variant: "destructive",
           title: "Camera error",
-          description: "Unable to access camera. Please check permissions and try again.",
+          description: "We couldn't open the camera. Check the camera permission and try again.",
         });
         navigate("/coupons");
       }

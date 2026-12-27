@@ -47,7 +47,7 @@ const sampleLeaves: Leaf[] = [
   {
     id: "sample-2",
     src: "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?w=800&h=1000&fit=crop",
-    caption: "that magical sunset walk",
+    caption: "that sunset walk",
     place: "Flower Gathering",
     time: "11:00 AM",
     taken: sampleDay(11, 41),
@@ -337,7 +337,7 @@ const GallerySection = () => {
             <p className="album-hand mt-6 max-w-[30ch] text-lg sm:text-xl" style={{ rotate: "-0.8deg" }}>
               {isSample
                 ? "a sample page, until you sign in and paste your own in."
-                : "shot on the disposable, developed, pasted in."}
+                : "all shot on the disposable, then developed and pasted in."}
             </p>
           </div>
 

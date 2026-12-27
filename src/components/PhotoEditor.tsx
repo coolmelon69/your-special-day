@@ -11,11 +11,14 @@ import StickerPicker, { type StickerType, stickerComponents } from "./StickerPic
 import { Slider } from "@/components/ui/slider";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { isOwned, priceOf } from "@/utils/shop";
+import { savePhotoThenClose } from "@/utils/photoSaveFlow";
 
 interface PhotoEditorProps {
   photoSrc: string;
   checkpointId: string;
-  onSave: (photo: Omit<Photo, "id" | "timestamp">) => void;
+  /** Resolves once the photo is saved; rejects if it wasn't. The editor stays
+   *  open (and says so) until it resolves. */
+  onSave: (photo: Omit<Photo, "id" | "timestamp">) => Promise<void>;
   onClose: () => void;
 }
 
@@ -165,6 +168,9 @@ const PhotoEditor = ({ photoSrc, checkpointId, onSave, onClose }: PhotoEditorPro
   const [caption, setCaption] = useState("");
   const [showStickerPicker, setShowStickerPicker] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  /** True from Save until the save has finished; the editor can't close meanwhile. */
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   /** Bumped after each drawn preview so the sticker overlay re-measures. It
    *  used to hold a JPEG of the preview, encoded on every change and never shown. */
   const [previewVersion, setPreviewVersion] = useState(0);
@@ -621,47 +627,53 @@ const PhotoEditor = ({ photoSrc, checkpointId, onSave, onClose }: PhotoEditorPro
   };
 
   const handleSave = async () => {
-    try {
-      setIsProcessing(true);
-      let canvas = await createCanvasFromImage(photoSrc);
+    if (isSaving) return;
+    setIsSaving(true);
+    setSaveError(null);
+    // Close only once the save has actually finished. If it fails, stay open
+    // with her edits in place so she can try again (critical #13).
+    await savePhotoThenClose({
+      save: async () => {
+        let canvas = await createCanvasFromImage(photoSrc);
 
-      if (selectedFilter === "polaroid") {
-        canvas = applyPolaroidFilter(canvas);
-      } else if (selectedFilter === "disposable") {
-        canvas = applyDisposableFilter(canvas, dateStampLabel);
-      } else if (selectedFilter !== "none") {
-        canvas = applyFilter(canvas, selectedFilter, filterIntensity);
-      }
+        if (selectedFilter === "polaroid") {
+          canvas = applyPolaroidFilter(canvas);
+        } else if (selectedFilter === "disposable") {
+          canvas = applyDisposableFilter(canvas, dateStampLabel);
+        } else if (selectedFilter !== "none") {
+          canvas = applyFilter(canvas, selectedFilter, filterIntensity);
+        }
 
-      if (selectedFrame !== "none") {
-        canvas = applyFrame(canvas, selectedFrame);
-      }
+        if (selectedFrame !== "none") {
+          canvas = applyFrame(canvas, selectedFrame);
+        }
 
-      const ctx = canvas.getContext("2d");
-      if (ctx && stickers.length > 0) {
-        stickers.forEach((sticker) => {
-          drawSticker(ctx, canvas, sticker);
+        const ctx = canvas.getContext("2d");
+        if (ctx && stickers.length > 0) {
+          stickers.forEach((sticker) => {
+            drawSticker(ctx, canvas, sticker);
+          });
+        }
+
+        const finalDataURL = canvasToDataURL(canvas);
+
+        await onSave({
+          checkpointId,
+          src: finalDataURL,
+          filter: selectedFilter !== "none" ? selectedFilter : undefined,
+          filterIntensity: selectedFilter !== "none" ? filterIntensity : undefined,
+          frame: selectedFrame !== "none" ? selectedFrame : undefined,
+          stickers: stickers.length > 0 ? stickers : undefined,
+          caption: caption || undefined,
         });
-      }
-
-      const finalDataURL = canvasToDataURL(canvas);
-
-      onSave({
-        checkpointId,
-        src: finalDataURL,
-        filter: selectedFilter !== "none" ? selectedFilter : undefined,
-        filterIntensity: selectedFilter !== "none" ? filterIntensity : undefined,
-        frame: selectedFrame !== "none" ? selectedFrame : undefined,
-        stickers: stickers.length > 0 ? stickers : undefined,
-        caption: caption || undefined,
-      });
-
-      onClose();
-    } catch (error) {
-      console.error("Error saving photo:", error);
-    } finally {
-      setIsProcessing(false);
-    }
+      },
+      close: onClose,
+      onError: (error) => {
+        console.error("Error saving photo:", error);
+        setSaveError("The photo didn't save. Your edits are still here, so try again.");
+      },
+    });
+    setIsSaving(false);
   };
 
   return (
@@ -684,7 +696,9 @@ const PhotoEditor = ({ photoSrc, checkpointId, onSave, onClose }: PhotoEditorPro
             </h3>
             <button
               onClick={onClose}
-              className="w-8 h-8 flex items-center justify-center bg-muted/20 border border-border hover:bg-muted/50 rounded-full transition-colors"
+              disabled={isSaving}
+              aria-label="Close editor"
+              className="w-8 h-8 flex items-center justify-center bg-muted/20 border border-border hover:bg-muted/50 rounded-full transition-colors disabled:opacity-50 disabled:cursor-wait"
             >
               <X className="w-4 h-4 text-foreground/70" />
             </button>
@@ -1071,16 +1085,22 @@ const PhotoEditor = ({ photoSrc, checkpointId, onSave, onClose }: PhotoEditorPro
             />
           </div>
 
+          {saveError && (
+            <p role="alert" className="mb-3 text-sm font-medium text-destructive">
+              {saveError}
+            </p>
+          )}
+
           {/* Save button */}
           <motion.button
             onClick={handleSave}
-            disabled={isProcessing}
+            disabled={isProcessing || isSaving}
             className="w-full px-6 py-3 font-medium text-sm md:text-base rounded-lg bg-primary text-primary-foreground shadow hover:bg-primary/90 transition-all disabled:opacity-50 disabled:cursor-wait flex items-center justify-center gap-2"
-            whileHover={!isProcessing ? { scale: 1.02 } : {}}
-            whileTap={!isProcessing ? { scale: 0.98 } : {}}
+            whileHover={!(isProcessing || isSaving) ? { scale: 1.02 } : {}}
+            whileTap={!(isProcessing || isSaving) ? { scale: 0.98 } : {}}
           >
             <Save className="w-4 h-4" />
-            {isProcessing ? "Saving..." : "Save Photo"}
+            {isSaving ? "Saving..." : "Save Photo"}
           </motion.button>
         </div>
       </motion.div>

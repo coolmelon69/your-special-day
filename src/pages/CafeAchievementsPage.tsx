@@ -53,7 +53,7 @@ const CafeAchievementsPage = () => {
     fresh.forEach((achievement, index) => {
       setTimeout(() => {
         burstConfetti();
-        toast.success(`🏆 Badge unlocked — ${achievement.title}`);
+        toast.success(`🏆 Badge unlocked: ${achievement.title}`);
       }, index * 400);
     });
     markAchievementIdsSeen(fresh.map((a) => a.id));
@@ -86,7 +86,7 @@ const CafeAchievementsPage = () => {
           >
             <Eyebrow no="Nº 07">Achievements</Eyebrow>
             <DisplayHeading className="mt-4">
-              Every visit, <em>a badge</em> earned<span className="dot-accent">.</span>
+              The <em>badges</em> we've earned<span className="dot-accent">.</span>
             </DisplayHeading>
           </motion.header>
 

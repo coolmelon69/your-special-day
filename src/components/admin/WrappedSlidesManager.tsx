@@ -257,7 +257,7 @@ const WrappedSlidesManager = () => {
         {slides.length === 0 && !showForm ? (
           <div className="text-center py-6 bg-muted/30 border border-border rounded-xl">
             <p className="text-sm text-muted-foreground">
-              No custom slides yet — add one to close out the wrapped story with your own message.
+              No custom slides yet. Add one to end the wrapped story with your own message.
             </p>
           </div>
         ) : (

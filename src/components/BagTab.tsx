@@ -5,7 +5,7 @@ import { AlertCircle, Eye, EyeOff, Gift, Package, PauseCircle, Sparkles, X } fro
 import { qtyOf, type OwnedItem } from "@/utils/profile";
 import { loadItemShop, type ItemShopConfig } from "@/utils/itemShopConfig";
 import { fetchItemDetails, type ItemDetails } from "@/utils/pokeItems";
-import { actionFor, loadSpicyRevealed, saveSpicyRevealed } from "@/utils/itemActions";
+import { actionFor, loadSpicyRevealed, resolveAction, saveSpicyRevealed } from "@/utils/itemActions";
 import type { Team } from "@/utils/trainerCard";
 import ItemUsedFanfare from "./ItemUsedFanfare";
 import { cn } from "@/lib/utils";
@@ -110,8 +110,9 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
 
-  // Which items are pulled from sale. One read at mount — an admin flipping a
-  // switch mid-session is caught by the server on redeem either way.
+  // Which items are pulled from sale, and the admin's custom promises. One read
+  // at mount — an admin flipping a switch mid-session is caught by the server on
+  // redeem either way.
   useEffect(() => {
     let cancelled = false;
     loadItemShop().then((config) => {
@@ -171,7 +172,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
       <div className="rounded-[26px] border border-dashed border-border bg-card p-10 text-center">
         <Package className="mx-auto h-4 w-4 text-muted-foreground" aria-hidden />
         <p className="mt-3 font-sans text-sm text-muted-foreground">
-          Your bag fills as the day unfolds.
+          Your bag fills up as the day goes on.
         </p>
         <p className="mt-1 font-sans text-sm text-muted-foreground">
           Everything in it can be cashed in for something real.
@@ -182,7 +183,9 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
 
   const active = openIndex !== null ? sorted[openIndex] : null;
   const activeDetails = active ? details[active.slug] : null;
-  const activeAction = active ? actionFor(active.slug) : null;
+  /** The admin's custom promise when there is one, the built-in one otherwise —
+   *  the same words the shop showed when she bought it. */
+  const activeAction = active ? resolveAction(active.slug, shopConfig) : null;
   /** Teasing coupons stay covered until the reveal toggle is on. */
   const activeHidden = !!activeAction?.spicy && !spicyRevealed;
   /** Pulled from the shop by the admin, which also freezes the promise on it.
@@ -217,7 +220,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
     if (ok) setFanfare(spent);
     else
       setError(
-        "That didn't go through — it may already have been spent on another device. Your coupon is still here; try again in a moment.",
+        "That didn't go through. It may already have been spent on another device. Your coupon is still here, so try again in a moment.",
       );
   };
 
@@ -460,7 +463,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
                           className="mt-2 inline-flex items-center gap-2 font-sans text-sm italic text-muted-foreground underline decoration-dotted underline-offset-4"
                         >
                           <EyeOff className="h-4 w-4" aria-hidden />
-                          Teasing — tap to reveal
+                          Teasing. Tap to reveal
                         </button>
                       ) : (
                         <p className="mt-2 font-serif text-lg leading-snug text-foreground">
@@ -477,7 +480,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
                     <motion.div variants={SHEET_ITEM} className="flex flex-col items-center">
                       <p className="mt-5 inline-flex items-start gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-left font-sans text-xs leading-relaxed text-muted-foreground">
                         <PauseCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                        On hold — this one's been taken off the shop for now. It stays in your bag,
+                        This one's on hold because it's off the shop for now. It stays in your bag,
                         and you can spend it once it's back.
                       </p>
                     </motion.div>
@@ -509,7 +512,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
                           ? "This can't be undone."
                           : qtyOf(active) > 1
                             ? `Uses one up. ${qtyOf(active) - 1} would be left.`
-                            : "Redeeming uses it up. It leaves your bag."}
+                            : "Redeeming uses it up and takes it out of your bag."}
                       </p>
 
                       {/* A redeem that fails used to say nothing at all — the

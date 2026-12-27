@@ -63,8 +63,8 @@ const CafesPage = () => {
               Everywhere we <em>ate</em>, ranked<span className="dot-accent">.</span>
             </DisplayHeading>
             <p className="mt-4 max-w-xl font-sans text-base leading-relaxed text-muted-foreground">
-              One list per craving. Add the places we want to try, tick them off when we go,
-              and let the scores argue it out.
+              One list per craving. Add the places we want to try, tick them off when we go, and the
+              scores decide the winner.
             </p>
             <Link
               to="/cafes/achievements"
@@ -120,7 +120,7 @@ const CafesPage = () => {
                     Nothing on the list yet.
                   </p>
                   <p className="mx-auto mt-2 max-w-sm font-sans text-sm text-muted-foreground">
-                    Start with the one we argue about most — fish and chips, matcha, nasi lemak.
+                    Start with the one we argue about most, like fish and chips, matcha or nasi lemak.
                   </p>
                 </div>
               )}

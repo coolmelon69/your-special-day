@@ -188,7 +188,7 @@ const DistanceIndicator: React.FC<DistanceIndicatorProps> = ({ targetLat, target
         </h3>
         <p className="text-sm text-muted-foreground mt-1 max-w-[250px]">
           {hasArrived 
-            ? "You've successfully reached the secret destination." 
+            ? "You found the secret spot." 
             : "Follow the distance indicator to find your next stop."}
         </p>
       </div>

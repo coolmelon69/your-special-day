@@ -46,7 +46,7 @@ const convertImageToDataURL = async (imageUrl: string): Promise<string> => {
 // Every writer of `Photo.checkpointId` must go through this — a photo stored under
 // any other shape silently never lands on a memory book page.
 // It carries the live date plan, so the same stop in two plans keeps two sets of photos.
-export const checkpointKey = (checkpoint: Pick<ItineraryItem, "time" | "title">): string =>
+export const checkpointKey = (checkpoint: Pick<ItineraryItem, "time" | "title" | "stampKey">): string =>
   activeCheckpointKey(checkpoint);
 
 // Generate memory book pages grouped by checkpoint

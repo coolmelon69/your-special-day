@@ -28,7 +28,7 @@ export const haversineKm = (a: Coord, b: Coord): number => {
  * The photo-to-checkpoint key for a stop in the live date plan. The original
  * plan keeps `${time}-${title}`; other plans prefix their id (activePlan.ts).
  */
-export const checkpointKey = (stamp: Pick<StampLike, "time" | "title">): string =>
+export const checkpointKey = (stamp: Pick<StampLike, "time" | "title" | "stampKey">): string =>
   activeCheckpointKey(stamp);
 
 /** Stamps that have been checked in, oldest first. */

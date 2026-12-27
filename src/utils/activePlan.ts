@@ -22,5 +22,5 @@ export const setActivePlanId = (id: string | null | undefined): void => {
 };
 
 /** The checkpoint key for a stop in the live plan. */
-export const activeCheckpointKey = (stop: { time: string; title: string }): string =>
+export const activeCheckpointKey = (stop: { time: string; title: string; stampKey?: string | null }): string =>
   planProgressKey({ id: activePlanId }, stop);

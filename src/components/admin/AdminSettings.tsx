@@ -8,6 +8,7 @@ import { getAllCustomStamps, getAdminSettings, updateAdminSettings } from "@/uti
 import { initialItinerary, type ItineraryItem } from "@/components/TimelineSection";
 import * as photoStorage from "@/utils/photoStorage";
 import { grantCoins as grantCoinsToTarget, loadCouple } from "@/utils/couples";
+import { supabase } from "@/utils/supabaseClient";
 import PartnerLink from "@/components/admin/PartnerLink";
 import TeamControl from "@/components/admin/TeamControl";
 
@@ -31,6 +32,46 @@ const AdminSettings = () => {
   const [grantingCoins, setGrantingCoins] = useState(false);
   const [grantTarget, setGrantTarget] = useState<"me" | "partner">("me");
   const [hasPartner, setHasPartner] = useState(false);
+  const [lockPwInput, setLockPwInput] = useState("");
+  const [lockPwIsSet, setLockPwIsSet] = useState<boolean | null>(null);
+  const [savingLockPw, setSavingLockPw] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    supabase?.rpc("site_lock_is_set").then(({ data }) => {
+      if (!cancelled) setLockPwIsSet(data === true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSetLockPassword = async () => {
+    if (!supabase || lockPwInput.trim().length < 4) return;
+    setSavingLockPw(true);
+    const { error } = await supabase.rpc("set_site_lock_password", {
+      p_password: lockPwInput,
+    });
+    setSavingLockPw(false);
+    if (error) {
+      alert("Could not save the lock password. Please try again.");
+      return;
+    }
+    setLockPwInput("");
+    setLockPwIsSet(true);
+  };
+
+  const handleClearLockPassword = async () => {
+    if (!supabase) return;
+    setSavingLockPw(true);
+    const { error } = await supabase.rpc("clear_site_lock_password");
+    setSavingLockPw(false);
+    if (error) {
+      alert("Could not remove the lock password. Please try again.");
+      return;
+    }
+    setLockPwIsSet(false);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -232,8 +273,8 @@ const AdminSettings = () => {
       <div className="bg-primary/8 border border-primary/20 p-4 rounded-xl flex items-start gap-3">
         <AlertCircle className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
         <p className="text-sm text-foreground">
-          <strong className="font-semibold">Note:</strong> Custom stamps and coupons are automatically
-          shown together with default items. They appear after the default items in the list.
+          <strong className="font-semibold">Note:</strong> Custom stamps and coupons show up in the
+          same list as the default ones, after them.
         </p>
       </div>
 
@@ -263,8 +304,8 @@ const AdminSettings = () => {
           <div>
             <p className="text-sm font-medium text-foreground">Site password lock</p>
             <p className="text-sm text-muted-foreground mt-0.5">
-              When on, visitors hit the password lockscreen before seeing the site. When off, the
-              site is public for everyone — the /cafes pages stay public either way.
+              When on, visitors hit the password lockscreen before seeing the site. When off, anyone
+              can see the site. The /cafes pages stay public either way.
             </p>
           </div>
         </div>
@@ -275,6 +316,49 @@ const AdminSettings = () => {
           aria-label="Require the site-wide password lockscreen"
         />
       </div>
+
+      {siteLockEnabled && (
+        <div className="rounded-xl border border-border p-4 space-y-3">
+          <div className="flex items-start gap-3">
+            <Lock className="w-4 h-4 mt-0.5 flex-shrink-0 text-primary" />
+            <div>
+              <p className="text-sm font-medium text-foreground">Lock password</p>
+              <p className="text-sm text-muted-foreground mt-0.5">
+                {lockPwIsSet === false
+                  ? "No password set yet, so the lock lets everyone through. Set one below to close it."
+                  : "Only you can set or change this. Share it with anyone you want to let in."}
+              </p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={lockPwInput}
+              onChange={(e) => setLockPwInput(e.target.value)}
+              placeholder={lockPwIsSet ? "New password" : "Set a password"}
+              className="flex-1 px-3 py-2 text-sm rounded-[10px] border border-border bg-card text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary"
+            />
+            <button
+              type="button"
+              onClick={handleSetLockPassword}
+              disabled={savingLockPw || lockPwInput.trim().length < 4}
+              className="px-4 py-2 text-sm font-medium rounded-[10px] bg-primary text-primary-foreground transition hover:brightness-95 disabled:opacity-50"
+            >
+              Save
+            </button>
+          </div>
+          {lockPwIsSet && (
+            <button
+              type="button"
+              onClick={handleClearLockPassword}
+              disabled={savingLockPw}
+              className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground disabled:opacity-50"
+            >
+              Remove the password
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Partner link */}
       <PartnerLink />
@@ -289,8 +373,8 @@ const AdminSettings = () => {
           <div>
             <p className="text-sm font-medium text-foreground">Grant coins</p>
             <p className="text-sm text-muted-foreground mt-0.5">
-              The shop budget is deliberately tight. Use this if a rare-item roll or a tight day
-              locked her out of something that matters — one grant, up to 500 coins at a time.
+              The shop budget is tight on purpose. If a rare-item roll or a tight day locked her out
+              of something that matters, you can grant up to 500 coins at a time.
             </p>
           </div>
         </div>
@@ -310,7 +394,7 @@ const AdminSettings = () => {
               type="button"
               onClick={() => hasPartner && setGrantTarget("partner")}
               disabled={!hasPartner}
-              title={hasPartner ? undefined : "No linked partner yet — link one in Partner link above."}
+              title={hasPartner ? undefined : "No linked partner yet. Link one in Partner link above."}
               className={`inline-flex items-center gap-2 px-3 py-2 text-sm font-medium border-l border-border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                 grantTarget === "partner" ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted"
               }`}

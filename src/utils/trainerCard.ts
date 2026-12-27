@@ -1,3 +1,5 @@
+import { stopBaseKey, type KeyedStop } from "./stopKey.ts";
+
 /** Colour tokens a level tier can wear on the trainer card. */
 export const TIER_COLORS = ["muted", "foreground", "periwinkle", "primary", "rose"] as const;
 export type TierColor = (typeof TIER_COLORS)[number];
@@ -18,8 +20,8 @@ export type XpWeights = { badge: number; stamp: number; visit: number; rareItem:
 export type LevelTier = { name: string; minXp: number; color: TierColor; icon: string };
 
 /** Per-stamp XP overrides, keyed by `stampKeyOf` — the same key `stamps_progress`
- *  rows use. A stamp missing from the map is worth `weights.stamp`. Renaming or
- *  retiming a stamp changes its key, so it falls back to the default weight. */
+ *  rows use. A stamp missing from the map is worth `weights.stamp`. A renamed or
+ *  retimed custom stamp keeps its frozen key, so its override stays. */
 export type StampXpMap = Record<string, number>;
 
 /** Everything the admin can tune about levelling. */
@@ -40,13 +42,13 @@ export const DEFAULT_TRAINER_CONFIG: TrainerCardConfig = {
   tiers: LEVEL_TIERS,
 };
 
-/** The one key a stamp is known by across progress rows and XP overrides. */
-export const stampKeyOf = (stamp: { time: string; title: string }): string =>
-  `${stamp.time}-${stamp.title}`;
+/** The one key a stamp is known by across progress rows and XP overrides.
+ *  A renamed custom stamp keeps its frozen key (see stopKey.ts). */
+export const stampKeyOf = (stamp: KeyedStop): string => stopBaseKey(stamp);
 
 /** XP a single stamp is worth: its override, or the flat weight. */
 export const stampXpOf = (
-  stamp: { time: string; title: string },
+  stamp: KeyedStop,
   config: TrainerCardConfig = DEFAULT_TRAINER_CONFIG,
 ): number => {
   const override = config.stampXp?.[stampKeyOf(stamp)];
@@ -55,7 +57,7 @@ export const stampXpOf = (
 
 /** Total XP from the stamps already collected. */
 export const collectedStampXp = (
-  collected: { time: string; title: string }[],
+  collected: KeyedStop[],
   config: TrainerCardConfig = DEFAULT_TRAINER_CONFIG,
 ): number => collected.reduce((sum, stamp) => sum + stampXpOf(stamp, config), 0);
 
@@ -120,9 +122,9 @@ export interface CardMaterial {
  *  field, so picking it deselects the other two — which is right, a card is
  *  only ever printed one way. */
 export const CARD_MATERIALS: CardMaterial[] = [
-  { id: "foil", label: "Foil", blurb: "Etched metal, whole card. Tilt it and the glints move.", unlockSku: "card.material.foil" },
+  { id: "foil", label: "Foil", blurb: "Etched metal across the whole card. The glints move when you tilt it.", unlockSku: "card.material.foil" },
   { id: "holo", label: "Holo", blurb: "Rainbow across the whole card, brightest over your photo.", unlockSku: "card.material.holo" },
-  { id: "fullart", label: "Full Art", blurb: "The chase pull. Art to the edge, gold rim, your name in foil.", unlockSku: "card.material.fullart" },
+  { id: "fullart", label: "Full Art", blurb: "The chase pull, with art to the edge, a gold rim and your name in foil.", unlockSku: "card.material.fullart" },
 ];
 
 export interface CardFrame {

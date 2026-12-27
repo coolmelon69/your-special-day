@@ -5,6 +5,8 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/u
 import { Pill } from "@/components/editorial";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useGooglePlacePhoto } from "@/hooks/useGooglePlacePhoto";
+import { useSignedCafePhoto } from "@/hooks/useCafePhoto";
+import { cafePhotoView } from "@/utils/cafePhoto";
 import { mapsUrlForPlace } from "@/utils/cafePlaces";
 import type { RankedPlace } from "@/utils/cafeRanking";
 import { MAX_RATING, PRICE_SYMBOL, RATER_A_LABEL, RATER_B_LABEL, type CafePlace } from "@/types/cafes";
@@ -77,10 +79,14 @@ const PlaceDetailSheet = ({ open, onOpenChange, ranked, onEdit }: PlaceDetailShe
   const isMobile = useIsMobile();
   const place = ranked?.place ?? null;
   const googlePhoto = useGooglePlacePhoto(place?.gmaps_place_id);
+  const signedPhoto = useSignedCafePhoto(place?.photo_url);
   if (!place) return null;
 
-  const photoSrc = place.photo_url ?? googlePhoto.data?.uri ?? null;
-  const credits = place.photo_url ? [] : (googlePhoto.data?.attributions ?? []);
+  const { src: photoSrc, credits } = cafePhotoView({
+    stored: place.photo_url,
+    signed: signedPhoto.data,
+    google: googlePhoto.data,
+  });
   const meta = metaLine(place);
 
   const body = (
