@@ -28,6 +28,7 @@ import CafeCategoryPage from "./pages/CafeCategoryPage";
 import CafeAchievementsPage from "./pages/CafeAchievementsPage";
 import LockscreenPage from "./pages/LockscreenPage";
 import TrainerCardPage from "./pages/TrainerCardPage";
+import OurShopPage from "./pages/OurShopPage";
 import PrintGiftsPage from "./pages/PrintGiftsPage";
 import { isSiteUnlocked } from "@/utils/adminAuth";
 import { siteGateView } from "@/utils/siteAccess";
@@ -88,6 +89,7 @@ const AnimatedRoutes = () => {
         <Route path="/cafes/achievements" element={<PageWrapper><CafeAchievementsPage /></PageWrapper>} />
         <Route path="/cafes/:slug" element={<PageWrapper><CafeCategoryPage /></PageWrapper>} />
         <Route path="/trainer-card" element={<PageWrapper><TrainerCardPage /></PageWrapper>} />
+        <Route path="/our-shop" element={<PageWrapper><OurShopPage /></PageWrapper>} />
         <Route path="/print/gifts" element={<PageWrapper><PrintGiftsPage /></PageWrapper>} />
         {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
         <Route path="*" element={<PageWrapper><NotFound /></PageWrapper>} />

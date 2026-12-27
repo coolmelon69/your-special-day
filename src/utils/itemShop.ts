@@ -72,6 +72,13 @@ export const ITEM_SHOP_POOL: ItemSku[] = [
  */
 export type ShelfTier = "pocket" | "saving" | "prime";
 
+/** In the words the shop uses for them. */
+export const TIER_LABEL: Record<ShelfTier, string> = {
+  pocket: "Pocket money",
+  saving: "Worth saving for",
+  prime: "The good stuff",
+};
+
 export const SHELF_ORDER: ShelfTier[] = ["pocket", "saving", "prime"];
 
 export const tierOf = (price: number): ShelfTier =>
