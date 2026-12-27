@@ -34,12 +34,43 @@ interface PostcardPickerProps {
   words: CardWords;
 }
 
+/** The row of cards to pick from, shown while writing and again beside the finished card. */
+export const CardChoices = ({ value, onChange, current, photoDesigns, hidden, words }: PostcardPickerProps) => {
+  const options = pickerDesigns(photoDesigns, hidden, current);
+  const selected = findDesign(value, photoDesigns)?.key ?? PLAIN;
+
+  return (
+    <div role="group" aria-label="Card designs" className="-mx-5 flex snap-x gap-3 overflow-x-auto scroll-px-5 px-5 pb-2 pt-1">
+      {[null, ...options].map((option) => {
+        const key = option?.key ?? PLAIN;
+        const on = key === selected;
+        return (
+          <button
+            key={key}
+            type="button"
+            data-testid={`postcard-pick-${key}`}
+            aria-pressed={on}
+            onClick={() => onChange(key)}
+            className={cn(
+              "w-[112px] shrink-0 snap-start rounded-xl border-2 p-1.5 text-center font-sans text-sm leading-tight transition-gentle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              on ? "border-rose bg-rose/10 font-semibold text-rose" : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <span className="mb-1.5 grid h-[104px] place-items-center">
+              {option ? <CardThumb design={option} words={words} /> : <PlainThumb />}
+            </span>
+            {option?.name ?? "Plain page"}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
 /** The composer's last step: the page as it will arrive, and the cards to pick from. */
 const PostcardPicker = ({ value, onChange, current, photoDesigns, hidden, words }: PostcardPickerProps) => {
   const design = findDesign(value, photoDesigns);
   const [cut, setCut] = useState(false);
-  const options = pickerDesigns(photoDesigns, hidden, current);
-  const selected = design?.key ?? PLAIN;
 
   return (
     <div className="space-y-6">
@@ -60,30 +91,7 @@ const PostcardPicker = ({ value, onChange, current, photoDesigns, hidden, words 
         </div>
       )}
 
-      <div role="group" aria-label="Card designs" className="-mx-5 flex snap-x gap-3 overflow-x-auto scroll-px-5 px-5 pb-2 pt-1">
-        {[null, ...options].map((option) => {
-          const key = option?.key ?? PLAIN;
-          const on = key === selected;
-          return (
-            <button
-              key={key}
-              type="button"
-              data-testid={`postcard-pick-${key}`}
-              aria-pressed={on}
-              onClick={() => onChange(key)}
-              className={cn(
-                "w-[112px] shrink-0 snap-start rounded-xl border-2 p-1.5 text-center font-sans text-sm leading-tight transition-gentle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                on ? "border-rose bg-rose/10 font-semibold text-rose" : "border-transparent text-muted-foreground hover:text-foreground"
-              )}
-            >
-              <span className="mb-1.5 grid h-[104px] place-items-center">
-                {option ? <CardThumb design={option} words={words} /> : <PlainThumb />}
-              </span>
-              {option?.name ?? "Plain page"}
-            </button>
-          );
-        })}
-      </div>
+      <CardChoices value={value} onChange={onChange} current={current} photoDesigns={photoDesigns} hidden={hidden} words={words} />
     </div>
   );
 };

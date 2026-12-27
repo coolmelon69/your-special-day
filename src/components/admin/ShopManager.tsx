@@ -165,7 +165,7 @@ const ShopManager = () => {
     if (result === "no-table")
       alert(`The shop tables aren't up to date. Run the latest file in sql/ in Supabase, then try again.`);
     else if (result === "forbidden")
-      alert("Only the pair owner can change the shop. Sign in as the account that created the invite.");
+      alert("You can only change your own couple's shop. Link a partner first, then try again.");
     else alert(`Could not ${what}. Please try again.`);
   };
 
@@ -269,6 +269,9 @@ const ShopManager = () => {
           price decides which shelf an item sits on, and levels unlock shelves. The eye takes an
           item out of the shop completely. Hidden isn't the same as sold out, and a hidden coupon
           can't be spent from the bag either.
+        </p>
+        <p className="text-sm text-muted-foreground mt-2">
+          This shop belongs to you and your partner. Other couples have their own.
         </p>
       </div>
 

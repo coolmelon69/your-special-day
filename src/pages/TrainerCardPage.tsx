@@ -11,13 +11,14 @@ import BagTab from "@/components/BagTab";
 import ShopTab from "@/components/ShopTab";
 import LinkPartner from "@/components/LinkPartner";
 import { useAdventure } from "@/contexts/AdventureContext";
-import { useAllCafePlaces, useCafeCategories } from "@/hooks/useCafes";
+import { useAllCafePlaces } from "@/hooks/useCafes";
 import { useShopOpen } from "@/hooks/useShopOpen";
-import { computeAchievements, type AchievementTier } from "@/utils/cafeAchievements";
+import { useTrainerStats } from "@/hooks/useTrainerStats";
+import type { AchievementTier } from "@/utils/cafeAchievements";
 import { qtyOf, uploadTrainerPhoto } from "@/utils/profile";
 import { downscaleDataUrl } from "@/utils/imageFit";
 import { toast } from "sonner";
-import { LEVEL_TIERS, collectedStampXp, computeTrainerStats, teamFor, trainerIdFor } from "@/utils/trainerCard";
+import { LEVEL_TIERS, teamFor, trainerIdFor } from "@/utils/trainerCard";
 import { levelReason } from "@/utils/coinRewards";
 import { cn } from "@/lib/utils";
 
@@ -54,7 +55,6 @@ const formatDate = (date: Date) =>
 
 const TrainerCardPage = () => {
   const { profile, itineraryState, trainerCardEnabled, trainerConfig, updateProfile, purchase, purchaseItem, redeemBagItem, claimReward, user, isLinked, refreshCouple } = useAdventure();
-  const categories = useCafeCategories();
   const places = useAllCafePlaces();
   const [isSavingPhoto, setIsSavingPhoto] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -117,10 +117,7 @@ const TrainerCardPage = () => {
     return () => window.clearTimeout(timer);
   }, [coins]);
 
-  const achievements = useMemo(
-    () => computeAchievements(categories.data ?? [], places.data ?? []),
-    [categories.data, places.data]
-  );
+  const { achievements, stats } = useTrainerStats();
 
   // One slot per track, struck at the best tier earned — the case a trainer actually carries.
   const badgeSlots = useMemo<BadgeSlot[]>(() => {
@@ -179,24 +176,6 @@ const TrainerCardPage = () => {
       nextStop: next ? `${next.title} · ${next.time}` : null,
     };
   }, [itineraryState, profile?.createdAt]);
-
-  // Computed above the feature-flag return below, not after it, because the
-  // level-up payout effect has to sit with the other hooks — a `useEffect`
-  // placed after a conditional return runs on some renders and not others.
-  const badges = achievements.filter((a) => a.unlocked).length;
-  const collectedStamps = itineraryState.filter((i) => i.isPast);
-  const stamps = collectedStamps.length;
-  const visits = (places.data ?? []).filter((p) => p.status === "visited").length;
-  const rareItems = (profile?.items ?? []).filter((item) => item.rarity === "rare").length;
-  // Per-stamp XP overrides mean the count alone can't price the stamps.
-  const stats = computeTrainerStats(
-    badges,
-    stamps,
-    visits,
-    trainerConfig,
-    rareItems,
-    collectedStampXp(collectedStamps, trainerConfig),
-  );
 
   /**
    * Pay for every level tier reached, from tier 2 up.
@@ -413,6 +392,7 @@ const TrainerCardPage = () => {
                           purchase={purchase}
                           items={profile.items}
                           purchaseItem={purchaseItem}
+                          userId={user?.id ?? null}
                           level={stats.levelNumber}
                           xp={stats.xp}
                           tiers={

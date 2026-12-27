@@ -191,7 +191,7 @@ export const pickerDesigns = (
 
 /** Why this card can't be sent yet, or null when it can. */
 export const designProblem = (design: PostcardDesign | null, photoCount: number): string | null =>
-  design?.key === "your-photo" && photoCount === 0 ? "That card needs a photo. Go back and add one, or pick another card." : null;
+  design?.key === "your-photo" && photoCount === 0 ? "That card needs a photo. Add one below, or pick another card." : null;
 
 /** Which photo sits on the card, and which are shown under it. */
 export const cardPhotos = (design: PostcardDesign | null, photos: readonly string[]): { onCard: string | null; below: string[] } => {
