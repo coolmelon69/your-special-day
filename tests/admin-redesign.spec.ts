@@ -19,7 +19,7 @@ const sideways = (page: Page) => page.evaluate(() => document.documentElement.sc
 test("opens on a contents page that reaches every section", async ({ page }) => {
   await gotoMobile(page, "/admin");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin");
-  for (const name of ["Date plans", "Coupons", "Gifts", "Shop", "Wrapped", "Partner and coins"]) {
+  for (const name of ["Date plans", "Coupons", "Gifts", "Shop", "Wrapped", "Home page", "Partner and coins"]) {
     await page.goto("/admin");
     await page.getByRole("main").getByRole("button", { name: new RegExp(`^${name}`) }).first().click();
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -91,7 +91,7 @@ test("deleting and resetting everything ask first", async ({ page }) => {
   await dialog.getByRole("button", { name: "Cancel" }).click();
 });
 
-for (const section of ["", "#plans", "#coupons", "#gifts", "#wrapped", "#partner"]) {
+for (const section of ["", "#plans", "#coupons", "#gifts", "#shop", "#wrapped", "#home", "#partner"]) {
   test(`admin${section}: every control is at least 44px`, async ({ page }) => {
     await gotoMobile(page, `/admin${section}`);
     const small = await page.getByRole("main").evaluate((main) =>
