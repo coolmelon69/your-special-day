@@ -1,25 +1,14 @@
-import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Edit, Trash2, X, Save, GripVertical, RotateCcw, Coins, Eye, EyeOff, Copy } from "lucide-react";
-import {
-  DndContext,
-  DragOverlay,
-  closestCenter,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-  type DragStartEvent,
-} from "@dnd-kit/core";
-import {
-  arrayMove,
-  SortableContext,
-  useSortable,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import { useEffect, useRef, useState } from "react";
+import { Coins, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
+import ActionMenu from "@/components/admin/kit/ActionMenu";
+import { useAdminTools } from "@/components/admin/kit/AdminProvider";
+import EditPanel from "@/components/admin/kit/EditPanel";
+import ItemList, { actionItems, type ListItem } from "@/components/admin/kit/ItemList";
+import { Empty, Field, ListTools, Loading, SectionHead } from "@/components/admin/kit/Parts";
+import { inputCls } from "@/components/admin/kit/styles";
+import { rowActions, sameDraft, type RowActionId } from "@/utils/adminItems";
+import { countLine } from "@/utils/adminSections";
 import type { CustomCoupon } from "@/types/admin";
 import {
   getAllCustomCoupons,
@@ -33,19 +22,11 @@ import {
 import { loadCustomCouponsResult, loadGlobalAdminSettings } from "@/utils/supabaseSync";
 import { getCurrentUser } from "@/utils/auth";
 import { resetCoupon, resetAllCoupons, convertCouponId } from "@/utils/redeemCoupon";
-import { Pill } from "@/components/editorial";
 import { duplicateCouponDraft, insertAfter } from "@/utils/duplicateAdminItems";
 
-// Shared editorial field styles
-const inputCls =
-  "w-full px-3 py-2 text-sm rounded-[10px] border border-border bg-card text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition";
-const labelCls = "block text-xs font-medium text-muted-foreground mb-1.5";
-const iconBtnCls =
-  "w-8 h-8 flex items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground hover:border-foreground transition-colors flex-shrink-0";
-const iconBtnDanger =
-  "w-8 h-8 flex items-center justify-center rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 transition-colors flex-shrink-0";
-
-const DEFAULT_COUPONS = [
+/** The coupons that come with the site. Exported for the count on the contents page. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const DEFAULT_COUPONS = [
   {
     id: 1,
     title: "Free Zoo Negara Entry",
@@ -126,126 +107,6 @@ function buildOrderedCouponList(
   return result;
 }
 
-function SortableCouponRow({
-  item,
-  isHidden,
-  onToggleVisibility,
-  onEdit,
-  onDuplicate,
-  onDelete,
-  onReset,
-}: {
-  item: CouponListItem;
-  isHidden: boolean;
-  onToggleVisibility: (item: CouponListItem) => void;
-  onEdit: (coupon: CustomCoupon) => void;
-  onDuplicate: (item: CouponListItem) => void;
-  onDelete: (id: string) => void;
-  onReset: (coupon: DefaultCoupon | CustomCoupon) => void;
-}) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: item.id,
-  });
-  const style = { transform: CSS.Transform.toString(transform), transition };
-  const isDefault = item.type === "default";
-  const coupon = item.coupon;
-
-  return (
-    <motion.div
-      ref={setNodeRef}
-      style={style}
-      className={`bg-card border rounded-xl p-3 relative flex items-start gap-3 ${
-        isHidden ? "border-dashed border-border/70" : "border-border"
-      } ${isDragging ? "opacity-90 z-50 shadow-romantic" : ""}`}
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-    >
-      <button
-        type="button"
-        className="touch-none cursor-grab active:cursor-grabbing flex-shrink-0 p-1 mt-1 text-muted-foreground hover:text-foreground"
-        {...attributes}
-        {...listeners}
-        aria-label="Drag to reorder"
-      >
-        <GripVertical className="w-4 h-4" />
-      </button>
-      <div
-        className={`w-11 h-11 flex-shrink-0 rounded-lg grid place-items-center text-2xl bg-gradient-to-br transition-[filter,opacity] duration-200 ${coupon.color} ${
-          isHidden ? "saturate-[0.15] opacity-50" : ""
-        }`}
-      >
-        {coupon.emoji}
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-start justify-between gap-2 mb-1.5">
-          <div className="flex items-center gap-2 flex-wrap min-w-0">
-            <h4 className={`font-medium text-sm truncate ${isHidden ? "text-muted-foreground" : "text-foreground"}`}>
-              {coupon.title}
-            </h4>
-            {coupon.category && <Pill variant="rose" className="capitalize">{coupon.category}</Pill>}
-            <Pill variant={isDefault ? "accent" : "done"}>{isDefault ? "Default" : "Custom"}</Pill>
-            {isHidden && (
-              <Pill variant="tag" icon={<EyeOff />}>Hidden</Pill>
-            )}
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <button
-              type="button"
-              onClick={() => onReset(coupon)}
-              className={iconBtnCls}
-              title="Reset coupon (mark as unused)"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onToggleVisibility(item)}
-              className={iconBtnCls}
-              aria-pressed={isHidden}
-              title={isHidden ? "Show coupon again" : "Hide coupon from her book"}
-            >
-              {isHidden ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => onDuplicate(item)}
-              className={iconBtnCls}
-              title="Copy into a new coupon"
-              aria-label={`Copy ${coupon.title}`}
-            >
-              <Copy className="w-4 h-4" />
-            </button>
-            {!isDefault && (
-              <>
-                <button onClick={() => onEdit(coupon as CustomCoupon)} className={iconBtnCls} title="Edit">
-                  <Edit className="w-4 h-4" />
-                </button>
-                <button onClick={() => onDelete((coupon as CustomCoupon).id)} className={iconBtnDanger} title="Delete">
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-        <p className={`text-xs mb-2 line-clamp-2 leading-relaxed ${isHidden ? "text-muted-foreground/70" : "text-muted-foreground"}`}>
-          {coupon.description}
-        </p>
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className="font-mono text-[11px] text-muted-foreground">
-            Requires {coupon.requiredStamps} stamp{coupon.requiredStamps !== 1 ? "s" : ""}
-          </span>
-          {!isDefault && (coupon as CustomCoupon).priceCoins ? (
-            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-primary">
-              <Coins className="w-4 h-4" />
-              {(coupon as CustomCoupon).priceCoins} coins
-            </span>
-          ) : null}
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
 const COLOR_PRESETS = [
   { label: "Pink to Rose", value: "from-pink-400 to-rose-500" },
   { label: "Amber to Orange", value: "from-amber-400 to-orange-500" },
@@ -259,27 +120,43 @@ const COLOR_PRESETS = [
 
 const CATEGORIES = ["adventure", "romantic", "fun", "special"];
 
+/** The coupon form. Text throughout, so a field can sit half-typed. */
+interface CouponForm {
+  title: string;
+  description: string;
+  emoji: string;
+  color: string;
+  requiredStamps: string;
+  category: string;
+  priceCoins: string;
+}
+
+const EMPTY_FORM: CouponForm = {
+  title: "",
+  description: "",
+  emoji: "🎁",
+  color: "from-pink-400 to-rose-500",
+  requiredStamps: "1",
+  category: "",
+  priceCoins: "",
+};
+
+/** What the panel shows: a new coupon, a copy of one, or one from the list. */
+type Panel = { mode: "new" } | { mode: "copy"; sourceKey: string } | { mode: "item"; id: string };
+
 const CouponsManager = () => {
   const [coupons, setCoupons] = useState<CustomCoupon[]>([]);
   const [disabledDefaultCoupons, setDisabledDefaultCoupons] = useState<number[]>([]);
   const [couponOrder, setCouponOrder] = useState<string[]>([]);
-  const [activeCouponId, setActiveCouponId] = useState<string | null>(null);
-  const [editingCoupon, setEditingCoupon] = useState<CustomCoupon | null>(null);
-  /** List key ("default:2" / "custom:id") of the coupon being copied, while the form is open for a copy. */
-  const [copySourceKey, setCopySourceKey] = useState<string | null>(null);
+  const { ask, leave } = useAdminTools();
   const [isLoading, setIsLoading] = useState(true);
-  const [showForm, setShowForm] = useState(false);
-
-  // Form state
-  const [formData, setFormData] = useState({
-    title: "",
-    description: "",
-    emoji: "🎁",
-    color: "from-pink-400 to-rose-500",
-    requiredStamps: "1",
-    category: "",
-    priceCoins: "",
-  });
+  const [reordering, setReordering] = useState(false);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [form, setForm] = useState<CouponForm>(EMPTY_FORM);
+  /** What the form held when it opened, to tell whether anything changed. */
+  const [openedWith, setOpenedWith] = useState<CouponForm>(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const latestToggle = useRef<(id: string) => Promise<void>>(async () => {});
 
   useEffect(() => {
     loadData();
@@ -287,8 +164,6 @@ const CouponsManager = () => {
 
   const loadData = async () => {
     try {
-      setIsLoading(true);
-      
       // Load from IndexedDB first (fast, local)
       const [loadedCoupons, settings] = await Promise.all([
         getAllCustomCoupons(),
@@ -346,7 +221,7 @@ const CouponsManager = () => {
      hidden state lives in the shared `disabledDefaultCoupons` list; a custom one
      carries `hidden` on the row itself. The row component doesn't need to know
      which — it hands back the item and gets the right write. */
-  const handleToggleVisibility = async (item: CouponListItem) => {
+  const handleToggleVisibility = async (item: CouponListItem): Promise<boolean> => {
     if (item.type === "custom") {
       const coupon = item.coupon;
       const next = !coupon.hidden;
@@ -355,15 +230,16 @@ const CouponsManager = () => {
         await updateCustomCoupon({ ...coupon, hidden: next });
       } catch (error) {
         console.error("Error toggling custom coupon visibility:", error);
-        alert("Failed to update coupon visibility. Please try again.");
+        toast.error("Couldn't change that. Please try again.");
         await loadData();
+        return false;
       }
-      return;
+      return true;
     }
-    await handleToggleDefaultCoupon(item.coupon.id);
+    return handleToggleDefaultCoupon(item.coupon.id);
   };
 
-  const handleToggleDefaultCoupon = async (couponId: number) => {
+  const handleToggleDefaultCoupon = async (couponId: number): Promise<boolean> => {
     try {
       const settings = await getAdminSettings();
       const currentDisabled = settings.disabledDefaultCoupons || [];
@@ -371,8 +247,6 @@ const CouponsManager = () => {
       const newDisabled = isCurrentlyDisabled
         ? currentDisabled.filter((id) => id !== couponId)
         : [...currentDisabled, couponId];
-      
-      console.log("Toggling coupon:", couponId, "Current disabled:", currentDisabled, "New disabled:", newDisabled);
       
       // Update local state immediately for responsive UI
       setDisabledDefaultCoupons(newDisabled);
@@ -385,19 +259,23 @@ const CouponsManager = () => {
       try {
         const globalSettings = await loadGlobalAdminSettings();
         if (globalSettings) {
-          setDisabledDefaultCoupons(globalSettings.disabledDefaultCoupons || []);
-          console.log("Updated settings from global:", globalSettings);
-        } else {
-          // If global settings don't exist yet, use what we just set
-          console.log("Global settings not found, using local update");
+          const live = globalSettings.disabledDefaultCoupons || [];
+          setDisabledDefaultCoupons(live);
+          // This list is shared by the whole site, so the server turns down
+          // anyone but the site owner without raising an error.
+          if (live.includes(couponId) !== newDisabled.includes(couponId)) {
+            toast.error("Only the site owner can hide the built-in coupons.");
+            return false;
+          }
         }
       } catch (verifyError) {
         console.warn("Could not reload global settings after update:", verifyError);
         // Keep the local state we set
       }
+      return true;
     } catch (error) {
       console.error("Error toggling default coupon:", error);
-      alert("Failed to update coupon visibility. Please try again.");
+      toast.error("Couldn't change that. Please try again.");
       // Reload settings on error to restore correct state
       try {
         const globalSettings = await loadGlobalAdminSettings();
@@ -410,477 +288,360 @@ const CouponsManager = () => {
       } catch (reloadError) {
         console.error("Error reloading settings after error:", reloadError);
       }
+      return false;
     }
   };
 
-  const handleAddNew = () => {
-    setEditingCoupon(null);
-    setCopySourceKey(null);
-    setFormData({
-      title: "",
-      description: "",
-      emoji: "🎁",
-      color: "from-pink-400 to-rose-500",
-      requiredStamps: "1",
-      category: "",
-      priceCoins: "",
-    });
-    setShowForm(true);
-  };
+  const orderedItems = buildOrderedCouponList(DEFAULT_COUPONS, coupons, couponOrder);
+  const isItemHidden = (item: CouponListItem) =>
+    item.type === "default" ? disabledDefaultCoupons.includes(item.coupon.id) : Boolean(item.coupon.hidden);
+  const priceOf = (item: CouponListItem) => (item.type === "custom" ? item.coupon.priceCoins ?? 0 : 0);
 
-  const handleEdit = (coupon: CustomCoupon) => {
-    setEditingCoupon(coupon);
-    setCopySourceKey(null);
-    setFormData({
-      title: coupon.title,
-      description: coupon.description,
-      emoji: coupon.emoji,
-      color: coupon.color,
-      requiredStamps: coupon.requiredStamps.toString(),
-      category: coupon.category || "",
-      priceCoins: coupon.priceCoins ? coupon.priceCoins.toString() : "",
-    });
-    setShowForm(true);
-  };
+  const formFor = (item: CouponListItem): CouponForm => ({
+    title: item.coupon.title,
+    description: item.coupon.description,
+    emoji: item.coupon.emoji,
+    color: item.coupon.color,
+    requiredStamps: String(item.coupon.requiredStamps),
+    category: item.coupon.category || "",
+    priceCoins: priceOf(item) ? String(priceOf(item)) : "",
+  });
 
-  /* Copy opens the Add form already filled in from the original. Nothing is
-     saved until Save, and the saved copy is a brand new custom coupon (new id,
-     so no redemptions carry over), placed right under the original. */
-  const handleDuplicate = (item: CouponListItem) => {
+  const show = (next: Panel, nextForm: CouponForm) => {
+    setPanel(next);
+    setForm(nextForm);
+    setOpenedWith(nextForm);
+  };
+  const openItem = (item: CouponListItem) => show({ mode: "item", id: item.id }, formFor(item));
+  const close = () => setPanel(null);
+  const patch = (changes: Partial<CouponForm>) => setForm((current) => ({ ...current, ...changes }));
+
+  const shown = panel?.mode === "item" ? orderedItems.find((i) => i.id === panel.id) ?? null : null;
+  const editing = shown?.type === "custom" ? shown.coupon : null;
+  const builtIn = shown?.type === "default";
+
+  /* Copy opens the form already filled in from the original. Nothing is saved
+     until Save, and the saved copy is a brand new custom coupon (new id, so no
+     redemptions carry over), placed right under the original. */
+  const openCopy = (item: CouponListItem) => {
     const draft = duplicateCouponDraft(item.coupon, [...DEFAULT_COUPONS, ...coupons]);
-    setEditingCoupon(null);
-    setCopySourceKey(item.id);
-    setFormData({
-      title: draft.title,
-      description: draft.description,
-      emoji: draft.emoji,
-      color: draft.color,
-      requiredStamps: String(draft.requiredStamps),
-      category: draft.category || "",
-      priceCoins: draft.priceCoins ? String(draft.priceCoins) : "",
-    });
-    setShowForm(true);
+    show(
+      { mode: "copy", sourceKey: item.id },
+      {
+        title: draft.title,
+        description: draft.description,
+        emoji: draft.emoji,
+        color: draft.color,
+        requiredStamps: String(draft.requiredStamps),
+        category: draft.category || "",
+        priceCoins: draft.priceCoins ? String(draft.priceCoins) : "",
+      },
+    );
   };
 
-  const handleDelete = async (couponId: string) => {
-    if (!window.confirm("Are you sure you want to delete this coupon?")) {
-      return;
-    }
-
+  const handleDelete = async (item: CouponListItem) => {
+    if (item.type !== "custom") return;
+    if (!(await ask({ title: `Delete ${item.coupon.title}?`, body: "This can't be undone. Hiding it keeps it for later.", yes: "Delete", danger: true }))) return;
     try {
-      await deleteCustomCoupon(couponId);
+      await deleteCustomCoupon(item.coupon.id);
+      close();
       await loadData();
+      toast(`Deleted ${item.coupon.title}`);
     } catch (error) {
       console.error("Error deleting coupon:", error);
-      alert("Failed to delete coupon. Please try again.");
+      toast.error("Couldn't delete that coupon. Please try again.");
     }
   };
 
-  const handleReset = async (coupon: DefaultCoupon | CustomCoupon) => {
-    if (!window.confirm(`Reset "${coupon.title}" so it's marked as never used?`)) {
-      return;
-    }
+  const handleReset = async (item: CouponListItem) => {
+    const { title, id } = item.coupon;
+    if (!(await ask({ title: `Mark ${title} as not used?`, body: "The coupon can be used again.", yes: "Mark it" }))) return;
     try {
-      const result = await resetCoupon(convertCouponId(coupon.id));
-      if (result.status === "error") {
-        alert("Failed to reset coupon. Please try again.");
-      } else if (result.status === "already") {
-        alert("This coupon hasn't been used yet.");
-      }
+      const result = await resetCoupon(convertCouponId(id));
+      if (result.status === "error") toast.error("Couldn't reset that coupon. Please try again.");
+      else if (result.status === "already") toast("This coupon hasn't been used yet");
+      else toast(`${title} can be used again`);
     } catch (error) {
       console.error("Error resetting coupon:", error);
-      alert("Failed to reset coupon. Please try again.");
+      toast.error("Couldn't reset that coupon. Please try again.");
     }
   };
 
   const handleResetAll = async () => {
-    if (!window.confirm("Reset all coupons so none of them are marked as used?")) {
-      return;
-    }
+    if (!(await ask({ title: "Mark every coupon as not used?", body: "All of them can be used again.", yes: "Mark all" }))) return;
     try {
       const result = await resetAllCoupons();
-      if (result.status === "error") {
-        alert("Failed to reset coupons. Please try again.");
-      } else if (result.status === "already") {
-        alert("No coupons have been used yet.");
-      }
+      if (result.status === "error") toast.error("Couldn't reset the coupons. Please try again.");
+      else if (result.status === "already") toast("No coupons have been used yet");
+      else toast("All coupons can be used again");
     } catch (error) {
       console.error("Error resetting all coupons:", error);
-      alert("Failed to reset coupons. Please try again.");
+      toast.error("Couldn't reset the coupons. Please try again.");
     }
   };
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
-
-  const handleDragStart = (event: DragStartEvent) => {
-    setActiveCouponId(event.active.id as string);
+  const handleHide = async (item: CouponListItem) => {
+    const wasHidden = isItemHidden(item);
+    if (!(await handleToggleVisibility(item))) return;
+    toast(wasHidden ? `${item.coupon.title} is showing again` : `${item.coupon.title} is hidden`, {
+      action: { label: "Undo", onClick: () => void latestToggle.current(item.id) },
+    });
+  };
+  /* Undo can be tapped after other changes, so it looks the coupon up again. */
+  latestToggle.current = async (id) => {
+    const item = orderedItems.find((i) => i.id === id);
+    if (item) await handleToggleVisibility(item);
   };
 
-  const handleDragEnd = async (event: DragEndEvent) => {
-    const { active, over } = event;
-    setActiveCouponId(null);
-    if (!over || active.id === over.id) return;
-    const ordered = buildOrderedCouponList(DEFAULT_COUPONS, coupons, couponOrder);
-    const oldIndex = ordered.findIndex((i) => i.id === active.id);
-    const newIndex = ordered.findIndex((i) => i.id === over.id);
-    if (oldIndex === -1 || newIndex === -1) return;
-    const reordered = arrayMove(ordered, oldIndex, newIndex);
-    const newCouponOrder = reordered.map((i) => i.id);
-    setCouponOrder(newCouponOrder);
-    await updateAdminSettings({ couponOrder: newCouponOrder });
+  const saveOrder = async (next: string[]) => {
+    setCouponOrder(next);
+    await updateAdminSettings({ couponOrder: next });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAction = (id: string, action: RowActionId) => {
+    const item = orderedItems.find((i) => i.id === id);
+    if (!item) return;
+    if (action === "hide" || action === "show") void handleHide(item);
+    else if (action === "copy") void leave(() => openCopy(item));
+    else if (action === "reset") void handleReset(item);
+    else if (action === "delete") void handleDelete(item);
+  };
 
-    // Validation
-    if (!formData.title || !formData.description || !formData.emoji) {
-      alert("Please fill in all required fields.");
+  const handleSave = async () => {
+    const title = form.title.trim();
+    if (!title || !form.description.trim() || !form.emoji.trim()) {
+      toast.error("A coupon needs an emoji, a title and a description.");
       return;
     }
-
-    const requiredStamps = parseInt(formData.requiredStamps);
+    const requiredStamps = parseInt(form.requiredStamps);
     if (isNaN(requiredStamps) || requiredStamps < 1) {
-      alert("Required stamps must be a number greater than 0.");
+      toast.error("Stamps needed has to be 1 or more.");
       return;
     }
-
     let priceCoins: number | undefined;
-    if (formData.priceCoins.trim() !== "") {
-      const parsedPrice = parseInt(formData.priceCoins);
+    if (form.priceCoins.trim() !== "") {
+      const parsedPrice = parseInt(form.priceCoins);
       if (isNaN(parsedPrice) || parsedPrice < 0) {
-        alert("Coin price must be a number 0 or greater (leave blank for free).");
+        toast.error("The coin price has to be 0 or more. Leave it empty to make the coupon free.");
         return;
       }
       priceCoins = parsedPrice > 0 ? parsedPrice : undefined;
     }
 
+    setSaving(true);
     try {
       const couponData: Omit<CustomCoupon, "id" | "createdAt" | "updatedAt"> = {
-        title: formData.title,
-        description: formData.description,
-        emoji: formData.emoji,
-        color: formData.color,
+        title,
+        description: form.description,
+        emoji: form.emoji,
+        color: form.color,
         requiredStamps,
-        category: formData.category || undefined,
+        category: form.category || undefined,
         priceCoins,
       };
-
-      if (editingCoupon) {
-        await updateCustomCoupon({
-          ...editingCoupon,
-          ...couponData,
-        });
+      if (editing) {
+        await updateCustomCoupon({ ...editing, ...couponData });
       } else {
-        const newId = await addCustomCoupon(couponData);
-        if (copySourceKey) {
-          const currentOrder = buildOrderedCouponList(DEFAULT_COUPONS, coupons, couponOrder).map((i) => i.id);
-          const nextOrder = insertAfter(currentOrder, copySourceKey, `custom:${newId}`);
-          setCouponOrder(nextOrder);
-          await updateAdminSettings({ couponOrder: nextOrder });
+        const id = await addCustomCoupon(couponData);
+        if (panel?.mode === "copy") {
+          await saveOrder(insertAfter(orderedItems.map((i) => i.id), panel.sourceKey, `custom:${id}`));
         }
       }
-
-      setShowForm(false);
-      setEditingCoupon(null);
-      setCopySourceKey(null);
-      // Reset form data after successful submission
-      setFormData({
-        title: "",
-        description: "",
-        emoji: "🎁",
-        color: "from-pink-400 to-rose-500",
-        requiredStamps: "1",
-        category: "",
-        priceCoins: "",
-      });
+      close();
       await loadData();
+      toast.success("Saved");
     } catch (error) {
       console.error("Error saving coupon:", error);
-      alert("Failed to save coupon. Please try again.");
+      toast.error("Couldn't save that coupon. Please try again.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="text-center py-8">
-        <p className="font-mono text-sm uppercase tracking-wide text-muted-foreground">Loading…</p>
-      </div>
-    );
-  }
+  if (isLoading) return <Loading />;
 
-  const orderedItems = buildOrderedCouponList(DEFAULT_COUPONS, coupons, couponOrder);
-  const isItemHidden = (item: CouponListItem) =>
-    item.type === "default"
-      ? disabledDefaultCoupons.includes(item.coupon.id)
-      : Boolean(item.coupon.hidden);
   const hiddenCount = orderedItems.filter(isItemHidden).length;
+  const actionsFor = (item: CouponListItem, index: number) =>
+    rowActions("coupon", { index, count: orderedItems.length, custom: item.type === "custom", hidden: isItemHidden(item) });
+
+  const rows: ListItem[] = orderedItems.map((item, index) => ({
+    id: item.id,
+    title: item.coupon.title,
+    picture: item.coupon.emoji,
+    hidden: isItemHidden(item),
+    facts: [
+      `Needs ${item.coupon.requiredStamps} stamp${item.coupon.requiredStamps === 1 ? "" : "s"}`,
+      !isItemHidden(item) && item.coupon.category,
+    ],
+    value: priceOf(item) ? (
+      <span className="inline-flex items-center gap-1 font-mono">
+        <Coins className="h-4 w-4 text-primary" aria-hidden />
+        {priceOf(item)}
+        <span className="sr-only">coins</span>
+      </span>
+    ) : undefined,
+    actions: actionsFor(item, index),
+  }));
+  const shownIndex = shown ? orderedItems.findIndex((i) => i.id === shown.id) : -1;
 
   return (
     <div>
-      {/* Header */}
-      <div className="flex items-center justify-between mb-3">
-        <h2 className="font-serif text-2xl font-bold text-foreground">
-          Coupons{" "}
-          <span className="text-muted-foreground">({orderedItems.length - hiddenCount})</span>
-        </h2>
-        <motion.button
-          onClick={handleAddNew}
-          className="px-4 py-2 text-sm font-medium rounded-[10px] bg-primary text-primary-foreground hover:brightness-95 transition-all flex items-center gap-2"
-          whileTap={{ scale: 0.97 }}
-        >
-          <Plus className="w-4 h-4" />
-          Add new
-        </motion.button>
-      </div>
-      <p className="text-sm text-muted-foreground mb-5 flex items-center gap-2 flex-wrap">
-        <span>Drag to reorder. Hiding takes a coupon out of her book, even one she already unlocked. Show it again and it comes back untouched.</span>
-        {hiddenCount > 0 && (
-          <span className="inline-flex items-center gap-2 text-muted-foreground">
-            <EyeOff className="w-4 h-4" />
-            {hiddenCount} hidden
-          </span>
-        )}
+      <SectionHead
+        title="Coupons"
+        side={
+          <ActionMenu
+            title="All coupons"
+            label="More for all coupons"
+            items={[{ id: "reset", label: "Mark all as not used", icon: RotateCcw }]}
+            onPick={() => void handleResetAll()}
+          />
+        }
+      />
+      <ListTools
+        count={countLine(orderedItems.length, hiddenCount, "coupon")}
+        addLabel="Add coupon"
+        onAdd={() => void leave(() => show({ mode: "new" }, EMPTY_FORM))}
+        reordering={reordering}
+        onReordering={(on) => void leave(() => {
+          close();
+          setReordering(on);
+        })}
+      />
+
+      {rows.length === 0 ? (
+        <Empty>No coupons yet. Add the first one.</Empty>
+      ) : (
+        <ItemList
+          label="Coupons"
+          items={rows}
+          selectedId={panel?.mode === "item" ? panel.id : null}
+          reordering={reordering}
+          onOpen={(id) => {
+            const item = orderedItems.find((i) => i.id === id);
+            if (item && id !== shown?.id) void leave(() => openItem(item));
+          }}
+          onAction={handleAction}
+          onReorder={(ids) => void saveOrder(ids)}
+        />
+      )}
+      <p className="mt-3 px-0.5 text-sm text-muted-foreground">
+        Hiding takes a coupon out of her book, even one she already unlocked. Show it again and it comes back untouched.
       </p>
 
-      {/* All Coupons Section - Merged */}
-      <div className="mb-6">
-        {orderedItems.length === 0 && !showForm ? (
-          <div className="text-center py-6 bg-muted/30 border border-border rounded-xl">
+      <EditPanel
+        open={panel !== null}
+        title={panel?.mode === "new" ? "New coupon" : panel?.mode === "copy" ? "Copy of a coupon" : shown?.coupon.title ?? ""}
+        description={builtIn ? "A coupon that comes with the site" : "Change this coupon, then save"}
+        onClose={close}
+        menu={
+          shown && (
+            <ActionMenu
+              title={shown.coupon.title}
+              items={actionItems(actionsFor(shown, shownIndex).filter((a) => !["open", "edit", "up", "down"].includes(a.id)))}
+              onPick={(action) => handleAction(shown.id, action as RowActionId)}
+            />
+          )
+        }
+        form={
+          builtIn
+            ? undefined
+            : {
+                unsaved: !sameDraft(form, openedWith),
+                saving,
+                isNew: panel !== null && panel.mode !== "item",
+                saveLabel: panel?.mode === "copy" ? "Save copy" : "Save",
+                onSave: () => void handleSave(),
+                onDiscard: () => setForm(openedWith),
+              }
+        }
+      >
+        {builtIn && shown ? (
+          <>
             <p className="text-sm text-muted-foreground">
-              No coupons available. Click "Add new" to create a custom coupon.
+              This coupon comes with the site, so it can't be changed. Hide it, or copy it to make your own version.
             </p>
-          </div>
+            <p className="text-foreground">{shown.coupon.description}</p>
+          </>
         ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-            <SortableContext items={orderedItems.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-              <div className="space-y-3">
-                {orderedItems.map((item) => (
-                  <SortableCouponRow
-                    key={item.id}
-                    item={item}
-                    isHidden={isItemHidden(item)}
-                    onToggleVisibility={handleToggleVisibility}
-                    onEdit={handleEdit}
-                    onDuplicate={handleDuplicate}
-                    onDelete={handleDelete}
-                    onReset={handleReset}
-                  />
+          <>
+            <div className="grid grid-cols-[5.25rem_1fr] gap-3">
+              <Field label="Emoji" htmlFor="coupon-emoji">
+                <input
+                  id="coupon-emoji"
+                  className={`${inputCls} text-center text-2xl`}
+                  value={form.emoji}
+                  onChange={(e) => patch({ emoji: e.target.value })}
+                  placeholder="🎁"
+                  maxLength={2}
+                  required
+                />
+              </Field>
+              <Field label="Title" htmlFor="coupon-title">
+                <input id="coupon-title" className={inputCls} value={form.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Free Zoo Entry" required />
+              </Field>
+            </div>
+            <Field label="Description" htmlFor="coupon-description">
+              <textarea
+                id="coupon-description"
+                className={inputCls}
+                rows={3}
+                value={form.description}
+                onChange={(e) => patch({ description: e.target.value })}
+                placeholder="A fun day exploring together!"
+                required
+              />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Stamps needed" htmlFor="coupon-stamps">
+                <input
+                  id="coupon-stamps"
+                  type="number"
+                  min="1"
+                  inputMode="numeric"
+                  className={inputCls}
+                  value={form.requiredStamps}
+                  onChange={(e) => patch({ requiredStamps: e.target.value })}
+                  required
+                />
+              </Field>
+              <Field label="Kind" htmlFor="coupon-category">
+                <select id="coupon-category" className={inputCls} value={form.category} onChange={(e) => patch({ category: e.target.value })}>
+                  <option value="">None</option>
+                  {CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <Field label="Coin price" htmlFor="coupon-price" hint="Leave it empty to make the coupon free.">
+              <input
+                id="coupon-price"
+                type="number"
+                min="0"
+                inputMode="numeric"
+                className={inputCls}
+                value={form.priceCoins}
+                onChange={(e) => patch({ priceCoins: e.target.value })}
+                placeholder="Free"
+              />
+            </Field>
+            <Field label="Colour" htmlFor="coupon-color">
+              <select id="coupon-color" className={inputCls} value={form.color} onChange={(e) => patch({ color: e.target.value })}>
+                {COLOR_PRESETS.map((preset) => (
+                  <option key={preset.value} value={preset.value}>
+                    {preset.label}
+                  </option>
                 ))}
-              </div>
-            </SortableContext>
-            <DragOverlay dropAnimation={null}>
-              {activeCouponId ? (() => {
-                const item = orderedItems.find((i) => i.id === activeCouponId);
-                if (!item) return null;
-                const coupon = item.coupon;
-                return (
-                  <div
-                    className={`bg-gradient-to-br ${coupon.color} rounded-lg p-4 text-white border-2 border-dashed border-white/50 opacity-90 shadow-xl cursor-grabbing pointer-events-none`}
-                    style={{ boxShadow: "0 10px 40px rgba(0,0,0,0.2)" }}
-                  >
-                    <div className="flex items-center gap-2 mb-2">
-                      <GripVertical className="w-4 h-4 flex-shrink-0 opacity-80" />
-                      <span className="text-2xl flex-shrink-0">{coupon.emoji}</span>
-                      <span className="text-sm font-semibold truncate">{coupon.title}</span>
-                    </div>
-                    <p className="text-[11px] opacity-95 line-clamp-2">{coupon.description}</p>
-                  </div>
-                );
-              })() : null}
-            </DragOverlay>
-          </DndContext>
+              </select>
+              <span className={`mt-2 block h-8 rounded-lg border border-border bg-gradient-to-r ${form.color}`} aria-hidden />
+            </Field>
+          </>
         )}
-      </div>
-
-      {orderedItems.length > 0 && (
-        <div className="flex justify-center">
-          <button
-            type="button"
-            onClick={handleResetAll}
-            className="px-4 py-2 text-sm font-medium rounded-[10px] border border-border text-muted-foreground hover:text-foreground hover:border-foreground transition-colors flex items-center gap-2"
-          >
-            <RotateCcw className="w-4 h-4" />
-            Reset all coupons
-          </button>
-        </div>
-      )}
-
-      {/* Form modal */}
-      <AnimatePresence>
-        {showForm && (
-          <motion.div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            <motion.div
-              className="relative w-full max-w-md bg-card border border-border rounded-2xl p-6 max-h-[90vh] overflow-y-auto shadow-romantic"
-              initial={{ scale: 0.8, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.8, y: 20 }}
-            >
-              <div className="flex items-center justify-between mb-5">
-                <h3 className="font-serif text-xl font-bold text-foreground">
-                  {editingCoupon ? "Edit coupon" : copySourceKey ? "Copy coupon" : "New coupon"}
-                </h3>
-                <button
-                  onClick={() => {
-                    setShowForm(false);
-                    setEditingCoupon(null);
-                    setCopySourceKey(null);
-                    // Reset form data when closing
-                    setFormData({
-                      title: "",
-                      description: "",
-                      emoji: "🎁",
-                      color: "from-pink-400 to-rose-500",
-                      requiredStamps: "1",
-                      category: "",
-                    });
-                  }}
-                  className="w-8 h-8 flex items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground hover:border-foreground transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Title */}
-                <div>
-                  <label className={labelCls}>Title *</label>
-                  <input
-                    type="text"
-                    value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                    placeholder="Free Zoo Entry"
-                    className={inputCls}
-                    required
-                  />
-                </div>
-
-                {/* Description */}
-                <div>
-                  <label className={labelCls}>Description *</label>
-                  <textarea
-                    value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    placeholder="A fun day exploring together!"
-                    rows={3}
-                    className={`${inputCls} resize-none`}
-                    required
-                  />
-                </div>
-
-                {/* Emoji */}
-                <div>
-                  <label className={labelCls}>Emoji *</label>
-                  <input
-                    type="text"
-                    value={formData.emoji || ""}
-                    onChange={(e) => {
-                      // Always update with the actual input value, allowing empty strings to clear
-                      setFormData({ ...formData, emoji: e.target.value });
-                    }}
-                    placeholder="🎁"
-                    maxLength={2}
-                    className={`${inputCls} text-2xl text-center`}
-                    required
-                  />
-                </div>
-
-                {/* Color */}
-                <div>
-                  <label className={labelCls}>Color gradient *</label>
-                  <select
-                    value={formData.color}
-                    onChange={(e) => setFormData({ ...formData, color: e.target.value })}
-                    className={inputCls}
-                    required
-                  >
-                    {COLOR_PRESETS.map((preset) => (
-                      <option key={preset.value} value={preset.value}>
-                        {preset.label}
-                      </option>
-                    ))}
-                  </select>
-                  {/* Color preview */}
-                  <div className={`mt-2 h-8 rounded-lg border border-border bg-gradient-to-r ${formData.color}`} />
-                </div>
-
-                {/* Required Stamps */}
-                <div>
-                  <label className={labelCls}>Required stamps *</label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={formData.requiredStamps}
-                    onChange={(e) => setFormData({ ...formData, requiredStamps: e.target.value })}
-                    className={inputCls}
-                    required
-                  />
-                </div>
-
-                {/* Category */}
-                <div>
-                  <label className={labelCls}>Category (optional)</label>
-                  <select
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className={inputCls}
-                  >
-                    <option value="">None</option>
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat.charAt(0).toUpperCase() + cat.slice(1)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Coin price */}
-                <div>
-                  <label className={labelCls}>
-                    <span className="inline-flex items-center gap-2">
-                      <Coins className="w-4 h-4" />
-                      Coin price (optional, blank means free)
-                    </span>
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={formData.priceCoins}
-                    onChange={(e) => setFormData({ ...formData, priceCoins: e.target.value })}
-                    placeholder="Leave blank for free"
-                    className={inputCls}
-                  />
-                </div>
-
-                {/* Submit button */}
-                <motion.button
-                  type="submit"
-                  className="w-full px-6 py-3 text-sm font-medium rounded-[10px] bg-primary text-primary-foreground hover:brightness-95 transition-all flex items-center justify-center gap-2"
-                  whileTap={{ scale: 0.97 }}
-                >
-                  <Save className="w-4 h-4" />
-                  {editingCoupon ? "Update coupon" : "Create coupon"}
-                </motion.button>
-              </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </EditPanel>
     </div>
   );
 };
 
 export default CouponsManager;
-
-
-
-
-

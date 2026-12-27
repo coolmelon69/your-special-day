@@ -53,7 +53,10 @@ import { SITE_OWNER_ONLY_TABS, visibleAdminTabs, canEditSiteWide } from "./siteA
 const ALL_TABS = ["stamps", "coupons", "gifts", "shop", "wrapped", "trainer", "settings"];
 // "home" is the main page's header from the editable-home-header branch,
 // stored in global_admin_settings, so it is whole-site too.
-assert.deepEqual([...SITE_OWNER_ONLY_TABS], ["trainer", "home"]);
+// "site" (site lock, trainer card switch) used to sit inside Settings behind its
+// own owner check; the redesigned admin page gives it a section of its own.
+assert.deepEqual([...SITE_OWNER_ONLY_TABS], ["trainer", "home", "site"]);
+assert.deepEqual(visibleAdminTabs(["site", "partner"], false), ["partner"]);
 assert.deepEqual(visibleAdminTabs(["home", "stamps", "trainer"], false), ["stamps"]);
 assert.deepEqual(visibleAdminTabs(ALL_TABS, true), ALL_TABS);
 assert.deepEqual(

@@ -50,10 +50,11 @@ export const isSiteOwnerMetadata = (appMetadata: unknown): boolean =>
   (appMetadata as Record<string, unknown>).site_role === SITE_OWNER_ROLE;
 
 /**
- * Admin tabs that edit one row for the whole site. Every other tab edits the
+ * Admin sections that edit one row for the whole site ("site" is the site
+ * lock and the trainer card switch). Every other tab edits the
  * signed-in couple's own data, so their setter keeps it.
  */
-export const SITE_OWNER_ONLY_TABS: readonly string[] = ["trainer", "home"];
+export const SITE_OWNER_ONLY_TABS: readonly string[] = ["trainer", "home", "site"];
 
 /** The admin tabs to show, in their order. */
 export const visibleAdminTabs = <T extends string>(tabs: readonly T[], siteOwner: boolean): T[] =>

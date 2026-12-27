@@ -1,7 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarHeart, Copy, Pencil, Archive, ArchiveRestore, Radio, Plus, X, Check, ListChecks } from "lucide-react";
+import { Archive, ArchiveRestore, CalendarHeart, Check, ChevronDown, Copy, Pencil, Plus, RotateCcw } from "lucide-react";
+import { motion } from "framer-motion";
+import { toast } from "sonner";
+import ActionMenu, { type MenuItem } from "@/components/admin/kit/ActionMenu";
+import { useAdminTools } from "@/components/admin/kit/AdminProvider";
+import EditPanel from "@/components/admin/kit/EditPanel";
+import { Field, Loading, SectionHead } from "@/components/admin/kit/Parts";
+import { inputCls, plainBtn, primaryBtn } from "@/components/admin/kit/styles";
+import { sameDraft } from "@/utils/adminItems";
+import { resetAllStamps } from "@/utils/supabaseSync";
 import StampsManager from "@/components/admin/StampsManager";
-import { Pill } from "@/components/editorial";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { getAdminSettings } from "@/utils/adminStorage";
 import {
@@ -18,18 +26,11 @@ import {
 } from "@/utils/datePlans";
 import { loadDatePlans, saveDatePlan, setLivePlan } from "@/utils/datePlansSync";
 
-const inputCls =
-  "w-full px-3 py-2 text-sm rounded-[10px] border border-border bg-card text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition";
-const labelCls = "block text-xs font-medium text-muted-foreground mb-1.5";
-const btnCls =
-  "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[10px] border border-border text-muted-foreground hover:text-foreground hover:border-foreground transition-colors disabled:opacity-40 disabled:pointer-events-none";
-const primaryBtnCls =
-  "inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-[10px] bg-primary text-primary-foreground hover:brightness-95 transition-all disabled:opacity-50";
-
-const formatPlanDate = (date: string | null): string => {
+// eslint-disable-next-line react-refresh/only-export-components
+export const formatPlanDate = (date: string | null): string => {
   if (!date) return "No date yet";
   const [y, m, d] = date.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 };
 
 /** The draft in the small form: a new plan, a copy, or a rename. */
@@ -38,18 +39,32 @@ type Draft =
   | { mode: "copy"; sourceId: string; name: string; date: string }
   | { mode: "edit"; planId: string; name: string; date: string };
 
+/** The dot that marks the plan she sees. */
+export const LiveMark = ({ fresh }: { fresh?: boolean }) => (
+  <span className="inline-flex items-center gap-1.5 font-medium text-[hsl(330_55%_42%)]">
+    <motion.span
+      className="h-2 w-2 rounded-full bg-rose"
+      animate={fresh ? { boxShadow: ["0 0 0 0 hsl(330 60% 62% / 0.7)", "0 0 0 16px hsl(330 60% 62% / 0)"] } : undefined}
+      transition={{ duration: 0.7, ease: "easeOut" }}
+    />
+    Live
+  </span>
+);
+
 /**
- * Saved date plans: one journey of stops per plan, reusable later.
- * Pick which plan is live, copy an old plan onto a new date, and edit the
- * stops of whichever plan is selected in the list below.
+ * Saved date plans, one at a time: the plan on screen, and the stops in it.
+ * "All plans" switches between them, makes a new one and finds archived ones.
  */
 const DatePlansManager = () => {
   const { reloadStampsFromCloud } = useAdventure();
+  const { ask, leave } = useAdminTools();
   const [plans, setPlans] = useState<DatePlan[]>([]);
   const [liveId, setLiveId] = useState<string>(LEGACY_PLAN_ID);
   const [editingId, setEditingId] = useState<string>(LEGACY_PLAN_ID);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [openedWith, setOpenedWith] = useState<Draft | null>(null);
+  /** The plan that just went live, so its mark can ring once. */
+  const [justLive, setJustLive] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
 
@@ -81,43 +96,44 @@ const DatePlansManager = () => {
     const ok = await saveDatePlan(plan, liveId);
     setPlans((current) => [...current.filter((p) => p.id !== plan.id), plan]);
     if (!ok) {
-      setError(
-        "Saved on this device only. Run the date plans SQL in Supabase so plans sync across devices.",
-      );
+      toast.error("Saved on this device only. Run the date plans SQL in Supabase so plans sync across devices.");
     }
     return ok;
   };
 
   const run = async (fn: () => Promise<void>) => {
-    setError(null);
     setIsBusy(true);
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+      toast.error(e instanceof Error ? e.message : "Something went wrong. Please try again.");
     } finally {
       setIsBusy(false);
     }
   };
 
-  const handleSubmitDraft = (event: React.FormEvent) => {
-    event.preventDefault();
+  const openDraft = (next: Draft) => {
+    setDraft(next);
+    setOpenedWith(next);
+  };
+
+  const handleSaveDraft = () => {
     if (!draft) return;
     void run(async () => {
       if (draft.mode === "new") {
         const plan = createPlan({ name: draft.name, date: draft.date || null });
-        await persist(plan);
+        if (await persist(plan)) toast.success("Saved");
         setEditingId(plan.id);
       } else if (draft.mode === "copy") {
         const source = plans.find((p) => p.id === draft.sourceId);
         if (!source) throw new Error("That plan is gone. Refresh and try again.");
         const copy = duplicatePlan(source, { name: draft.name, date: draft.date || null });
-        await persist(copy);
+        if (await persist(copy)) toast.success("Saved");
         setEditingId(copy.id);
       } else {
         const plan = plans.find((p) => p.id === draft.planId);
         if (!plan) throw new Error("That plan is gone. Refresh and try again.");
-        await persist(setPlanDate(renamePlan(plan, draft.name), draft.date || null));
+        if (await persist(setPlanDate(renamePlan(plan, draft.name), draft.date || null))) toast.success("Saved");
       }
       setDraft(null);
     });
@@ -128,7 +144,9 @@ const DatePlansManager = () => {
       if (plan.archived) throw new Error("Restore this plan before making it live.");
       const ok = await setLivePlan(plans, plan.id);
       setLiveId(plan.id);
-      if (!ok) setError("Live on this device only. Run the date plans SQL in Supabase so both of you see it.");
+      setJustLive(plan.id);
+      if (ok) toast.success(`${plan.name} is live now`);
+      else toast.error("Live on this device only. Run the date plans SQL in Supabase so both of you see it.");
       // Rebuild the journey she sees around the new plan.
       await reloadStampsFromCloud();
     });
@@ -136,174 +154,169 @@ const DatePlansManager = () => {
   const handleArchive = (plan: DatePlan) =>
     run(async () => {
       if (plan.id === liveId) throw new Error("Make another plan live before archiving this one.");
-      await persist(plan.archived ? unarchivePlan(plan) : archivePlan(plan));
+      const ok = await persist(plan.archived ? unarchivePlan(plan) : archivePlan(plan));
+      if (!ok) return;
+      if (plan.archived) toast(`${plan.name} is back`);
+      else {
+        setEditingId(liveId);
+        toast(`${plan.name} is archived. Find it under All plans`);
+      }
     });
+
+  const handleResetAll = async (plan: DatePlan) => {
+    const ok = await ask({
+      title: `Mark every stop in ${plan.name} as not collected?`,
+      body: "Other plans stay as they are.",
+      yes: "Mark all",
+    });
+    if (!ok) return;
+    if (await resetAllStamps(plan.id)) toast("Every stamp in this plan can be collected again");
+    else toast.error("Couldn't reset the stamps. Please try again.");
+  };
 
   const handlePlanChange = async (plan: DatePlan) => {
     await persist(plan);
     if (plan.id === liveId) await reloadStampsFromCloud();
   };
 
+  if (!editingPlan) return <Loading />;
+  const livePlan = plans.find((p) => p.id === liveId);
+  const isLive = editingPlan.id === liveId;
+  const source = editingPlan.copiedFrom ? plans.find((p) => p.id === editingPlan.copiedFrom) : null;
+
+  const planItems: MenuItem[] = [
+    ...visible.map((plan) => ({
+      id: `plan:${plan.id}`,
+      label: plan.name,
+      icon: plan.id === editingPlan.id ? Check : CalendarHeart,
+      current: plan.id === editingPlan.id,
+      end: plan.id === liveId ? <LiveMark /> : plan.archived ? "Archived" : undefined,
+    })),
+    { id: "new", label: "New plan", icon: Plus, rule: true },
+    ...(archivedCount > 0
+      ? [{ id: "archived", label: showArchived ? "Hide archived plans" : "Show archived plans", icon: Archive, end: archivedCount }]
+      : []),
+  ];
+
+  const pickPlan = (id: string) => {
+    if (id === "archived") setShowArchived((on) => !on);
+    else if (id === "new") void leave(() => openDraft({ mode: "new", name: "", date: "" }));
+    else void leave(() => {
+      setDraft(null);
+      setEditingId(id.slice("plan:".length));
+    });
+  };
+
+  const pickAction = (id: string) => {
+    const plan = editingPlan;
+    if (id === "rename") void leave(() => openDraft({ mode: "edit", planId: plan.id, name: plan.name, date: plan.date ?? "" }));
+    else if (id === "copy") void leave(() => openDraft({ mode: "copy", sourceId: plan.id, name: `${plan.name} (copy)`, date: "" }));
+    else if (id === "archive") void handleArchive(plan);
+    else if (id === "reset") void handleResetAll(plan);
+  };
+
   return (
-    <div className="space-y-8">
-      <section>
-        <div className="flex items-center justify-between gap-3 mb-2">
-          <h2 className="font-serif text-2xl font-bold text-foreground flex items-center gap-2">
-            <CalendarHeart className="w-6 h-6 text-rose" />
-            Date plans <span className="text-muted-foreground">({plans.length - archivedCount})</span>
-          </h2>
-          <button
-            type="button"
-            className={primaryBtnCls}
-            onClick={() => setDraft({ mode: "new", name: "", date: "" })}
-            disabled={isBusy}
-          >
-            <Plus className="w-4 h-4" />
-            New plan
-          </button>
+    <div>
+      <SectionHead
+        title={editingPlan.name}
+        sub={
+          <span className="flex flex-wrap items-center gap-x-2.5">
+            {formatPlanDate(editingPlan.date)}
+            {isLive && <LiveMark key={justLive ?? "live"} fresh={justLive === editingPlan.id} />}
+            {editingPlan.archived && <span>Archived</span>}
+            {source && <span>Copied from {source.name}</span>}
+          </span>
+        }
+        side={
+          <ActionMenu
+            title={editingPlan.name}
+            label="More for this plan"
+            items={[
+              { id: "rename", label: "Rename or change date", icon: Pencil },
+              { id: "copy", label: "Copy to a new date", icon: Copy },
+              ...(isLive
+                ? []
+                : [
+                    editingPlan.archived
+                      ? { id: "archive", label: "Restore", icon: ArchiveRestore }
+                      : { id: "archive", label: "Archive", icon: Archive },
+                  ]),
+              { id: "reset", label: "Mark all stops as not collected", icon: RotateCcw, rule: true },
+            ]}
+            onPick={pickAction}
+          />
+        }
+      />
+
+      <div className="mt-3">
+        <ActionMenu
+          title="Date plans"
+          align="start"
+          items={planItems}
+          onPick={pickPlan}
+          trigger={
+            <button type="button" className={plainBtn}>
+              <CalendarHeart aria-hidden />
+              All plans ({plans.length - archivedCount})
+              <ChevronDown aria-hidden />
+            </button>
+          }
+        />
+      </div>
+
+      {!isLive && (
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl bg-rose/10 py-2.5 pl-4 pr-2.5 text-[15px] text-foreground">
+          <p className="min-w-0 flex-[1_1_12rem]">
+            {editingPlan.archived
+              ? "This plan is archived. Restore it to use it again."
+              : `She sees ${livePlan?.name ?? "another plan"}, not this one.`}
+          </p>
+          {editingPlan.archived ? (
+            <button type="button" className={plainBtn} disabled={isBusy} onClick={() => void handleArchive(editingPlan)}>
+              Restore
+            </button>
+          ) : (
+            <button type="button" className={primaryBtn} disabled={isBusy} onClick={() => void leave(() => void handleMakeLive(editingPlan))}>
+              Make live
+            </button>
+          )}
         </div>
-        <p className="text-sm text-muted-foreground mb-4">
-          Each plan is its own day of stops with its own stamps and photos. Copy an old plan onto a new date
-          to reuse it, and pick which one is live for her. Past plans are archived, never deleted.
-        </p>
-
-        {draft && (
-          <form
-            onSubmit={handleSubmitDraft}
-            className="mb-4 p-4 rounded-xl border border-primary/30 bg-primary/5 grid gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end"
-          >
-            <div>
-              <label className={labelCls} htmlFor="plan-name">
-                {draft.mode === "copy" ? "Name for the copy" : "Plan name"}
-              </label>
-              <input
-                id="plan-name"
-                className={inputCls}
-                value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                placeholder="Anniversary 2027"
-                autoFocus
-                required
-              />
-            </div>
-            <div>
-              <label className={labelCls} htmlFor="plan-date">
-                Date (optional)
-              </label>
-              <input
-                id="plan-date"
-                type="date"
-                className={inputCls}
-                value={draft.date}
-                onChange={(e) => setDraft({ ...draft, date: e.target.value })}
-              />
-            </div>
-            <div className="flex gap-2">
-              <button type="submit" className={primaryBtnCls} disabled={isBusy || !draft.name.trim()}>
-                <Check className="w-4 h-4" />
-                {draft.mode === "new" ? "Create" : draft.mode === "copy" ? "Copy plan" : "Save"}
-              </button>
-              <button type="button" className={btnCls} onClick={() => setDraft(null)}>
-                <X className="w-3.5 h-3.5" />
-                Cancel
-              </button>
-            </div>
-          </form>
-        )}
-
-        {error && (
-          <p role="alert" className="mb-4 text-sm text-destructive">
-            {error}
-          </p>
-        )}
-
-        <ul className="space-y-2">
-          {visible.map((plan) => {
-            const isLive = plan.id === liveId;
-            const isEditing = plan.id === editingPlan?.id;
-            const source = plan.copiedFrom ? plans.find((p) => p.id === plan.copiedFrom) : null;
-            return (
-              <li
-                key={plan.id}
-                className={`p-3 rounded-xl border transition-colors ${
-                  isEditing ? "border-primary bg-primary/5" : "border-border bg-card"
-                } ${plan.archived ? "opacity-60" : ""}`}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-foreground">{plan.name}</span>
-                  {isLive && (
-                    <Pill variant="done" icon={<Radio />}>
-                      Live
-                    </Pill>
-                  )}
-                  {plan.archived && <Pill variant="tag">Archived</Pill>}
-                  <span className="text-xs text-muted-foreground">{formatPlanDate(plan.date)}</span>
-                  {source && <span className="text-xs text-muted-foreground">· copied from {source.name}</span>}
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <button type="button" className={btnCls} onClick={() => setEditingId(plan.id)} disabled={isEditing}>
-                    <ListChecks className="w-3.5 h-3.5" />
-                    {isEditing ? "Editing stops" : "Edit stops"}
-                  </button>
-                  {!isLive && !plan.archived && (
-                    <button type="button" className={btnCls} onClick={() => handleMakeLive(plan)} disabled={isBusy}>
-                      <Radio className="w-3.5 h-3.5" />
-                      Make live
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className={btnCls}
-                    onClick={() => setDraft({ mode: "copy", sourceId: plan.id, name: `${plan.name} (copy)`, date: "" })}
-                    disabled={isBusy}
-                  >
-                    <Copy className="w-3.5 h-3.5" />
-                    Copy to new date
-                  </button>
-                  <button
-                    type="button"
-                    className={btnCls}
-                    onClick={() => setDraft({ mode: "edit", planId: plan.id, name: plan.name, date: plan.date ?? "" })}
-                    disabled={isBusy}
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                    Rename
-                  </button>
-                  {!isLive && (
-                    <button type="button" className={btnCls} onClick={() => handleArchive(plan)} disabled={isBusy}>
-                      {plan.archived ? <ArchiveRestore className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
-                      {plan.archived ? "Restore" : "Archive"}
-                    </button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-
-        {archivedCount > 0 && (
-          <button
-            type="button"
-            className="mt-3 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
-            onClick={() => setShowArchived((v) => !v)}
-          >
-            {showArchived ? "Hide archived plans" : `Show ${archivedCount} archived plan${archivedCount === 1 ? "" : "s"}`}
-          </button>
-        )}
-      </section>
-
-      {editingPlan && (
-        <section className="border-t border-border pt-6">
-          <p className="text-xs font-medium text-muted-foreground mb-3">
-            Stops in <span className="text-foreground">{editingPlan.name}</span>
-            {editingPlan.id === liveId ? " (live)" : ""}.{" "}
-            {editingPlan.id === LEGACY_PLAN_ID
-              ? "Reordering changes only this plan. Hiding a custom stop here hides it in every plan."
-              : "Reordering and hiding here change only this plan."}
-          </p>
-          <StampsManager key={editingPlan.id} plan={editingPlan} onPlanChange={handlePlanChange} />
-        </section>
       )}
+
+      <StampsManager plan={editingPlan} onPlanChange={handlePlanChange} panelTaken={draft !== null} />
+
+      <EditPanel
+        open={draft !== null}
+        title={draft?.mode === "edit" ? "Name and date" : draft?.mode === "copy" ? "Copy to a new date" : "New plan"}
+        description="Name the plan and pick its date"
+        onClose={() => setDraft(null)}
+        form={
+          draft
+            ? {
+                unsaved: openedWith !== null && !sameDraft(draft, openedWith),
+                saving: isBusy,
+                isNew: draft.mode !== "edit",
+                saveLabel: draft.mode === "new" ? "Create" : draft.mode === "copy" ? "Copy plan" : "Save",
+                onSave: handleSaveDraft,
+                onDiscard: () => setDraft(openedWith),
+              }
+            : undefined
+        }
+      >
+        {draft && (
+          <>
+            {draft.mode === "copy" && (
+              <p className="text-sm text-muted-foreground">The copy keeps the same stops and order. Nothing in it is collected yet.</p>
+            )}
+            <Field label="Name" htmlFor="plan-name">
+              <input id="plan-name" className={inputCls} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} placeholder="Anniversary 2027" required />
+            </Field>
+            <Field label="Date" htmlFor="plan-date" hint="You can leave this for later.">
+              <input id="plan-date" type="date" className={inputCls} value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
+            </Field>
+          </>
+        )}
+      </EditPanel>
     </div>
   );
 };
