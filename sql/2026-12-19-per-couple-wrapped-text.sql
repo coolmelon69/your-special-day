@@ -14,11 +14,11 @@ begin;
 -- 1. Wrapped text, one row per couple (or per solo account)
 -- ---------------------------------------------------------------------------
 
-create table if not exists couple_wrapped_copy (
+create table if not exists public.couple_wrapped_copy (
   -- 'couple:<couple_id>' for a linked pair, 'user:<user_id>' for solo.
   id          text primary key,
   user_id     uuid not null references auth.users(id) on delete cascade,
-  couple_id   uuid references couples(id) on delete cascade,
+  couple_id   uuid references public.couples(id) on delete cascade,
   content     jsonb not null default '{}'::jsonb,
   updated_at  timestamptz not null default now(),
   constraint couple_wrapped_copy_id_matches_scope check (
@@ -27,8 +27,8 @@ create table if not exists couple_wrapped_copy (
   )
 );
 
-create or replace function couple_wrapped_copy_touch_updated_at()
-returns trigger language plpgsql as $$
+create or replace function public.couple_wrapped_copy_touch_updated_at()
+returns trigger language plpgsql set search_path = public as $$
 begin
   new.updated_at = now();
   return new;
@@ -39,12 +39,18 @@ create trigger couple_wrapped_copy_touch
   before update on couple_wrapped_copy
   for each row execute function couple_wrapped_copy_touch_updated_at();
 
-alter table couple_wrapped_copy enable row level security;
+alter table public.couple_wrapped_copy enable row level security;
+
+-- Signed-out visitors never need this table: the /wrapped page falls back to
+-- the global starting text for them.
+revoke all on table public.couple_wrapped_copy from anon;
+grant select, insert, update, delete on table public.couple_wrapped_copy to authenticated;
+revoke all on function public.couple_wrapped_copy_touch_updated_at() from public, anon, authenticated;
 
 -- Read: both partners of the couple; a solo account reads its own row.
 drop policy if exists couple_wrapped_copy_select on couple_wrapped_copy;
 create policy couple_wrapped_copy_select on couple_wrapped_copy
-  for select using (
+  for select to authenticated using (
     (couple_id is null and user_id = auth.uid())
     or (couple_id is not null and exists (
       select 1 from couples c
@@ -57,7 +63,7 @@ create policy couple_wrapped_copy_select on couple_wrapped_copy
 -- account for its own row. The receiver can read but not write.
 drop policy if exists couple_wrapped_copy_write on couple_wrapped_copy;
 create policy couple_wrapped_copy_write on couple_wrapped_copy
-  for all
+  for all to authenticated
   using (
     (couple_id is null and user_id = auth.uid())
     or (couple_id is not null and exists (

@@ -42,7 +42,7 @@ as $$
 $$;
 
 revoke all on function public.is_site_owner() from public;
-grant execute on function public.is_site_owner() to anon, authenticated;
+grant execute on function public.is_site_owner() to authenticated;
 
 -- 3. global_admin_settings (site lock switch, trainer card switch, hidden
 --    default stamps and coupons): pair owner -> site owner. Reads stay open
