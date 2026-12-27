@@ -113,6 +113,8 @@ insert into cafe_places (category_id, name, photo_url, user_id, couple_id)
   values ('00000000-0000-4000-8000-aaaaaaaaaaaa', 'Cafe by b in a''s list', who('a') || '/cafe/2.jpg', who('b'), tu('1')),
          ('00000000-0000-4000-8000-aaaaaaaaaaaa', 'Cafe by b with own photo', who('b') || '/cafe/3.jpg', who('b'), tu('1')),
          ('00000000-0000-4000-8000-aaaaaaaaaaaa', 'Cafe by a with b''s photo', who('b') || '/cafe/4.jpg', who('a'), tu('1'));
+-- Old cafe rows can have no author, only a pair.
+insert into cafe_places (category_id, name, user_id, couple_id) values ('00000000-0000-4000-8000-aaaaaaaaaaaa', 'Old cafe with no author', null, tu('1'));
 update diary_entries set photos = array[who('b') || '/diary/x/0.jpg', who('a') || '/diary/x/1.jpg'] where user_id = who('b');
 insert into diary_reactions (entry_id, user_id, emoji) values
   ('11111111-0000-4000-8000-bbbbbbbbbbbb', who('a'), 'heart'),

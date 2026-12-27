@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { Tag } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Eyebrow } from "@/components/editorial";
 import pkg from "../../package.json";
 
@@ -29,6 +30,14 @@ const Footer = () => {
             <p>Built by Melon</p>
             <p>Set in Cormorant Garamond &amp; DM Sans</p>
             <p>{year} · no rights reserved, it's all yours</p>
+            <p>
+              <Link
+                to="/privacy"
+                className="tap-44 inline-flex items-center underline underline-offset-4 transition-colors hover:text-foreground"
+              >
+                Privacy
+              </Link>
+            </p>
             <p className="flex items-center gap-2 md:justify-end">
               <Tag className="h-4 w-4 text-muted-foreground" />v{pkg.version}
             </p>

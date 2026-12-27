@@ -80,7 +80,7 @@ do $d$ declare a uuid := who('a'); b uuid := who('b'); begin
   perform t('2.11 the live plan stays the only live plan', (select array_agg(id) = array['plan-a'] from date_plans where user_id = b and is_live and couple_id is null));
   perform t('2.12 all of the partner''s plans survive', (select count(*) from date_plans where user_id = b) = 3);
   perform t('2.13 settings and redeemed coupons carry over', exists (select 1 from admin_settings where user_id = b and use_custom_stamps) and exists (select 1 from coupon_achievements where user_id = b and redeemed_coupon_ids = '[1,2]'));
-  perform t('2.14 every shared cafe survives, with only the partner''s own photos', (select count(*) from cafe_places where user_id = b and couple_id is null) = 6 and not exists (select 1 from cafe_places where user_id = b and photo_url is not null and photo_url not like b || '/%'));
+  perform t('2.14 every shared cafe survives, with only the partner''s own photos', (select count(*) from cafe_places where user_id = b and couple_id is null) = 7 and not exists (select 1 from cafe_places where user_id = b and photo_url is not null and photo_url not like b || '/%'));
   perform t('2.15 the partner''s old hidden list with the same name merges without losing a cafe', exists (select 1 from cafe_places where name = 'b''s old cafe') and (select count(*) from cafe_categories where user_id = b and slug = 'list-a') = 1);
   perform t('2.16 a gift the partner already opened is still theirs, without the private note', exists (select 1 from mystery_gifts where claimed_by = b and payload->>'title' = 'from a, opened by b' and note is null and print_hero is null));
   perform t('2.17 an unopened gift from the leaver is gone', not exists (select 1 from mystery_gifts where payload->>'title' = 'from a, unopened'));
@@ -95,7 +95,7 @@ do $d$ declare a uuid := who('a'); b uuid := who('b'); begin
   perform t('3.2 the other pair is untouched', fingerprint(who('c')) = (select f from t_before where name = 'c') and fingerprint(who('d')) = (select f from t_before where name = 'd'));
   perform t('3.3 the leaver''s stamps, stops, coupons, slides and plans are gone', not exists (select 1 from stamps_progress where stamp_key = 'stop-a') and not exists (select 1 from custom_stamps where id = 'cs-a') and not exists (select 1 from custom_coupons where id = 'cc-a') and not exists (select 1 from custom_wrapped_slides where id = 'ws-a') and not exists (select 1 from date_plans where id = 'plan-a') and not exists (select 1 from cafe_places where name = 'Cafe by a'));
   perform t('3.4 everything the partner made is still theirs', (select count(*) from stamps_progress where user_id = b) = 1 and (select count(*) from custom_stamps where user_id = b) = 1 and (select count(*) from custom_coupons where user_id = b) = 1 and (select count(*) from date_plans where user_id = b) = 2 and (select count(*) from checkpoint_photos where user_id = b) = 1 and (select count(*) from diary_entries where user_id = b) = 1);
-  perform t('3.5 cafes the partner put in the leaver''s list are not lost with the list', (select count(*) from cafe_places where user_id = b) = 4);
+  perform t('3.5 cafes the partner put in the leaver''s list are not lost with the list', (select count(*) from cafe_places where user_id = b) = 5);
 end $d$ $c$);
 
 -- ---------- 4. the other half leaves ----------
