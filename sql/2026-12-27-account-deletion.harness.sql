@@ -56,6 +56,10 @@ create table public.couple_wrapped_copy (id text primary key, user_id uuid not n
   constraint couple_wrapped_copy_id_matches_scope check ((couple_id is not null and id = 'couple:' || couple_id::text) or (couple_id is null and id = 'user:' || user_id::text)));
 create table public.places_usage (user_id uuid not null references auth.users(id) on delete cascade, day date not null, units integer not null default 0, primary key (user_id, day));
 
+-- The per-couple shop, as sql/per-couple-shop/ leaves it (columns that matter here).
+create table public.item_shop (owner_id uuid references auth.users(id) on delete cascade, slug text not null, price integer not null, name text, action text, created_by uuid references auth.users(id) on delete set null, edited_by uuid references auth.users(id) on delete set null, unique nulls not distinct (owner_id, slug));
+create table public.shop_settings (id text not null default 'shop', open boolean not null default true, owner_id uuid references auth.users(id) on delete cascade, unique nulls not distinct (owner_id));
+
 -- ---------- made-up people ----------
 -- a + b: linked, a is the owner. c + d: another linked pair. s: on their own.
 -- p: made an invite nobody used, then joined q's pair instead.
@@ -143,3 +147,11 @@ insert into mystery_gifts (code, payload, note, created_by, claimed_by, claimed_
   ('GIFTCDCLAIMED001', '{"title":"from c, opened by d"}', 'c note', who('c'), who('d'), now(), null);
 insert into coin_grants (granted_by, target_id, amount) values (who('a'), who('b'), 5), (who('c'), who('d'), 5);
 insert into site_lock (id, updated_by) values ('global', who('a'));
+
+-- The shop is filed under whoever made the pair. b also has an old one, from an
+-- invite nobody used before linking with a.
+insert into item_shop (owner_id, slug, price) values (null, 'potion', 6), (who('a'), 'potion', 7), (who('b'), 'potion', 99), (who('c'), 'potion', 8), (who('s'), 'potion', 5);
+insert into item_shop (owner_id, slug, price, name, action, created_by, edited_by) values
+  (who('a'), 'custom-a', 5, 'Made by a', 'x', who('a'), who('b')),
+  (who('a'), 'custom-b', 5, 'Made by b', 'x', who('b'), who('a'));
+insert into shop_settings (owner_id) values (null), (who('a')), (who('b')), (who('c')), (who('s'));

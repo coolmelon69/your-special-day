@@ -86,6 +86,8 @@ do $d$ declare a uuid := who('a'); b uuid := who('b'); begin
   perform t('2.17 an unopened gift from the leaver is gone', not exists (select 1 from mystery_gifts where payload->>'title' = 'from a, unopened'));
   perform t('2.18 the old code of a gift the leaver opened no longer works', exists (select 1 from mystery_gifts where payload->>'title' = 'from b, opened by a') and not exists (select 1 from mystery_gifts where code = 'GIFTBACLAIMED001'));
   perform t('2.19 the pair''s Wrapped words are now the partner''s own', (select count(*) = 1 and bool_and(id = 'user:' || b and couple_id is null and content->>'words' = 'Wrapped by a') from couple_wrapped_copy where user_id = b));
+  perform t('2.20 the pair''s shop is now the partner''s, prices and all', (select price from item_shop where owner_id = b and slug = 'potion') = 7 and (select count(*) from item_shop where owner_id = b) = 3 and (select count(*) from shop_settings where owner_id = b) = 1);
+  perform t('2.21 the standard shop is untouched', (select price from item_shop where owner_id is null) = 6 and (select count(*) from shop_settings where owner_id is null) = 1);
 end $d$ $c$);
 
 -- ---------- 3. owner leaves, their shared things go too ----------
@@ -98,6 +100,7 @@ do $d$ declare a uuid := who('a'); b uuid := who('b'); begin
   perform t('3.4 everything the partner made is still theirs', (select count(*) from stamps_progress where user_id = b) = 1 and (select count(*) from custom_stamps where user_id = b) = 1 and (select count(*) from custom_coupons where user_id = b) = 1 and (select count(*) from date_plans where user_id = b) = 2 and (select count(*) from checkpoint_photos where user_id = b) = 1 and (select count(*) from diary_entries where user_id = b) = 1);
   perform t('3.5 cafes the partner put in the leaver''s list are not lost with the list', (select count(*) from cafe_places where user_id = b) = 5);
   perform t('3.6 the leaver''s Wrapped words go and the partner''s own come back', (select array_agg(content->>'words') = array['b before linking'] from couple_wrapped_copy where user_id = b));
+  perform t('3.7 items the leaver made go, the partner''s stay in the partner''s shop', not exists (select 1 from item_shop where slug = 'custom-a') and (select count(*) from item_shop where owner_id = b and slug in ('custom-b', 'potion')) = 2);
 end $d$ $c$);
 
 -- ---------- 4. the other half leaves ----------
@@ -108,6 +111,7 @@ do $d$ declare a uuid := who('a'); b uuid := who('b'); begin
   perform t('4.2 the owner keeps the journey, their diary and their photos', (select count(*) from stamps_progress where user_id = a) = 2 and (select photos = array[a || '/diary/x/0.jpg'] from diary_entries where user_id = a) and (select count(*) from checkpoint_photos where user_id = a) = 1);
   perform t('4.3 a cafe the owner added keeps its row and loses the leaver''s photo', (select photo_url is null from cafe_places where name = 'Cafe by a with b''s photo'));
   perform t('4.5 the owner keeps the Wrapped words they wrote for the pair', (select content->>'words' = 'Wrapped by a' and id = 'user:' || a from couple_wrapped_copy where user_id = a));
+  perform t('4.6 the owner keeps the shop, with what the leaver made', (select count(*) from item_shop where owner_id = a) = 3 and exists (select 1 from item_shop where slug = 'custom-b' and created_by is null));
   perform t('4.4 the other pair is untouched', fingerprint(who('c')) = (select f from t_before where name = 'c') and fingerprint(who('d')) = (select f from t_before where name = 'd'));
 end $d$ $c$);
 
