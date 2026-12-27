@@ -1,6 +1,6 @@
 -- A shop per couple.
 --
--- NOT RUN on Supabase. Run it on special_day only on Shafeeq's yes.
+-- Run on special_day on 2026-12-27 (migration per_couple_shop).
 --
 -- Before: item_shop and shop_settings were one shared list. Any account that
 -- had made an invite could change it for everyone, and every signed-in account
