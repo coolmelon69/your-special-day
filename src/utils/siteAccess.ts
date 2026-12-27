@@ -35,6 +35,16 @@ export const siteGateView = (
 };
 
 /**
+ * Pages anyone can open whatever the site lock says, signed in or not: the
+ * privacy policy, and deleting your own account. Exact matches only, so
+ * nothing private sits under them by accident.
+ */
+const ALWAYS_OPEN_PATHS = ["/privacy", "/delete-account"];
+
+export const isAlwaysOpenPath = (pathname: string): boolean =>
+  ALWAYS_OPEN_PATHS.includes(pathname.replace(/\/$/, ""));
+
+/**
  * The auth app_metadata role that marks the site owner, the only account
  * allowed to switch the site lock and trainer card (critical issue #2).
  * app_metadata can be set only from the Supabase dashboard or service role,

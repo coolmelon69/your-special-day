@@ -380,6 +380,19 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
                 <UserPlus className="w-4 h-4" />
                 {isLoading ? "Registering…" : "Register"}
               </button>
+
+              <p className="text-center text-xs text-muted-foreground">
+                What's saved and who sees it is in the{" "}
+                <a
+                  href="/privacy"
+                  target="_blank"
+                  rel="noopener"
+                  className="text-primary underline underline-offset-4"
+                >
+                  privacy policy
+                </a>
+                .
+              </p>
             </form>
           )}
 

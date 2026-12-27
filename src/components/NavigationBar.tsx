@@ -17,6 +17,8 @@ import {
   Backpack,
   Store,
   ChevronDown,
+  FileText,
+  UserX,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState, useEffect } from "react";
@@ -35,6 +37,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -254,6 +257,15 @@ const NavigationBar = () => {
                   >
                     <LogOut className="mr-2 h-4 w-4" />
                     {isLoggingOut ? "Logging out…" : "Log out"}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => navigate("/privacy")}>
+                    <FileText className="mr-2 h-4 w-4" />
+                    Privacy
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => navigate("/delete-account")}>
+                    <UserX className="mr-2 h-4 w-4" />
+                    Delete account
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

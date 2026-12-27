@@ -356,6 +356,11 @@ const TrainerOnboarding = ({ onSubmit, isSubmitting, userId, error }: TrainerOnb
               )}
             </button>
           </div>
+          <p className="pb-4 text-center text-xs text-muted-foreground">
+            <a href="/privacy" target="_blank" rel="noopener" className="underline underline-offset-4">
+              Privacy and deleting your account
+            </a>
+          </p>
         </form>
       </div>
     </div>
