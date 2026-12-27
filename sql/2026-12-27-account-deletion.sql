@@ -1,7 +1,6 @@
--- Account deletion, the database half. Run in the Supabase SQL editor; running
--- it again is safe. Run it again right after
--- sql/per-couple-shop/2026-12-27-per-couple-shop.sql: the shop part below needs
--- the columns that file adds, and until then the version already live is right.
+-- Account deletion, the database half. Run in the Supabase SQL editor. Safe to
+-- run again. Run sql/diary-postcards/2026-12-27-diary-postcards.sql and
+-- sql/per-couple-shop/2026-12-27-per-couple-shop.sql before it.
 -- Tests: bash sql/2026-12-27-account-deletion.run-local.sh
 --
 -- delete_account_data(person, rule) removes one person in a single
@@ -135,6 +134,20 @@ begin
         end loop;
       end if;
 
+      -- Diary cards made from a photo. The delete-account function has already
+      -- copied the pictures into the partner's folder, so the paths follow.
+      -- A user id is 36 characters long.
+      if p_shared = 'handover' then
+        update postcard_designs
+           set created_by = v_partner,
+               front_path = v_partner || substr(front_path, 37),
+               back_path = v_partner || substr(back_path, 37)
+         where created_by = p_user;
+        insert into postcard_hidden (user_id, design)
+          select v_partner, design from postcard_hidden where user_id = p_user
+          on conflict do nothing;
+      end if;
+
       -- The pair's Wrapped words are one row named after the pair, and it would
       -- go with the pair. Rename it to the partner's own row.
       if p_shared = 'remove' then
@@ -188,6 +201,9 @@ begin
   ] loop
     execute format('delete from %I where user_id = $1', v_table) using p_user;
   end loop;
+
+  delete from postcard_designs where created_by = p_user;
+  delete from postcard_hidden where user_id = p_user;
 
   update profiles set couple_id = null
    where couple_id in (select id from couples where owner_id = p_user or partner_id = p_user);

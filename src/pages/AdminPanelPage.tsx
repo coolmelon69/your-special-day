@@ -2,7 +2,7 @@ import { Helmet } from "react-helmet-async";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { House, Settings, CheckSquare, Gift, IdCard, LogOut, Shield, Sparkles, Store, PackageOpen } from "lucide-react";
+import { House, Settings, CheckSquare, Gift, IdCard, LogOut, Shield, Sparkles, Store, PackageOpen, Mail } from "lucide-react";
 import ProtectedRoute from "@/components/admin/ProtectedRoute";
 import HomePageEditor from "@/components/admin/HomePageEditor";
 import DatePlansManager from "@/components/admin/DatePlansManager";
@@ -11,6 +11,7 @@ import MysteryGiftsManager from "@/components/admin/MysteryGiftsManager";
 import AdminSettings from "@/components/admin/AdminSettings";
 import TrainerLevelsManager from "@/components/admin/TrainerLevelsManager";
 import ShopManager from "@/components/admin/ShopManager";
+import PostcardsManager from "@/components/admin/postcards/PostcardsManager";
 import WrappedSlidesManager from "@/components/admin/WrappedSlidesManager";
 import WrappedTemplateEditor from "@/components/admin/WrappedTemplateEditor";
 import { DisplayHeading } from "@/components/editorial";
@@ -18,7 +19,7 @@ import { logout } from "@/utils/adminAuth";
 import { isSiteOwner } from "@/utils/couples";
 import { visibleAdminTabs } from "@/utils/siteAccess";
 
-type Tab = "home" | "stamps" | "coupons" | "gifts" | "shop" | "wrapped" | "trainer" | "settings";
+type Tab = "home" | "stamps" | "coupons" | "gifts" | "shop" | "cards" | "wrapped" | "trainer" | "settings";
 
 const AdminPanelPage = () => {
   const [activeTab, setActiveTab] = useState<Tab>("stamps");
@@ -47,6 +48,7 @@ const AdminPanelPage = () => {
     { id: "coupons", label: "Coupons", icon: Gift },
     { id: "gifts", label: "Gifts", icon: PackageOpen },
     { id: "shop", label: "Shop", icon: Store },
+    { id: "cards", label: "Cards", icon: Mail },
     { id: "wrapped", label: "Wrapped", icon: Sparkles },
     { id: "trainer", label: "Trainer", icon: IdCard },
     { id: "settings", label: "Settings", icon: Settings },
@@ -121,6 +123,7 @@ const AdminPanelPage = () => {
                 {activeTab === "coupons" && <CouponsManager />}
                 {activeTab === "gifts" && <MysteryGiftsManager />}
                 {activeTab === "shop" && <ShopManager />}
+                {activeTab === "cards" && <PostcardsManager />}
                 {activeTab === "wrapped" && (
                   <div className="space-y-8">
                     <WrappedTemplateEditor />

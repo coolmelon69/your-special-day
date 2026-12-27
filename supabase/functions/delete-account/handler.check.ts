@@ -19,6 +19,16 @@ const tokenFor = (sub: string, signedInAt: number | null, method = "password") =
   return `h.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.s`;
 };
 
+const listIn = (files: Set<string>, path: string, offset: number, limit: number) => {
+  const names = new Map<string, boolean>();
+  for (const f of files) {
+    if (!f.startsWith(`${path}/`)) continue;
+    const [head, ...rest] = f.slice(path.length + 1).split("/");
+    names.set(head, rest.length > 0);
+  }
+  return [...names].sort().slice(offset, offset + limit).map(([name, isFolder]) => ({ name, isFolder }));
+};
+
 const world = (over: Partial<DeleteDeps> = {}) => {
   const files = new Set<string>([
     `${ANA}/trainer/card.jpg`,
@@ -28,6 +38,7 @@ const world = (over: Partial<DeleteDeps> = {}) => {
     `${BEN}/trainer/card.jpg`,
     `${BEN}/diary/e2/0.jpg`,
   ]);
+  const cards = new Set<string>([`${ANA}/k1/front.jpg`, `${ANA}/k1/back.jpg`, `${BEN}/k2/back.jpg`]);
   const accounts = new Set([ANA, BEN]);
   const log: string[] = [];
   const deps: DeleteDeps = {
@@ -36,19 +47,21 @@ const world = (over: Partial<DeleteDeps> = {}) => {
       return accounts.has(sub) ? sub : null;
     },
     // Like Supabase: one level at a time, folders have no id, pages are capped.
-    listFolder: async (path, offset, limit) => {
-      const names = new Map<string, boolean>();
-      for (const f of files) {
-        if (!f.startsWith(`${path}/`)) continue;
-        const [head, ...rest] = f.slice(path.length + 1).split("/");
-        names.set(head, rest.length > 0);
-      }
-      return [...names].sort().slice(offset, offset + limit).map(([name, isFolder]) => ({ name, isFolder }));
-    },
+    listFolder: async (path, offset, limit) => listIn(files, path, offset, limit),
     removeFiles: async (paths) => {
       assert.ok(paths.length <= 1000, "Supabase refuses more than 1000 files in one go");
       log.push("files");
       paths.forEach((p) => files.delete(p));
+    },
+    getPartnerId: async (userId) => (userId === ANA ? BEN : null),
+    cards: {
+      listFolder: async (path, offset, limit) => listIn(cards, path, offset, limit),
+      removeFiles: async (paths) => { log.push("cards"); paths.forEach((p) => cards.delete(p)); },
+      // Like Supabase: copying onto a file that is already there is an error.
+      copyFile: async (from, to) => {
+        if (!cards.has(from) || cards.has(to)) throw new Error("copy refused");
+        cards.add(to);
+      },
     },
     deleteData: async (userId, rule) => {
       log.push(`data:${userId}:${rule}`);
@@ -56,7 +69,7 @@ const world = (over: Partial<DeleteDeps> = {}) => {
     },
     ...over,
   };
-  return { deps, files, accounts, log };
+  return { deps, files, cards, accounts, log };
 };
 
 const cases: Array<[string, () => Promise<void>]> = [
@@ -126,6 +139,38 @@ const cases: Array<[string, () => Promise<void>]> = [
     const w = world({ deleteData: async () => { throw new Error("db down"); } });
     const r = await handleDeleteAccount(w.deps, { token: tokenFor(ANA, NOW - 20), body: { confirm: "DELETE" }, now: NOW });
     assert.deepEqual(r, { status: 500, body: { error: "not_finished" } });
+  }],
+  ["the diary cards they made move to the partner, pictures included", async () => {
+    const w = world();
+    await handleDeleteAccount(w.deps, { token: tokenFor(ANA, NOW - 20), body: { confirm: "DELETE" }, now: NOW });
+    assert.deepEqual([...w.cards].sort(), [`${BEN}/k1/back.jpg`, `${BEN}/k1/front.jpg`, `${BEN}/k2/back.jpg`]);
+    assert.ok(w.log.indexOf("cards") < w.log.findIndex((l) => l.startsWith("data:")));
+  }],
+  ["with no partner, their cards go", async () => {
+    const w = world({ getPartnerId: async () => null });
+    await handleDeleteAccount(w.deps, { token: tokenFor(ANA, NOW - 20), body: { confirm: "DELETE" }, now: NOW });
+    assert.deepEqual([...w.cards], [`${BEN}/k2/back.jpg`]);
+  }],
+  ["if a card can't be moved, nothing has been deleted yet", async () => {
+    const w = world();
+    w.deps.cards.copyFile = async () => { throw new Error("storage down"); };
+    const r = await handleDeleteAccount(w.deps, { token: tokenFor(ANA, NOW - 20), body: { confirm: "DELETE" }, now: NOW });
+    assert.equal(r.status, 500);
+    assert.deepEqual(w.log, []);
+    assert.equal(w.accounts.has(ANA), true);
+  }],
+  ["not knowing who the partner is stops it too, or their cards would be lost", async () => {
+    const w = world({ getPartnerId: async () => { throw new Error("db down"); } });
+    const r = await handleDeleteAccount(w.deps, { token: tokenFor(ANA, NOW - 20), body: { confirm: "DELETE" }, now: NOW });
+    assert.equal(r.status, 500);
+    assert.deepEqual(w.log, []);
+  }],
+  ["trying again after a half-finished move works", async () => {
+    const w = world();
+    w.cards.add(`${BEN}/k1/front.jpg`);
+    const r = await handleDeleteAccount(w.deps, { token: tokenFor(ANA, NOW - 20), body: { confirm: "DELETE" }, now: NOW });
+    assert.equal(r.status, 200);
+    assert.equal([...w.cards].filter((f) => f.startsWith(BEN)).length, 3);
   }],
   ["a photo that lands while the account is being deleted is swept up", async () => {
     const w = world();
