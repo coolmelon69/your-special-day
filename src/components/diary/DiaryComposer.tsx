@@ -14,7 +14,7 @@ import { PLAIN, cardDate, cardNames, designProblem, findDesign } from "@/utils/p
 import type { PostcardDesign } from "@/types/postcard";
 import MoodPicker from "./MoodPicker";
 import PhotoStrip from "./PhotoStrip";
-import PostcardPicker from "./postcard/PostcardPicker";
+import PostcardPicker, { CardChoices } from "./postcard/PostcardPicker";
 import type { StagedPhoto } from "./PhotoStrip";
 
 interface DiaryComposerProps {
@@ -68,8 +68,9 @@ const longDay = (entryDate: string): string => {
 };
 
 /**
- * The one composer, for both writing and rewriting. Two steps: write the page,
- * then pick the card it arrives in (the plain page is always one of them).
+ * The one composer, for both writing and rewriting. Two steps: write the page
+ * and pick the card it arrives in (the plain page is always one of them), then
+ * see it as it will arrive, with the cards still there to change.
  *
  * Two rules drive its shape:
  *
@@ -191,7 +192,7 @@ const DiaryComposer = ({
 
   // The step's own scroll area, so the card step opens at its top.
   const scroller = useRef<HTMLDivElement>(null);
-  /** When the card step opened. Its Send button sits where "Pick a card" was,
+  /** When the card step opened. Its Send button sits where "Preview" was,
    *  so the second half of a double tap would otherwise send the page unseen. */
   const cardShownAt = useRef(0);
   const goTo = (next: "write" | "card") => {
@@ -234,14 +235,16 @@ const DiaryComposer = ({
       setStep("write");
       return;
     }
-    if (step === "write") {
-      goTo("card");
-      return;
-    }
-    if (Date.now() - cardShownAt.current < 500) return;
+    if (step === "card" && Date.now() - cardShownAt.current < 500) return;
     const problem = designProblem(findDesign(design, photoDesigns), photos.length);
     if (problem) {
+      // Photos are added on the writing step, so that's where this is fixed.
+      goTo("write");
       setError(problem);
+      return;
+    }
+    if (step === "write") {
+      goTo("card");
       return;
     }
 
@@ -263,6 +266,25 @@ const DiaryComposer = ({
   };
 
   const bodyLeft = MAX_BODY - body.trim().length;
+
+  /** The same choices on both steps. */
+  const cards = {
+    value: design,
+    onChange: (key: string) => {
+      setError(null);
+      setDesign(key);
+    },
+    current: entry?.design ?? null,
+    photoDesigns,
+    hidden: hiddenDesigns,
+    words: {
+      title: title.trim(),
+      body: body.trim(),
+      date: cardDate(entryDate),
+      ...cardNames(currentUserId, names),
+      photo: photos[0]?.src ?? null,
+    },
+  };
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -296,23 +318,7 @@ const DiaryComposer = ({
 
           <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
             {step === "card" ? (
-              <PostcardPicker
-                value={design}
-                onChange={(key) => {
-                  setError(null);
-                  setDesign(key);
-                }}
-                current={entry?.design ?? null}
-                photoDesigns={photoDesigns}
-                hidden={hiddenDesigns}
-                words={{
-                  title: title.trim(),
-                  body: body.trim(),
-                  date: cardDate(entryDate),
-                  ...cardNames(currentUserId, names),
-                  photo: photos[0]?.src ?? null,
-                }}
-              />
+              <PostcardPicker {...cards} />
             ) : (
               <div className="space-y-6">
                 <div>
@@ -356,6 +362,13 @@ const DiaryComposer = ({
                     placeholder="How the day actually went. Jangan malu-malu, nobody else is reading this."
                     className="mt-2 min-h-[180px] rounded-[10px] border-border bg-card text-[15px] leading-relaxed"
                   />
+                </div>
+
+                <div>
+                  <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                    The card it comes in
+                  </p>
+                  <CardChoices {...cards} />
                 </div>
 
                 <div>
@@ -418,7 +431,7 @@ const DiaryComposer = ({
                   </>
                 ) : step === "write" ? (
                   <>
-                    Pick a card
+                    Preview
                     <ArrowRight className="h-4 w-4" aria-hidden />
                   </>
                 ) : isEditing || !isLinked ? (

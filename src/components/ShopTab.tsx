@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Check,
@@ -19,28 +20,26 @@ import {
   ITEM_SHOP_POOL,
   PAGE_SIZES,
   SHELF_ORDER,
+  TIER_LABEL,
   TIER_MIN_LEVEL,
-  itemSourceFor,
   pagesOf,
   tierOf,
   type ItemSku,
   type ShelfTier,
 } from "@/utils/itemShop";
-import { actionFor, loadSpicyRevealed, resolveAction } from "@/utils/itemActions";
+import { loadSpicyRevealed, resolveAction } from "@/utils/itemActions";
+import { customItemsIn, isCustomSlug, personName } from "@/utils/customItems";
 import { loadItemShop, type ItemShopConfig } from "@/utils/itemShopConfig";
 import { fetchItemDetails, type ItemDetails } from "@/utils/pokeItems";
-import { qtyOf, type BuyItemResult, type OwnedItem } from "@/utils/profile";
+import type { BuyItemResult } from "@/utils/profile";
+import { heldInBag, type OwnedItem } from "@/utils/bagItems";
+import { useShopAccess } from "@/hooks/useShopAccess";
+import MadeByUsShelf from "@/components/shop/MadeByUsShelf";
+import ItemPicture from "@/components/shop/ItemPicture";
 import PokeCoin from "@/components/PokeCoin";
 import CosmeticPreview from "@/components/ShopPreview";
 import ShopDetailDialog, { type OriginRect } from "@/components/ShopDetailDialog";
 import { cn } from "@/lib/utils";
-
-/** The three price shelves, in the words the shop uses for them. */
-const TIER_LABEL: Record<ShelfTier, string> = {
-  pocket: "Pocket money",
-  saving: "Worth saving for",
-  prime: "The good stuff",
-};
 
 /** What to say when a purchase doesn't happen. Three failures, three different
  *  next moves — "check your balance" is wrong advice for two of them. */
@@ -78,6 +77,8 @@ interface ShopTabProps {
   xp: number;
   /** Every level tier, sorted by `minXp` — names the gate and sets its distance. */
   tiers: { name: string; minXp: number }[];
+  /** Who is signed in, to say who made what. */
+  userId: string | null;
 }
 
 /** Category order, label and icon — coupons are deliberately absent, they're
@@ -193,8 +194,11 @@ const ShopTab = ({
   level,
   xp,
   tiers,
+  userId,
 }: ShopTabProps) => {
   const reduceMotion = useReducedMotion();
+  const navigate = useNavigate();
+  const { access } = useShopAccess(userId);
   const [pendingSku, setPendingSku] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, ItemDetails>>({});
@@ -205,7 +209,10 @@ const ShopTab = ({
    *  not cleared on close: the card has to stay mounted long enough to fly back
    *  into the tile it came out of. The next tap overwrites it. */
   const [detailOpen, setDetailOpen] = useState(false);
+  /** The covered promise being read in the open card. Covered again next time. */
+  const [uncovered, setUncovered] = useState<string | null>(null);
   const show = (next: Selection) => {
+    setUncovered(null);
     setSelected(next);
     setDetailOpen(true);
   };
@@ -240,13 +247,20 @@ const ShopTab = ({
     [shopConfig],
   );
   const pages = useMemo(() => pagesOf(perPage, pool), [perPage, pool]);
+  /** What the two of them made. Someone with no shop of their own has none, and
+   *  sees the shop without this shelf. */
+  const ourItems = useMemo(
+    () => customItemsIn(shopConfig).filter((item) => !item.hidden),
+    [shopConfig],
+  );
+  const partner = typeof access === "object" ? access.partner : "your partner";
 
   /** How many the shop has left to sell. `null` is unlimited, which is every
    *  item until an admin says otherwise. */
   const supplyOf = (slug: string): number | null => shopConfig?.[slug]?.stock ?? null;
   const isSoldOut = (slug: string) => supplyOf(slug) === 0;
   /** The admin's promise for this item, or the one written in `itemActions.ts`. */
-  const promiseFor = (slug: string) => resolveAction(slug, shopConfig)?.action ?? null;
+  const promiseFor = (slug: string) => resolveAction(slug, shopConfig);
   // Rotating the phone changes how many pages there are. Clamp rather than
   // remap: four pages become three, and landing on the last one is close enough
   // to where she was that hunting for the exact tile isn't worth the state.
@@ -265,8 +279,7 @@ const ShopTab = ({
 
   /** How many of each source are sitting unspent in the bag. Buying more is
    *  always allowed — this only decides what the tile says she's holding. */
-  const stock = new Map(items.map((i) => [i.source, qtyOf(i)] as const));
-  const stockOf = (slug: string) => stock.get(itemSourceFor(slug)) ?? 0;
+  const stockOf = (slug: string) => heldInBag(items, slug);
 
   // Sprites and names for the whole catalogue. One pass at mount: `fetchItemDetails`
   // caches by slug, and only unlocked shelves are rendered, but locked items still
@@ -329,6 +342,10 @@ const ShopTab = ({
     try {
       const result = await purchaseItem(slug, qty);
       if (result === "ok") celebrate(slug);
+      // Not a missing migration: the other one deleted it since this tab loaded.
+      else if (result === "unknown-item" && isCustomSlug(slug)) {
+        setMessage("That one isn't in the shop any more.");
+      }
       else setMessage(BUY_MESSAGE[result]);
       // Either way the shelf may have moved: the buy took stock off it, and a
       // refusal is often the reason to look at what's left.
@@ -343,8 +360,11 @@ const ShopTab = ({
 
   // What the dialog reads. Derived rather than stored, so a purchase completing
   // while it's open flips it to the owned state without a second source of truth.
+  const openOurs =
+    selected?.kind === "item" ? ourItems.find((i) => i.slug === selected.slug) : undefined;
   const openItem: ItemSku | undefined =
-    selected?.kind === "item" ? pool.find((i) => i.slug === selected.slug) : undefined;
+    openOurs ??
+    (selected?.kind === "item" ? pool.find((i) => i.slug === selected.slug) : undefined);
   const openSku: ShopSku | undefined =
     selected?.kind === "sku" ? skuById(selected.id) : undefined;
 
@@ -353,6 +373,10 @@ const ShopTab = ({
   // decided per tile.
   const pageItems = pages[page] ?? pages[pages.length - 1] ?? [];
   const isLocked = (item: ItemSku) => level < TIER_MIN_LEVEL[tierOf(item.price)];
+  const gateNameOf = (item: ItemSku) => {
+    const needs = TIER_MIN_LEVEL[tierOf(item.price)];
+    return tiers[needs - 1]?.name ?? `level ${needs}`;
+  };
   const pageTiers = SHELF_ORDER.filter((tier) =>
     pageItems.some((item) => tierOf(item.price) === tier),
   );
@@ -385,6 +409,18 @@ const ShopTab = ({
         >
           {message}
         </p>
+      )}
+
+      {shopConfig && typeof access === "object" && access.canEdit && (
+        <MadeByUsShelf
+          items={ourItems}
+          coins={coins}
+          heldOf={stockOf}
+          isLocked={isLocked}
+          gateNameOf={gateNameOf}
+          justBought={justBought}
+          onOpen={(slug, origin) => show({ kind: "item", slug, origin })}
+        />
       )}
 
       {/* The Mart counter. One window for the whole catalogue: the arrows walk
@@ -501,7 +537,7 @@ const ShopTab = ({
                 const locked = isLocked(item);
                 const soldOut = isSoldOut(item.slug);
                 const left = supplyOf(item.slug);
-                const gateName = tiers[TIER_MIN_LEVEL[tier] - 1]?.name ?? `level ${TIER_MIN_LEVEL[tier]}`;
+                const gateName = gateNameOf(item);
                 const affordable = !locked && coins >= item.price;
                 const name = itemName(item);
                 return (
@@ -799,18 +835,33 @@ const ShopTab = ({
           open={detailOpen}
           onOpenChange={setDetailOpen}
           visual={
-            <SpritePlinth
-              item={openItem}
-              detail={details[openItem.slug]}
-              size={96}
-              spent={isSoldOut(openItem.slug)}
-            />
+            openOurs ? (
+              <ItemPicture item={openOurs} box={104} art={76} dim={isSoldOut(openOurs.slug)} />
+            ) : (
+              <SpritePlinth
+                item={openItem}
+                detail={details[openItem.slug]}
+                size={96}
+                spent={isSoldOut(openItem.slug)}
+              />
+            )
           }
-          title={itemName(openItem)}
-          kicker={TIER_LABEL[tierOf(openItem.price)]}
-          description={details[openItem.slug]?.flavorText ?? null}
-          realAction={promiseFor(openItem.slug)}
-          realActionHidden={!!actionFor(openItem.slug)?.spicy && !spicyRevealed}
+          title={openOurs?.name ?? itemName(openItem)}
+          kicker={
+            openOurs?.createdBy
+              ? `Made by ${personName(openOurs.createdBy, userId, partner)}`
+              : TIER_LABEL[tierOf(openItem.price)]
+          }
+          description={
+            openOurs
+              ? `Buy it and ${partner} owes you this.`
+              : (details[openItem.slug]?.flavorText ?? null)
+          }
+          realAction={promiseFor(openItem.slug)?.action ?? null}
+          realActionHidden={
+            !!promiseFor(openItem.slug)?.spicy && !spicyRevealed && uncovered !== openItem.slug
+          }
+          onReveal={openOurs ? () => setUncovered(openOurs.slug) : undefined}
           price={openItem.price}
           coins={coins}
           owned={false}
@@ -824,6 +875,14 @@ const ShopTab = ({
           onBuy={(qty) => handleBuyItem(openItem.slug, qty)}
           origin={selected?.kind === "item" ? selected.origin : null}
           burst
+          onEdit={
+            openOurs
+              ? () => {
+                  setDetailOpen(false);
+                  navigate(`/our-shop?item=${openOurs.slug}&from=shop`);
+                }
+              : undefined
+          }
         />
       )}
 

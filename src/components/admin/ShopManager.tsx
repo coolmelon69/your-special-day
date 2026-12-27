@@ -85,7 +85,7 @@ const explain = (result: Exclude<SaveShopResult, "ok">, what: string) => {
   if (result === "no-table")
     toast.error("The shop tables aren't up to date. Run the latest file in sql/ in Supabase, then try again.");
   else if (result === "forbidden")
-    toast.error("Only the pair owner can change the shop. Sign in as the account that created the invite.");
+    toast.error("You can only change your own couple's shop. Link a partner first, then try again.");
   else toast.error(`Couldn't ${what}. Please try again.`);
 };
 
@@ -360,7 +360,11 @@ const ShopManager = () => {
     <div>
       <SectionHead
         title="Shop"
-        sub={!shopOpen && "The Shop tab is gone from the menu and nothing can be bought. The bag keeps what she already has."}
+        sub={
+          shopOpen
+            ? "This shop belongs to you and your partner. Other couples have their own."
+            : "The Shop tab is gone from the menu and nothing can be bought. The bag keeps what she already has."
+        }
         side={
           <label htmlFor="shop-open" className="flex min-h-11 shrink-0 items-center gap-2.5 text-[15px] font-medium text-foreground">
             {shopOpen ? "Open" : "Closed"}

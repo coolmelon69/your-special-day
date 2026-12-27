@@ -90,6 +90,8 @@ do $d$ declare a uuid := who('a'); b uuid := who('b'); begin
   perform t('2.21 so the entry the partner sent in it keeps its card', (select exists (select 1 from postcard_designs p where p.id::text = d.design) from diary_entries d where d.user_id = b));
   perform t('2.22 the partner''s own card is as it was', (select created_by = b and front_path is null and back_path = b || '/k/back.jpg' from postcard_designs where id = '33333333-0000-4000-8000-bbbbbbbbbbbb'));
   perform t('2.23 cards the leaver switched off stay off', (select array_agg(design order by design) = array['airmail', 'seaside'] from postcard_hidden where user_id = b));
+  perform t('2.24 the pair''s shop is now the partner''s, prices and all', (select price from item_shop where owner_id = b and slug = 'potion') = 7 and (select count(*) from item_shop where owner_id = b) = 3 and (select count(*) from shop_settings where owner_id = b) = 1);
+  perform t('2.25 the standard shop is untouched', (select price from item_shop where owner_id is null) = 6 and (select count(*) from shop_settings where owner_id is null) = 1);
 end $d$ $c$);
 
 -- ---------- 3. owner leaves, their shared things go too ----------
@@ -103,6 +105,7 @@ do $d$ declare a uuid := who('a'); b uuid := who('b'); begin
   perform t('3.5 cafes the partner put in the leaver''s list are not lost with the list', (select count(*) from cafe_places where user_id = b) = 5);
   perform t('3.6 the leaver''s Wrapped words go and the partner''s own come back', (select array_agg(content->>'words') = array['b before linking'] from couple_wrapped_copy where user_id = b));
   perform t('3.7 the leaver''s card goes and the partner''s stays', (select array_agg(name) = array['Card by b'] from postcard_designs where name in ('Card by a', 'Card by b')));
+  perform t('3.8 items the leaver made go, the partner''s stay in the partner''s shop', not exists (select 1 from item_shop where slug = 'custom-a') and (select count(*) from item_shop where owner_id = b and slug in ('custom-b', 'potion')) = 2);
 end $d$ $c$);
 
 -- ---------- 4. the other half leaves ----------
@@ -114,6 +117,7 @@ do $d$ declare a uuid := who('a'); b uuid := who('b'); begin
   perform t('4.3 a cafe the owner added keeps its row and loses the leaver''s photo', (select photo_url is null from cafe_places where name = 'Cafe by a with b''s photo'));
   perform t('4.5 the owner keeps the Wrapped words they wrote for the pair', (select content->>'words' = 'Wrapped by a' and id = 'user:' || a from couple_wrapped_copy where user_id = a));
   perform t('4.6 it works the other way round too: the owner keeps the leaver''s card', (select count(*) = 2 and bool_and(split_part(back_path, '/', 1) = a::text) from postcard_designs where created_by = a) and (select exists (select 1 from postcard_designs p where p.id::text = d.design) from diary_entries d where d.user_id = a));
+  perform t('4.7 the owner keeps the shop, with what the leaver made', (select count(*) from item_shop where owner_id = a) = 3 and exists (select 1 from item_shop where slug = 'custom-b' and created_by is null));
   perform t('4.4 the other pair is untouched', fingerprint(who('c')) = (select f from t_before where name = 'c') and fingerprint(who('d')) = (select f from t_before where name = 'd'));
 end $d$ $c$);
 

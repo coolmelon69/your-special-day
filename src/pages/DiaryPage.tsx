@@ -56,7 +56,7 @@ const FeedSkeleton = () => (
 const DiaryPage = () => {
   const {
     entries,
-    isLoading,
+    status,
     error,
     currentUserId,
     isLinked,
@@ -72,14 +72,16 @@ const DiaryPage = () => {
   const [composerOpen, setComposerOpen] = useState(false);
   const [editing, setEditing] = useState<DiaryEntry | null>(null);
 
-  // Opening the diary is what clears the partner's unread dot. Once per visit:
-  // the stamp is a write, and re-running it on every render would be a loop.
-  const stamped = useRef(false);
+  // Seeing the diary is what clears the partner's unread dot, so it waits until
+  // the entries are on screen. Once per visit and account: the stamp is a write,
+  // and re-running it on every render would be a loop.
+  const loaded = status === "entries" || status === "empty";
+  const stampedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (stamped.current) return;
-    stamped.current = true;
+    if (!loaded || stampedFor.current === currentUserId) return;
+    stampedFor.current = currentUserId;
     markSeen();
-  }, [markSeen]);
+  }, [loaded, currentUserId, markSeen]);
 
   const ordered = useMemo(() => sortEntries(entries), [entries]);
   const ownCount = useMemo(
@@ -98,10 +100,7 @@ const DiaryPage = () => {
     setComposerOpen(true);
   };
 
-  const showError = !!error && ordered.length === 0;
-  const showSkeleton = !showError && isLoading && ordered.length === 0;
-  const showEmpty = !showError && !showSkeleton && ordered.length === 0;
-  const showSolo = !showError && !showSkeleton && !isLinked && !!currentUserId;
+  const showSolo = loaded && !isLinked;
 
   return (
     <>
@@ -183,7 +182,7 @@ const DiaryPage = () => {
             </motion.aside>
           )}
 
-          {showError && (
+          {status === "error" && (
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -217,9 +216,18 @@ const DiaryPage = () => {
             </motion.div>
           )}
 
-          {showSkeleton && <FeedSkeleton />}
+          {status === "loading" && <FeedSkeleton />}
 
-          {showEmpty && (
+          {status === "signed-out" && (
+            <p
+              data-testid="diary-signed-out"
+              className="mt-8 rounded-2xl border border-dashed border-border bg-card/60 p-8 text-center font-serif text-2xl italic leading-snug text-muted-foreground sm:p-10"
+            >
+              Log in to open your diary.
+            </p>
+          )}
+
+          {status === "empty" && (
             <motion.div
               data-testid="diary-empty"
               initial={{ opacity: 0, y: 12 }}

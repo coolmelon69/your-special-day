@@ -7,6 +7,11 @@
  * declare the same `staleTime` — a shared key with mismatched stale times
  * refetches whenever the stricter observer mounts.
  *
+ * Every key carries the account's id, and nothing is read until Supabase has
+ * said who is signed in: see `useAccountQueries`. The nav bar mounts one of
+ * these on every page, so without that the diary was read before sign-in and
+ * the empty answer kept.
+ *
  * Nothing here throws on a failed write. The util layer already degrades to
  * `null` / `false` and logs; the mutations translate that into the boolean the
  * composer needs to decide whether to close.
@@ -14,7 +19,8 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAdventure } from "@/contexts/AdventureContext";
-import { getCurrentUser } from "@/utils/auth";
+import { useAccountQueries } from "@/hooks/useSignedInUser";
+import { diaryStatus } from "@/utils/diaryStatus";
 import { hasUnread } from "@/utils/diaryValidation";
 import {
   createEntry,
@@ -25,15 +31,13 @@ import {
   toggleReaction,
   updateEntry,
 } from "@/utils/diary";
-import type { DiaryEntryDraft, ReactionKey } from "@/types/diary";
+import type { DiaryEntry, DiaryEntryDraft, ReactionKey } from "@/types/diary";
 import { supabase } from "@/utils/supabaseClient";
 import { notifyPartnerOfEntry } from "@/utils/pushSupport";
 
 export const diaryKeys = {
-  all: ["diary"] as const,
-  entries: ["diary", "entries"] as const,
-  seenAt: ["diary", "seen-at"] as const,
-  user: ["diary", "user"] as const,
+  entries: (userId: string | null) => ["diary", userId, "entries"] as const,
+  seenAt: (userId: string | null) => ["diary", userId, "seen-at"] as const,
 };
 
 /**
@@ -44,22 +48,14 @@ export const diaryKeys = {
  */
 const STALE_MS = 2 * 60 * 1000;
 
-/**
- * The signed-in user's id. `getCurrentUser` is a network call in supabase-js,
- * so it is cached under its own key rather than re-run on every nav render.
- * `?? null` because react-query v5 rejects an `undefined` query result.
- */
-const useCurrentUserId = () =>
-  useQuery({
-    queryKey: diaryKeys.user,
-    queryFn: async (): Promise<string | null> => (await getCurrentUser())?.id ?? null,
-    staleTime: STALE_MS,
-  });
+/** Keeps its identity while there is nothing to show, so effects and memos do too. */
+const NO_ENTRIES: DiaryEntry[] = [];
 
-const useEntriesQuery = () =>
+const useEntriesQuery = (userId: string | null) =>
   useQuery({
-    queryKey: diaryKeys.entries,
-    queryFn: listEntries,
+    queryKey: diaryKeys.entries(userId),
+    queryFn: () => listEntries(userId!),
+    enabled: !!userId,
     staleTime: STALE_MS,
   });
 
@@ -76,12 +72,20 @@ export const useDiary = () => {
   // Link state is already resolved once for the whole app; re-querying
   // `profiles.couple_id` here would be a second answer to a settled question.
   const { isLinked } = useAdventure();
-  const { data: currentUserId = null } = useCurrentUserId();
-  const { data: entries = [], isLoading, error } = useEntriesQuery();
+  const { known, id: currentUserId } = useAccountQueries("diary");
+  const { data: entries = NO_ENTRIES, isPending, fetchStatus, error } = useEntriesQuery(currentUserId);
+  const status = diaryStatus({
+    known,
+    signedIn: !!currentUserId,
+    count: entries.length,
+    pending: isPending,
+    paused: fetchStatus === "paused",
+    failed: !!error,
+  });
 
   const invalidateEntries = useCallback(
-    () => queryClient.invalidateQueries({ queryKey: diaryKeys.entries }),
-    [queryClient],
+    () => queryClient.invalidateQueries({ queryKey: diaryKeys.entries(currentUserId) }),
+    [queryClient, currentUserId],
   );
 
   const create = useMutation({
@@ -191,7 +195,7 @@ export const useDiary = () => {
 
   return {
     entries,
-    isLoading,
+    status,
     error: (error as Error) ?? null,
     currentUserId,
     isLinked,
@@ -213,28 +217,30 @@ export const useDiary = () => {
  * read is a single column off the caller's own profile row.
  *
  * `markSeen` is a plain fire-and-forget rather than a `useMutation` so its
- * identity never changes — the diary page calls it from a mount effect, and an
- * identity that churned per render would turn that effect into a loop.
+ * identity changes only with the account — the diary page calls it from an
+ * effect, and an identity that churned per render would turn that into a loop.
  */
 export const useDiaryUnread = () => {
   const queryClient = useQueryClient();
-  const { data: currentUserId = null } = useCurrentUserId();
-  const { data: entries = [] } = useEntriesQuery();
-  const { data: seenAt = null } = useQuery({
-    queryKey: diaryKeys.seenAt,
-    queryFn: loadDiarySeenAt,
+  const { id: currentUserId } = useAccountQueries("diary");
+  const { data: entries = NO_ENTRIES } = useEntriesQuery(currentUserId);
+  const { data: seenAt } = useQuery({
+    queryKey: diaryKeys.seenAt(currentUserId),
+    queryFn: () => loadDiarySeenAt(currentUserId!),
+    enabled: !!currentUserId,
     staleTime: STALE_MS,
   });
 
   const markSeen = useCallback(() => {
     void markDiarySeen().then(() =>
-      queryClient.invalidateQueries({ queryKey: diaryKeys.seenAt }),
+      queryClient.invalidateQueries({ queryKey: diaryKeys.seenAt(currentUserId) }),
     );
-  }, [queryClient]);
+  }, [queryClient, currentUserId]);
 
   return {
     // Signed out there is no "someone else", so there is nothing to be unread.
-    hasUnread: currentUserId ? hasUnread(entries, seenAt, currentUserId) : false,
+    // An undefined marker hasn't loaded; only null means "never opened".
+    hasUnread: currentUserId && seenAt !== undefined ? hasUnread(entries, seenAt, currentUserId) : false,
     markSeen,
   };
 };
