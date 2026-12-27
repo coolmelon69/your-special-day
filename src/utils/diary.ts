@@ -3,9 +3,10 @@
  *
  * Shaped exactly like `supabaseSync.ts` — `isSupabaseAvailable()` guard first,
  * `currentScope()` resolved once per call into a local, `applyScope` /
- * `scopeColumns` from `./coupleScope` on every query, `console.error` on
- * failure, and a safe value (`[]`, `null`, `false`) rather than a throw. A
- * signed-out visitor gets an empty diary, never a blank page.
+ * `scopeColumns` from `./coupleScope` on every query, and `console.error` on
+ * failure. Failed writes return a safe value (`null`, `false`). Failed reads
+ * throw: an empty list would be kept and shown as an empty diary, while a throw
+ * gets retried and then shown as an error.
  *
  * The rules themselves are NOT here: `./diaryValidation` owns them so its check
  * file can run under plain `node`. This module calls those functions, it does
@@ -235,15 +236,19 @@ const loadReactions = async (entryIds: string[]): Promise<Map<string, DiaryReact
  * desc); `sortEntries` then re-applies the same order client-side, which is what
  * the UI and the check file are written against and what keeps the feed stable
  * if a row arrives out of order.
+ *
+ * `userId` is the account the answer will be kept under. Throws when the read
+ * fails or that account is no longer the one signed in, so `[]` always means
+ * their diary really is empty.
  */
-export const listEntries = async (): Promise<DiaryEntry[]> => {
+export const listEntries = async (userId: string): Promise<DiaryEntry[]> => {
   if (!isSupabaseAvailable() || !supabase) {
-    return [];
+    throw new Error("The diary isn't connected");
   }
 
   const scope = await currentScope();
-  if (!scope) {
-    return [];
+  if (scope?.userId !== userId) {
+    throw new Error("Your account couldn't be checked");
   }
 
   try {
@@ -256,8 +261,7 @@ export const listEntries = async (): Promise<DiaryEntry[]> => {
       .limit(FEED_LIMIT);
 
     if (error) {
-      console.error("Error loading diary entries:", error);
-      return [];
+      throw new Error(error.message);
     }
 
     const rows = (data ?? []) as DiaryEntryRow[];
@@ -272,8 +276,8 @@ export const listEntries = async (): Promise<DiaryEntry[]> => {
     for (const e of entries) e.photos = e.photos.map(() => signed[k++] ?? flat[k - 1]).filter((u): u is string => !!u);
     return entries;
   } catch (err) {
-    console.error("Error in listEntries:", err);
-    return [];
+    console.error("Error loading diary entries:", err);
+    throw err;
   }
 };
 
@@ -612,28 +616,23 @@ export const markDiarySeen = async (): Promise<void> => {
 };
 
 /** The caller's read marker, or null when they have never opened the diary —
- *  which `hasUnread` treats as "every partner entry is unread". */
-export const loadDiarySeenAt = async (): Promise<string | null> => {
-  if (!isSupabaseAvailable() || !supabase) return null;
-
-  const user = await getCurrentUser();
-  if (!user) return null;
+ *  which `hasUnread` treats as "every partner entry is unread". That is why a
+ *  failed read throws instead. */
+export const loadDiarySeenAt = async (userId: string): Promise<string | null> => {
+  if (!isSupabaseAvailable() || !supabase) throw new Error("The diary isn't connected");
 
   try {
     const { data, error } = await supabase
       .from("profiles")
       .select("diary_seen_at")
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .maybeSingle();
 
-    if (error) {
-      console.error("Error loading the diary seen marker:", error);
-      return null;
-    }
+    if (error) throw new Error(error.message);
 
     return (data as { diary_seen_at?: string | null } | null)?.diary_seen_at ?? null;
   } catch (err) {
-    console.error("Error in loadDiarySeenAt:", err);
-    return null;
+    console.error("Error loading the diary seen marker:", err);
+    throw err;
   }
 };

@@ -2,8 +2,9 @@
  * The postcard designs' Supabase layer: cards made from a photo, which cards a
  * couple switched off, and the two names written on them.
  *
- * Same habits as `diary.ts`: guard first, log failures, return a safe value
- * instead of throwing. With nothing loaded the diary still works, on the
+ * Same habits as `diary.ts`: guard first, log failures, a safe value from a
+ * failed write and a throw from a failed read, so it is retried rather than
+ * kept as "no cards". With nothing loaded the diary still works, on the
  * built-in cards and the plain page.
  *
  * Tables, bucket and policies: sql/diary-postcards/2026-12-27-diary-postcards.sql.
@@ -20,10 +21,8 @@ const SIGNED_URL_SECONDS = 60 * 60;
 
 /** Every card you, your partner or the site owner made, retired ones included:
  *  entries already sent in one still need it. */
-export const listPhotoDesigns = async (): Promise<PostcardDesign[]> => {
+export const listPhotoDesigns = async (userId: string): Promise<PostcardDesign[]> => {
   if (!isSupabaseAvailable() || !supabase) return [];
-  const user = await getCurrentUser();
-  if (!user) return [];
 
   try {
     const { data, error } = await supabase
@@ -31,10 +30,7 @@ export const listPhotoDesigns = async (): Promise<PostcardDesign[]> => {
       .select("*")
       .order("created_at", { ascending: false })
       .limit(200);
-    if (error) {
-      console.error("Error loading postcard designs:", error);
-      return [];
-    }
+    if (error) throw new Error(error.message);
     const rows = (data ?? []) as PostcardDesignRow[];
     const paths = rows.flatMap((r) => [r.front_path, r.back_path]).filter((p): p is string => !!p);
     const urls = new Map<string, string>();
@@ -49,15 +45,15 @@ export const listPhotoDesigns = async (): Promise<PostcardDesign[]> => {
     }
     return rows
       .map((r) =>
-        designFromRow(r, user.id, {
+        designFromRow(r, userId, {
           front: (r.front_path && urls.get(r.front_path)) || null,
           back: (r.back_path && urls.get(r.back_path)) || null,
         }),
       )
       .filter((d): d is PostcardDesign => d !== null);
   } catch (err) {
-    console.error("Error in listPhotoDesigns:", err);
-    return [];
+    console.error("Error loading postcard designs:", err);
+    throw err;
   }
 };
 
@@ -139,14 +135,11 @@ export const listHiddenDesigns = async (): Promise<string[]> => {
   if (!isSupabaseAvailable() || !supabase) return [];
   try {
     const { data, error } = await supabase.from("postcard_hidden").select("design");
-    if (error) {
-      console.error("Error loading hidden postcards:", error);
-      return [];
-    }
+    if (error) throw new Error(error.message);
     return [...new Set(((data ?? []) as Array<{ design: string }>).map((row) => row.design))];
   } catch (err) {
-    console.error("Error in listHiddenDesigns:", err);
-    return [];
+    console.error("Error loading hidden postcards:", err);
+    throw err;
   }
 };
 
@@ -175,15 +168,12 @@ export const loadCardNames = async (): Promise<Record<string, string>> => {
   if (!isSupabaseAvailable() || !supabase) return {};
   try {
     const { data, error } = await supabase.rpc("couple_names");
-    if (error) {
-      console.error("Error loading names for the card:", error);
-      return {};
-    }
+    if (error) throw new Error(error.message);
     return Object.fromEntries(
       ((data ?? []) as Array<{ user_id: string; name: string }>).map((row) => [row.user_id, row.name]),
     );
   } catch (err) {
-    console.error("Error in loadCardNames:", err);
-    return {};
+    console.error("Error loading names for the card:", err);
+    throw err;
   }
 };
