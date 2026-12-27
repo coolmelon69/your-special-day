@@ -2,8 +2,8 @@
  * The admin page's sections: what they're called, how they're grouped and who
  * sees them. Pure, so `node src/utils/adminSections.check.ts` can test it.
  *
- * To add a section (postcard designs, say): add it here, give it an icon and a
- * component in src/pages/AdminPanelPage.tsx, and it shows up in the contents
+ * To add a section: add it here, give it an icon in
+ * src/components/admin/adminIcons.ts and a component in src/pages/AdminPanelPage.tsx, and it shows up in the contents
  * list, the desktop rail and the phone's section switcher.
  */
 import { SITE_OWNER_ONLY_TABS, visibleAdminTabs } from "./siteAccess.ts";
@@ -15,6 +15,7 @@ export const ADMIN_SECTIONS = [
   { id: "coupons", label: "Coupons", hint: "What stamps unlock", group: "day" },
   { id: "gifts", label: "Gifts", hint: "Printed cards to hide", group: "day" },
   { id: "shop", label: "Shop", hint: "Items, prices and coin rewards", group: "day" },
+  { id: "cards", label: "Diary cards", hint: "Postcards to send an entry in", group: "keepsakes" },
   { id: "wrapped", label: "Wrapped", hint: "The words on the slides", group: "keepsakes" },
   { id: "home", label: "Home page", hint: "The words you both see first", group: "pair" },
   { id: "partner", label: "Partner and coins", hint: "Link, teams, coins, start over", group: "pair" },

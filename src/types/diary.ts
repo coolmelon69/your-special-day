@@ -77,6 +77,9 @@ export interface DiaryEntry {
   mood: MoodKey | null;
   /** Public URLs, at most `MAX_PHOTOS`. */
   photos: string[];
+  /** The postcard it was sent in: a preset key or a postcard_designs id. Null
+   *  is the plain page, which is every entry from before postcards. */
+  design: string | null;
   /** ISO timestamp. */
   createdAt: string;
   /** ISO timestamp. */
@@ -93,6 +96,8 @@ export interface DiaryEntryDraft {
   /** YYYY-MM-DD, today or earlier. */
   entryDate: string;
   photos: string[];
+  /** The postcard to send it in. Left out when a rewrite didn't change it. */
+  design?: string | null;
 }
 
 /** `diary_entries` exactly as Postgres returns it. Mapped to `DiaryEntry` by
@@ -106,6 +111,7 @@ export interface DiaryEntryRow {
   body: string;
   mood: string | null;
   photos: string[] | null;
+  design?: string | null;
   created_at: string;
   updated_at: string;
 }

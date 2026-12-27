@@ -3,7 +3,8 @@
  * DeleteDeps, so handler.check.ts runs this file under plain node and index.ts
  * runs the same file inside Deno.
  *
- * Order matters. The photo files go first, while the account still exists, so
+ * Order matters. Diary cards the leaver made are copied to the partner before
+ * anything is deleted. Then the files go, while the account still exists, so
  * that if anything fails the person can sign in and try again. The database
  * half is one transaction (sql/2026-12-27-account-deletion.sql).
  */
@@ -23,12 +24,20 @@ export const RECENT_SIGN_IN_SECONDS = 10 * 60;
 const PAGE = 1000;
 const REMOVE_BATCH = 500;
 
-export interface DeleteDeps {
-  /** The account Supabase says this token belongs to, or null. */
-  getUserId: (token: string) => Promise<string | null>;
-  /** One level of the photo bucket. Throws if it can't be read. */
+/** A bucket of files, each kept under its owner's id. */
+export interface FileStore {
+  /** One level of the bucket. Throws if it can't be read. */
   listFolder: (path: string, offset: number, limit: number) => Promise<Array<{ name: string; isFolder: boolean }>>;
   removeFiles: (paths: string[]) => Promise<void>;
+}
+
+/** The photo bucket is the FileStore itself; the diary cards have their own. */
+export interface DeleteDeps extends FileStore {
+  /** The account Supabase says this token belongs to, or null. */
+  getUserId: (token: string) => Promise<string | null>;
+  /** The person they're linked with, or null. Throws if that can't be told. */
+  getPartnerId: (userId: string) => Promise<string | null>;
+  cards: FileStore & { copyFile: (from: string, to: string) => Promise<void> };
   /** The database half. Throws if nothing was deleted. */
   deleteData: (userId: string, rule: SharedMemoriesRule) => Promise<void>;
 }
@@ -52,22 +61,32 @@ const lastSignIn = (token: string): number => {
   }
 };
 
-const allFiles = async (deps: DeleteDeps, folder: string): Promise<string[]> => {
+const allFiles = async (store: FileStore, folder: string): Promise<string[]> => {
   const files: string[] = [];
   for (let offset = 0; ; offset += PAGE) {
-    const page = await deps.listFolder(folder, offset, PAGE);
+    const page = await store.listFolder(folder, offset, PAGE);
     for (const { name, isFolder } of page) {
-      if (isFolder) files.push(...(await allFiles(deps, `${folder}/${name}`)));
+      if (isFolder) files.push(...(await allFiles(store, `${folder}/${name}`)));
       else files.push(`${folder}/${name}`);
     }
     if (page.length < PAGE) return files;
   }
 };
 
-const removeAllFiles = async (deps: DeleteDeps, userId: string): Promise<void> => {
-  const files = await allFiles(deps, userId);
+const removeAllFiles = async (store: FileStore, userId: string): Promise<void> => {
+  const files = await allFiles(store, userId);
   for (let i = 0; i < files.length; i += REMOVE_BATCH) {
-    await deps.removeFiles(files.slice(i, i + REMOVE_BATCH));
+    await store.removeFiles(files.slice(i, i + REMOVE_BATCH));
+  }
+};
+
+/** Put a copy of every card picture in the partner's folder. The database half
+ *  points the cards at the copies. Skips what an earlier try already copied. */
+const handOverCards = async (deps: DeleteDeps, userId: string, partnerId: string): Promise<void> => {
+  const there = new Set(await allFiles(deps.cards, partnerId));
+  for (const from of await allFiles(deps.cards, userId)) {
+    const to = partnerId + from.slice(userId.length);
+    if (!there.has(to)) await deps.cards.copyFile(from, to);
   }
 };
 
@@ -84,8 +103,12 @@ export const handleDeleteAccount = async (
   }
 
   try {
-    await removeAllFiles(deps, userId);
-    if ((await allFiles(deps, userId)).length > 0) throw new Error("some files are still there");
+    const partnerId = SHARED_MEMORIES_RULE === "handover" ? await deps.getPartnerId(userId) : null;
+    if (partnerId) await handOverCards(deps, userId, partnerId);
+    for (const store of [deps, deps.cards]) {
+      await removeAllFiles(store, userId);
+      if ((await allFiles(store, userId)).length > 0) throw new Error("some files are still there");
+    }
     await deps.deleteData(userId, SHARED_MEMORIES_RULE);
   } catch (err) {
     console.error("delete-account did not finish:", err);
@@ -93,6 +116,8 @@ export const handleDeleteAccount = async (
   }
 
   // Another phone may have been uploading while this ran.
-  await removeAllFiles(deps, userId).catch((err) => console.error("delete-account: last sweep failed:", err));
+  for (const store of [deps, deps.cards]) {
+    await removeAllFiles(store, userId).catch((err) => console.error("delete-account: last sweep failed:", err));
+  }
   return { status: 200, body: { status: "deleted" } };
 };

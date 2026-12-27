@@ -8,9 +8,10 @@
 // sql/2026-12-27-account-deletion.sql to have been run first, and no secrets
 // of its own: Supabase provides the three below.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { handleDeleteAccount, type DeleteDeps } from "./handler.ts";
+import { handleDeleteAccount, type DeleteDeps, type FileStore } from "./handler.ts";
 
-const BUCKET = "stamp-photos";
+const PHOTOS = "stamp-photos";
+const CARDS = "postcard-designs";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -29,23 +30,46 @@ const CORS = {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 
-const deps: DeleteDeps = {
-  // Asks Supabase Auth, so a forged or revoked token gets nowhere.
-  getUserId: async (token) => {
-    const { data, error } = await admin.auth.getUser(token);
-    return error ? null : (data.user?.id ?? null);
-  },
+const store = (bucket: string): FileStore => ({
   listFolder: async (path, offset, limit) => {
     const { data, error } = await admin.storage
-      .from(BUCKET)
+      .from(bucket)
       .list(path, { offset, limit, sortBy: { column: "name", order: "asc" } });
     if (error) throw error;
     // Supabase marks a folder by giving it no id.
     return (data ?? []).map((entry) => ({ name: entry.name, isFolder: entry.id === null }));
   },
   removeFiles: async (paths) => {
-    const { error } = await admin.storage.from(BUCKET).remove(paths);
+    const { error } = await admin.storage.from(bucket).remove(paths);
     if (error) throw error;
+  },
+});
+
+const deps: DeleteDeps = {
+  ...store(PHOTOS),
+  // Asks Supabase Auth, so a forged or revoked token gets nowhere.
+  getUserId: async (token) => {
+    const { data, error } = await admin.auth.getUser(token);
+    return error ? null : (data.user?.id ?? null);
+  },
+  // The same pair delete_account_data hands things to: linked, not just invited.
+  getPartnerId: async (userId) => {
+    const { data, error } = await admin
+      .from("couples")
+      .select("owner_id, partner_id")
+      .or(`owner_id.eq.${userId},partner_id.eq.${userId}`)
+      .not("partner_id", "is", null)
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? (data.owner_id === userId ? data.partner_id : data.owner_id) : null;
+  },
+  cards: {
+    ...store(CARDS),
+    copyFile: async (from, to) => {
+      const { error } = await admin.storage.from(CARDS).copy(from, to);
+      if (error) throw error;
+    },
   },
   deleteData: async (userId, rule) => {
     const { error } = await admin.rpc("delete_account_data", { p_user: userId, p_shared: rule });

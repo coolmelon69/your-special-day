@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowRight, Check, Loader2, Send } from "lucide-react";
 import {
   Sheet,
   SheetClose,
@@ -10,8 +10,11 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import type { DiaryEntry, DiaryEntryDraft, MoodKey } from "@/types/diary";
 import { MAX_BODY, MAX_PHOTOS, MAX_TITLE, validateDraft } from "@/utils/diaryValidation";
+import { PLAIN, cardDate, cardNames, designProblem, findDesign } from "@/utils/postcardDesigns";
+import type { PostcardDesign } from "@/types/postcard";
 import MoodPicker from "./MoodPicker";
 import PhotoStrip from "./PhotoStrip";
+import PostcardPicker from "./postcard/PostcardPicker";
 import type { StagedPhoto } from "./PhotoStrip";
 
 interface DiaryComposerProps {
@@ -20,6 +23,11 @@ interface DiaryComposerProps {
   /** null writes a new page; an entry rewrites that one. */
   entry: DiaryEntry | null;
   isSaving: boolean;
+  photoDesigns: PostcardDesign[];
+  hiddenDesigns: string[];
+  names: Record<string, string>;
+  currentUserId: string | null;
+  isLinked: boolean;
   onCreate: (draft: DiaryEntryDraft, files: File[]) => Promise<boolean>;
   onUpdate: (
     id: string,
@@ -28,6 +36,9 @@ interface DiaryComposerProps {
     removedPhotoUrls: string[]
   ) => Promise<boolean>;
 }
+
+const QUIET =
+  "inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[10px] border border-border px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground transition-gentle hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** A frame picked in this session: the file to upload and its preview URL. */
 interface PickedPhoto {
@@ -57,7 +68,8 @@ const longDay = (entryDate: string): string => {
 };
 
 /**
- * The one composer, for both writing and rewriting.
+ * The one composer, for both writing and rewriting. Two steps: write the page,
+ * then pick the card it arrives in (the plain page is always one of them).
  *
  * Two rules drive its shape:
  *
@@ -75,6 +87,11 @@ const DiaryComposer = ({
   onOpenChange,
   entry,
   isSaving,
+  photoDesigns,
+  hiddenDesigns,
+  names,
+  currentUserId,
+  isLinked,
   onCreate,
   onUpdate,
 }: DiaryComposerProps) => {
@@ -87,6 +104,9 @@ const DiaryComposer = ({
   const [kept, setKept] = useState<string[]>([]);
   const [removed, setRemoved] = useState<string[]>([]);
   const [picked, setPicked] = useState<PickedPhoto[]>([]);
+  const [step, setStep] = useState<"write" | "card">("write");
+  /** PLAIN or a design's key. */
+  const [design, setDesign] = useState<string>(PLAIN);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -114,6 +134,8 @@ const DiaryComposer = ({
       setKept(entry?.photos ?? []);
       setRemoved([]);
       setPicked([]);
+      setStep("write");
+      setDesign(entry?.design ?? PLAIN);
       setError(null);
       setNotice(null);
       setHydrated(true);
@@ -167,6 +189,18 @@ const DiaryComposer = ({
     });
   };
 
+  // The step's own scroll area, so the card step opens at its top.
+  const scroller = useRef<HTMLDivElement>(null);
+  /** When the card step opened. Its Send button sits where "Pick a card" was,
+   *  so the second half of a double tap would otherwise send the page unseen. */
+  const cardShownAt = useRef(0);
+  const goTo = (next: "write" | "card") => {
+    if (next === "card") cardShownAt.current = Date.now();
+    setError(null);
+    setStep(next);
+    scroller.current?.scrollTo?.({ top: 0 });
+  };
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (isSaving) return;
@@ -180,6 +214,8 @@ const DiaryComposer = ({
       // What survives a rewrite. Ignored on a create, where every photo is a
       // fresh File the data layer uploads and attaches itself.
       photos: kept,
+      // Only a card that was actually chosen or changed is sent.
+      design: design === (entry?.design ?? PLAIN) ? undefined : design,
     };
 
     // `validateDraft` counts photos by array length, and the files picked in
@@ -195,6 +231,17 @@ const DiaryComposer = ({
     });
     if (!check.ok) {
       setError(check.message ?? "Write something first.");
+      setStep("write");
+      return;
+    }
+    if (step === "write") {
+      goTo("card");
+      return;
+    }
+    if (Date.now() - cardShownAt.current < 500) return;
+    const problem = designProblem(findDesign(design, photoDesigns), photos.length);
+    if (problem) {
+      setError(problem);
       return;
     }
 
@@ -227,83 +274,111 @@ const DiaryComposer = ({
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           <header className="shrink-0 border-b border-border px-5 pb-4 pr-16 pt-5">
             <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-              {isEditing ? "Rewriting" : "A new page"}
+              {step === "card" ? "Last step" : isEditing ? "Rewriting" : "A new page"}
             </p>
             <SheetTitle className="mt-1 font-serif text-2xl font-bold leading-tight tracking-tight text-foreground">
-              {isEditing ? "Say it again, better" : "Dear diary"}
+              {step === "card" ? "How should it arrive?" : isEditing ? "Say it again, better" : "Dear diary"}
             </SheetTitle>
             <SheetDescription className="sr-only">
               Write an entry for the shared diary: a title, the entry itself, how the day felt,
               and up to {MAX_PHOTOS} photos.
             </SheetDescription>
-            <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.16em] text-rose">
-              {longDay(entryDate)}
-            </p>
+            {step === "card" ? (
+              <p className="mt-1 font-sans text-sm leading-relaxed text-muted-foreground">
+                {isLinked ? "Your partner opens it in the design you pick." : "Pick the design it's kept in."}
+              </p>
+            ) : (
+              <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.16em] text-rose">
+                {longDay(entryDate)}
+              </p>
+            )}
           </header>
 
-          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
-            <div>
-              <label
-                htmlFor="diary-title-field"
-                className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground"
-              >
-                Title (optional)
-              </label>
-              <input
-                id="diary-title-field"
-                data-testid="diary-title"
-                type="text"
-                value={title}
-                maxLength={MAX_TITLE}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="The one about the rain"
-                className="mt-1 min-h-[44px] w-full border-0 border-b border-border bg-transparent px-0 py-2 font-serif text-2xl font-bold tracking-tight text-foreground transition-gentle placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
+          <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+            {step === "card" ? (
+              <PostcardPicker
+                value={design}
+                onChange={(key) => {
+                  setError(null);
+                  setDesign(key);
+                }}
+                current={entry?.design ?? null}
+                photoDesigns={photoDesigns}
+                hidden={hiddenDesigns}
+                words={{
+                  title: title.trim(),
+                  body: body.trim(),
+                  date: cardDate(entryDate),
+                  ...cardNames(currentUserId, names),
+                  photo: photos[0]?.src ?? null,
+                }}
               />
-            </div>
+            ) : (
+              <div className="space-y-6">
+                <div>
+                  <label
+                    htmlFor="diary-title-field"
+                    className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground"
+                  >
+                    Title (optional)
+                  </label>
+                  <input
+                    id="diary-title-field"
+                    data-testid="diary-title"
+                    type="text"
+                    value={title}
+                    maxLength={MAX_TITLE}
+                    onChange={(event) => setTitle(event.target.value)}
+                    placeholder="The one about the rain"
+                    className="mt-1 min-h-[44px] w-full border-0 border-b border-border bg-transparent px-0 py-2 font-serif text-2xl font-bold tracking-tight text-foreground transition-gentle placeholder:font-sans placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground focus:border-foreground focus:outline-none"
+                  />
+                </div>
 
-            <div>
-              <div className="flex items-baseline justify-between gap-3">
-                <label
-                  htmlFor="diary-body-field"
-                  className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground"
-                >
-                  The entry
-                </label>
-                {bodyLeft < 400 && (
-                  <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
-                    {bodyLeft} left
-                  </span>
-                )}
+                <div>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <label
+                      htmlFor="diary-body-field"
+                      className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground"
+                    >
+                      The entry
+                    </label>
+                    {bodyLeft < 400 && (
+                      <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted-foreground">
+                        {bodyLeft} left
+                      </span>
+                    )}
+                  </div>
+                  <Textarea
+                    id="diary-body-field"
+                    data-testid="diary-body"
+                    value={body}
+                    onChange={(event) => setBody(event.target.value)}
+                    placeholder="How the day actually went. Jangan malu-malu, nobody else is reading this."
+                    className="mt-2 min-h-[180px] rounded-[10px] border-border bg-card text-[15px] leading-relaxed"
+                  />
+                </div>
+
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                    How it felt (optional)
+                  </p>
+                  <div className="mt-2">
+                    <MoodPicker value={mood} onChange={setMood} />
+                  </div>
+                </div>
+
+                <PhotoStrip
+                  photos={photos}
+                  max={MAX_PHOTOS}
+                  onAdd={handleAdd}
+                  onRemove={handleRemove}
+                  disabled={isSaving}
+                  notice={
+                    full ? `${MAX_PHOTOS} is the limit. Remove one to swap it in.` : notice
+                  }
+                />
               </div>
-              <Textarea
-                id="diary-body-field"
-                data-testid="diary-body"
-                value={body}
-                onChange={(event) => setBody(event.target.value)}
-                placeholder="How the day actually went. Jangan malu-malu, nobody else is reading this."
-                className="mt-2 min-h-[180px] rounded-[10px] border-border bg-card text-[15px] leading-relaxed"
-              />
-            </div>
-
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-                How it felt (optional)
-              </p>
-              <div className="mt-2">
-                <MoodPicker value={mood} onChange={setMood} />
-              </div>
-            </div>
-
-            <PhotoStrip
-              photos={photos}
-              max={MAX_PHOTOS}
-              onAdd={handleAdd}
-              onRemove={handleRemove}
-              disabled={isSaving}
-              notice={
-                full ? `${MAX_PHOTOS} is the limit. Remove one to swap it in.` : notice
-              }
-            />
+            )}
           </div>
 
           <footer className="shrink-0 space-y-3 border-t border-border bg-background px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
@@ -319,17 +394,20 @@ const DiaryComposer = ({
             )}
 
             <div className="flex items-center gap-3">
-              <SheetClose asChild>
-                <button
-                  type="button"
-                  className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-[10px] border border-border px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground transition-gentle hover:border-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  Not now
+              {step === "card" ? (
+                <button type="button" data-testid="diary-back" onClick={() => goTo("write")} disabled={isSaving} className={QUIET}>
+                  Back
                 </button>
-              </SheetClose>
+              ) : (
+                <SheetClose asChild>
+                  <button type="button" className={QUIET}>
+                    Not now
+                  </button>
+                </SheetClose>
+              )}
               <button
                 type="submit"
-                data-testid="diary-submit"
+                data-testid={step === "card" ? "diary-submit" : "diary-next"}
                 disabled={isSaving}
                 className="inline-flex min-h-[44px] flex-[1.6] items-center justify-center gap-2 rounded-[10px] border border-primary bg-primary px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] text-primary-foreground transition-gentle hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-70"
               >
@@ -338,10 +416,20 @@ const DiaryComposer = ({
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                     Saving…
                   </>
-                ) : (
+                ) : step === "write" ? (
+                  <>
+                    Pick a card
+                    <ArrowRight className="h-4 w-4" aria-hidden />
+                  </>
+                ) : isEditing || !isLinked ? (
                   <>
                     <Check className="h-4 w-4" aria-hidden />
                     {isEditing ? "Save the rewrite" : "Save this page"}
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4" aria-hidden />
+                    Send it
                   </>
                 )}
               </button>

@@ -15,7 +15,10 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { cardDate, cardNames, cardPhotos } from "@/utils/postcardDesigns";
+import type { PostcardDesign } from "@/types/postcard";
 import EntryPhotos from "./EntryPhotos";
+import PostcardFlip from "./postcard/PostcardFlip";
 import ReactionBar from "./ReactionBar";
 
 interface DiaryEntryCardProps {
@@ -23,6 +26,12 @@ interface DiaryEntryCardProps {
   isOwn: boolean;
   currentUserId: string | null;
   index: number;
+  /** The card it was sent in. Null is the plain page. */
+  design?: PostcardDesign | null;
+  /** Its card is still being fetched, so hold the space rather than flash the plain page. */
+  designPending?: boolean;
+  /** User id to name, for the lines written on a card. */
+  names?: Record<string, string>;
   onEdit: (entry: DiaryEntry) => void;
   onDelete: (entryId: string) => Promise<boolean>;
   onReact: (entryId: string, key: ReactionKey) => Promise<void>;
@@ -83,12 +92,21 @@ const DiaryEntryCard = ({
   isOwn,
   currentUserId,
   index,
+  design = null,
+  designPending = false,
+  names = {},
   onEdit,
   onDelete,
   onReact,
 }: DiaryEntryCardProps) => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // A card shows only what fits. `readOpen` is the reader asking for all of it.
+  const [cut, setCut] = useState(false);
+  const [readOpen, setReadOpen] = useState(false);
+  const onCard = !!design || designPending;
+  const photos = cardPhotos(design, entry.photos ?? []);
 
   const mood = MOODS.find((option) => option.key === entry.mood);
   const edited = wasEdited(entry);
@@ -172,6 +190,25 @@ const DiaryEntryCard = ({
         )}
       </header>
 
+      {design && (
+        <div className="mt-4">
+          <PostcardFlip
+            design={design}
+            onFit={setCut}
+            words={{
+              title: entry.title ?? "",
+              body: entry.body,
+              date: cardDate(entry.entryDate),
+              ...cardNames(entry.userId, names),
+              photo: photos.onCard,
+            }}
+          />
+        </div>
+      )}
+      {!design && designPending && (
+        <div aria-hidden className="mt-4 aspect-[3/2] w-full animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
+      )}
+
       {mood && (
         <span
           data-testid="diary-entry-mood"
@@ -185,10 +222,28 @@ const DiaryEntryCard = ({
         </span>
       )}
 
+      {design && cut && (
+        <button
+          type="button"
+          data-testid="diary-read-full"
+          aria-expanded={readOpen}
+          onClick={() => setReadOpen((open) => !open)}
+          className="mt-2 flex min-h-[44px] items-center font-sans text-sm font-semibold text-rose underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {readOpen ? "Close the full page" : "Read the full page"}
+        </button>
+      )}
+
+      {/* On a card the words are drawn, cut to fit and hidden from screen
+          readers, so the real text is always here too: read out, and shown
+          when someone opens the full page. */}
       {entry.title && (
         <h2
           data-testid="diary-entry-title"
-          className="mt-3 font-serif text-2xl font-bold leading-tight tracking-tight text-foreground"
+          className={cn(
+            "font-serif text-2xl font-bold leading-tight tracking-tight text-foreground",
+            onCard && !readOpen ? "sr-only" : "mt-3"
+          )}
         >
           {entry.title}
         </h2>
@@ -196,12 +251,15 @@ const DiaryEntryCard = ({
 
       <p
         data-testid="diary-entry-body"
-        className="mt-2 max-w-[68ch] whitespace-pre-wrap break-words font-sans text-[15px] leading-relaxed text-foreground/90"
+        className={cn(
+          "whitespace-pre-wrap break-words font-sans text-[15px] leading-relaxed text-foreground/90",
+          onCard && !readOpen ? "sr-only" : "mt-2 max-w-[68ch]"
+        )}
       >
         {entry.body}
       </p>
 
-      <EntryPhotos photos={entry.photos ?? []} label={entry.title || "Diary entry"} />
+      <EntryPhotos photos={photos.below} label={entry.title || "Diary entry"} />
 
       <div className="mt-4 border-t border-border pt-3">
         <ReactionBar entry={entry} currentUserId={currentUserId} onToggle={onReact} />

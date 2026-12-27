@@ -15,7 +15,7 @@ const ids = (siteOwner: boolean) => adminGroups(siteOwner).flatMap((g) => g.sect
 // --- Everything the old tabs held has a section ----------------------------
 assert.deepEqual(ids(true), [
   "plans", "coupons", "gifts", "shop", // the day
-  "wrapped", // keepsakes
+  "cards", "wrapped", // keepsakes
   "home", "partner", // the two of you (their main page's words; link, teams, coins, start over)
   "trainer", "site", // whole site
 ]);
@@ -26,7 +26,7 @@ for (const s of ADMIN_SECTIONS) {
 }
 
 // --- Whole-site parts only for the site owner ------------------------------
-assert.deepEqual(ids(false), ["plans", "coupons", "gifts", "shop", "wrapped", "home", "partner"]);
+assert.deepEqual(ids(false), ["plans", "coupons", "gifts", "shop", "cards", "wrapped", "home", "partner"]);
 // The same list siteAccess gates on, so the two can't drift apart.
 assert.deepEqual(
   ADMIN_SECTIONS.filter((s) => s.group === "site").map((s) => s.id).sort(),

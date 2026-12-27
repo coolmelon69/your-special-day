@@ -1,4 +1,4 @@
-import { CalendarHeart, House, IdCard, LayoutList, PackageOpen, Settings, Sparkles, Store, Ticket, Users } from "lucide-react";
+import { CalendarHeart, House, IdCard, LayoutList, Mail, PackageOpen, Settings, Sparkles, Store, Ticket, Users } from "lucide-react";
 import type { AdminSectionId } from "@/utils/adminSections";
 
 export const ADMIN_ICONS: Record<AdminSectionId | "contents", React.ComponentType<{ className?: string }>> = {
@@ -7,6 +7,7 @@ export const ADMIN_ICONS: Record<AdminSectionId | "contents", React.ComponentTyp
   coupons: Ticket,
   gifts: PackageOpen,
   shop: Store,
+  cards: Mail,
   wrapped: Sparkles,
   home: House,
   partner: Users,

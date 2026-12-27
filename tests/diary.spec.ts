@@ -70,6 +70,14 @@ async function openComposer(page: Page) {
   return composer;
 }
 
+/** Past the card step without choosing one, which keeps the plain page. */
+async function submitPlain(composer: Locator) {
+  await composer.getByTestId("diary-next").click();
+  // Send ignores a tap in the first half second, so a double tap can't send.
+  await composer.page().waitForTimeout(600);
+  await composer.getByTestId("diary-submit").click();
+}
+
 async function createEntry(page: Page, body: string, mood?: string) {
   const composer = await openComposer(page);
   await composer.getByTestId("diary-body").fill(body);
@@ -77,7 +85,7 @@ async function createEntry(page: Page, body: string, mood?: string) {
   // Flagged before the click, not after: if the insert lands but the sheet
   // never closes, afterEach still has to remove the row.
   createdAny = true;
-  await composer.getByTestId("diary-submit").click();
+  await submitPlain(composer);
   await expect(composer).toBeHidden({ timeout: NETWORK });
 
   const card = cardFor(page, body);
@@ -184,7 +192,7 @@ test("an empty body is rejected and writes nothing", async ({ page }) => {
   // while the other project is adding its own rows to the same feed.
   await composer.getByTestId("diary-title").fill(marker);
   await composer.getByTestId("diary-body").fill("");
-  await composer.getByTestId("diary-submit").click();
+  await composer.getByTestId("diary-next").click();
 
   await expect(page.getByTestId("diary-error")).toBeVisible({ timeout: NETWORK });
   await expect(composer).toBeVisible();
@@ -245,7 +253,7 @@ test("editing reopens the composer prefilled and updates the card", async ({ pag
   await expect(composer.getByTestId("diary-body")).toHaveValue(body);
 
   await composer.getByTestId("diary-body").fill(edited);
-  await composer.getByTestId("diary-submit").click();
+  await submitPlain(composer);
   await expect(composer).toBeHidden({ timeout: NETWORK });
 
   await expect(cardFor(page, edited).getByTestId("diary-entry-body")).toContainText(edited, {
@@ -278,7 +286,7 @@ test("a photo round-trips from the composer into the saved entry", async ({ page
     });
 
     createdAny = true;
-    await composer.getByTestId("diary-submit").click();
+    await submitPlain(composer);
     await expect(composer).toBeHidden({ timeout: UPLOAD });
 
     const card = cardFor(page, body);
@@ -304,4 +312,24 @@ test("partner entries expose no edit or delete affordance", async ({ page }) => 
     await expect(partnerCards.nth(i).getByTestId("diary-edit")).toHaveCount(0);
     await expect(partnerCards.nth(i).getByTestId("diary-delete")).toHaveCount(0);
   }
+});
+
+test("an entry sent as a postcard shows as one, and turns over", async ({ page }) => {
+  await gotoMobile(page, "/diary");
+  await feedSettled(page);
+  const body = entryBody("postcard");
+  const composer = await openComposer(page);
+  await composer.getByTestId("diary-body").fill(body);
+  await composer.getByTestId("diary-next").click();
+  await composer.getByTestId("postcard-pick-seaside").click();
+  await expect(composer.getByTestId("postcard")).toHaveAttribute("data-design", "seaside");
+  await page.waitForTimeout(600);
+  createdAny = true;
+  await composer.getByTestId("diary-submit").click();
+  await expect(composer).toBeHidden({ timeout: NETWORK });
+
+  const postcard = cardFor(page, body).getByTestId("postcard");
+  await expect(postcard).toHaveAttribute("data-side", "front", { timeout: NETWORK });
+  await postcard.click();
+  await expect(postcard).toHaveAttribute("data-side", "back");
 });

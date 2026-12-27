@@ -16,6 +16,7 @@ import TrainerLevelsManager from "@/components/admin/TrainerLevelsManager";
 import WrappedSlidesManager from "@/components/admin/WrappedSlidesManager";
 import WrappedTemplateEditor from "@/components/admin/WrappedTemplateEditor";
 import { ADMIN_ICONS } from "@/components/admin/adminIcons";
+import PostcardsManager from "@/components/admin/postcards/PostcardsManager";
 import ActionMenu, { type MenuItem } from "@/components/admin/kit/ActionMenu";
 import { AdminProvider, useAdminTools } from "@/components/admin/kit/AdminProvider";
 import { Loading, SectionHead, SectionTabs } from "@/components/admin/kit/Parts";
@@ -45,6 +46,7 @@ const SECTIONS: Record<AdminSectionId, React.ComponentType> = {
   coupons: CouponsManager,
   gifts: MysteryGiftsManager,
   shop: ShopManager,
+  cards: PostcardsManager,
   wrapped: WrappedSection,
   home: HomePageEditor,
   partner: PartnerSettings,

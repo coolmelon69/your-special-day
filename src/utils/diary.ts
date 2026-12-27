@@ -21,6 +21,7 @@ import { applyScope, scopeColumns, type Scope } from "./coupleScope";
 import { compressImage, dataURLtoBlob } from "./photoProcessing";
 import { MAX_PHOTOS, diaryPhotoPath, sortEntries, validateDraft } from "./diaryValidation";
 import { getSignedPhotoUrls } from "./signedPhoto";
+import { designToSave } from "./postcardDesigns";
 import type {
   DiaryEntry,
   DiaryEntryDraft,
@@ -62,6 +63,7 @@ export const rowToEntry = (row: DiaryEntryRow, reactions: DiaryReaction[] = []):
   // `photos` is `not null default '{}'` in SQL, but a row read through an older
   // client or a partial migration can still surface null.
   photos: Array.isArray(row.photos) ? row.photos : [],
+  design: row.design ?? null,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   reactions,
@@ -296,6 +298,9 @@ const reactionsFor = async (entryId: string): Promise<DiaryReaction[]> =>
 const entryFields = (draft: DiaryEntryDraft) => {
   const title = typeof draft.title === "string" ? draft.title.trim() : "";
   return {
+    // Left out unless the draft says something about it, so a rewrite that
+    // didn't touch the card can't change it.
+    ...(draft.design !== undefined ? { design: designToSave(draft.design) } : {}),
     entry_date: draft.entryDate,
     // A blank title is no title — otherwise an empty string renders as an
     // empty heading on the card.
