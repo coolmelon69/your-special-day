@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { AlertCircle, Check } from "lucide-react";
 import { Eyebrow } from "@/components/editorial";
 import HeroHeading from "@/components/HeroHeading";
+import { useAdventure } from "@/contexts/AdventureContext";
 import { supabase } from "@/utils/supabaseClient";
 import {
   HERO_DEFAULTS,
@@ -18,7 +19,7 @@ import {
 } from "@/utils/heroCopy";
 
 type Field = keyof HeroCopy;
-type Status = "idle" | "saving" | "saved" | "not-owner" | "not-set-up" | "failed";
+type Status = "idle" | "saving" | "saved" | "not-allowed" | "signed-out" | "not-set-up" | "failed";
 
 const FIELDS: { id: Field; label: string; hint?: string; rows?: number }[] = [
   { id: "eyebrow", label: "Small line on top", hint: "Leave empty to hide it." },
@@ -28,7 +29,8 @@ const FIELDS: { id: Field; label: string; hint?: string; rows?: number }[] = [
 ];
 
 const ERRORS: Partial<Record<Status, string>> = {
-  "not-owner": "Only the site owner can change this. Sign in with the owner's account and try again.",
+  "not-allowed": "Only the one who set up your couple can change this.",
+  "signed-out": "You're signed out. Sign in and try again.",
   "not-set-up": "This isn't switched on in the database yet, so nothing was saved.",
   failed: "Couldn't save. Your words are still here. Check your connection and try again.",
 };
@@ -40,9 +42,10 @@ const LINK = "min-h-11 text-sm text-muted-foreground underline underline-offset-
 
 const same = (a: HeroCopy, b: HeroCopy) => FIELDS.every(({ id }) => a[id] === b[id]);
 
-/** Admin → Home page: the words at the top of the main page. */
+/** Admin → Home page: the words at the top of this couple's main page. */
 const HomePageEditor = () => {
-  /** What visitors see now. Null until it has loaded. */
+  const { user } = useAdventure();
+  /** What the main page shows now. Null until it has loaded. */
   const [live, setLive] = useState<HeroCopy | null>(null);
   const [draft, setDraft] = useState<HeroCopy>(HERO_DEFAULTS);
   const [loadError, setLoadError] = useState<"not-set-up" | "failed" | null>(null);
@@ -75,10 +78,10 @@ const HomePageEditor = () => {
   const save = async () => {
     if (!cleaned.ok || !changed) return;
     setStatus("saving");
-    const result = await saveHeroCopy(supabase, cleaned.value);
+    const result = await saveHeroCopy(supabase, user?.id ?? null, cleaned.value);
     if (result.ok === false) return setStatus(result.reason);
     // This device shows the new words on the very next visit to the main page.
-    writeCachedHero(localStorage, cleaned.value);
+    if (user) writeCachedHero(localStorage, user.id, cleaned.value);
     setLive(shown);
     setDraft(shown);
     setStatus("saved");
@@ -87,7 +90,7 @@ const HomePageEditor = () => {
   const intro = (
     <div>
       <h2 className="font-serif text-2xl font-bold text-foreground">Home page</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Change the words at the top of your main page.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Change the words at the top of your main page. Only the two of you see them.</p>
     </div>
   );
 
@@ -179,7 +182,7 @@ const HomePageEditor = () => {
               </Link>
             </p>
           ) : changed && status !== "saving" ? (
-            <p className="text-muted-foreground">Not saved yet. Visitors still see the old words.</p>
+            <p className="text-muted-foreground">Not saved yet. Your main page still has the old words.</p>
           ) : null}
         </div>
 

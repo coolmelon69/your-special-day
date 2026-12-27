@@ -26,6 +26,8 @@ import {
   updateEntry,
 } from "@/utils/diary";
 import type { DiaryEntryDraft, ReactionKey } from "@/types/diary";
+import { supabase } from "@/utils/supabaseClient";
+import { notifyPartnerOfEntry } from "@/utils/pushSupport";
 
 export const diaryKeys = {
   all: ["diary"] as const,
@@ -88,7 +90,13 @@ export const useDiary = () => {
     // The util returns null instead of throwing, so success is not the same as
     // "it worked" — refetch only when a row actually came back.
     onSuccess: (entry) => {
-      if (entry) void invalidateEntries();
+      if (!entry) return;
+      void invalidateEntries();
+      // Buzz the partner's phone. Fire and forget: the page is already saved.
+      void notifyPartnerOfEntry(
+        entry,
+        supabase ? (name, opts) => supabase!.functions.invoke(name, opts as { body: Record<string, unknown> }) : null,
+      );
     },
   });
 
