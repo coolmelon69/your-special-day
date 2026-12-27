@@ -94,3 +94,18 @@ export const notifyPartnerOfEntry = async (
     console.warn("Partner notification not sent:", err);
   }
 };
+
+const B64URL = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * The public push key from the sender's answer, or null. A P-256 public key
+ * is 65 bytes (87 base64url characters); anything else, including a 32-byte
+ * private key sent by mistake, is refused.
+ */
+export const readPublicKey = (data: unknown): string | null => {
+  if (!data || typeof data !== "object") return null;
+  const key = (data as { publicKey?: unknown }).publicKey;
+  if (typeof key !== "string" || key.length !== 87 || !B64URL.test(key)) return null;
+  const bytes = urlBase64ToUint8Array(key);
+  return bytes.length === 65 && bytes[0] === 4 ? key : null;
+};

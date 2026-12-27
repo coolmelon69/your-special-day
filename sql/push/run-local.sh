@@ -7,7 +7,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 PGBIN="${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | tail -1)}"
 WORK="$(mktemp -d)"
 PORT="${PORT:-54329}"
-cleanup() { "$PGBIN/pg_ctl" -D "$WORK/data" stop -m immediate >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+RUNAS=()
+cleanup() { "${RUNAS[@]}" "$PGBIN/pg_ctl" -D "$WORK/data" stop -m immediate >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 RUNAS=()
 if [ "$(id -u)" = "0" ]; then
@@ -21,5 +22,6 @@ PSQL=(psql -h "$WORK" -p "$PORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -q)
 results() { psql -h "$WORK" -p "$PORT" -U postgres -d postgres -q -f "$HERE/2026-12-20-push.test.sql" 2>&1 | grep -o 'RESULTS.*' | sed 's/ | /\n  /g'; }
 echo "== before migration"; results
 "${PSQL[@]}" -f "$HERE/2026-12-20-push.sql" >/dev/null
+"${PSQL[@]}" -f "$HERE/2026-12-27-push-keys.sql" >/dev/null
 echo "== after migration"; OUT="$(results)"; echo "$OUT"
 echo "$OUT" | grep -q 'fail=0 ' || { echo "SQL CHECKS FAILED"; exit 1; }

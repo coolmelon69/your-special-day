@@ -10,15 +10,23 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/utils/supabaseClient";
 import {
   pushSupport,
+  readPublicKey,
   readPushEnvironment,
   subscriptionToRow,
   urlBase64ToUint8Array,
   type PushAvailability,
 } from "@/utils/pushSupport";
 
-const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
-
 export type PushState = PushAvailability | "on" | "off-config";
+
+/** The sender makes and keeps the push keys; the app only ever gets the public half. */
+const fetchPublicKey = async (): Promise<string | null> => {
+  if (!supabase) return null;
+  const { data, error } = await supabase.functions.invoke("notify-partner", {
+    body: { kind: "vapid_public_key" },
+  });
+  return error ? null : readPublicKey(data);
+};
 
 const currentSubscription = async (): Promise<PushSubscription | null> => {
   if (!("serviceWorker" in navigator)) return null;
@@ -46,7 +54,7 @@ export const usePushNotifications = () => {
   }, [availability]);
 
   const enable = useCallback(async () => {
-    if (!VAPID_PUBLIC_KEY || !supabase) return;
+    if (!supabase) return;
     setError(null);
     setBusy(true);
     try {
@@ -56,13 +64,15 @@ export const usePushNotifications = () => {
         setAvailability(pushSupport(readPushEnvironment()));
         return;
       }
+      const publicKey = await fetchPublicKey();
+      if (!publicKey) throw new Error("The push key isn't available yet.");
       await navigator.serviceWorker.register("/sw.js");
       const reg = await navigator.serviceWorker.ready;
       const sub =
         (await reg.pushManager.getSubscription()) ??
         (await reg.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+          applicationServerKey: urlBase64ToUint8Array(publicKey),
         }));
       const row = subscriptionToRow(sub.toJSON());
       if (!row) throw new Error("This browser gave an unusable push address.");
@@ -104,6 +114,6 @@ export const usePushNotifications = () => {
     }
   }, []);
 
-  const state: PushState = !VAPID_PUBLIC_KEY ? "off-config" : isOn ? "on" : availability;
+  const state: PushState = !supabase ? "off-config" : isOn ? "on" : availability;
   return { state, busy, error, enable, disable };
 };
