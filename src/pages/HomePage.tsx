@@ -6,18 +6,21 @@ import GallerySection from "@/components/GallerySection";
 import WrappedTeaserCard from "@/components/WrappedTeaserCard";
 import FortuneTellerSection from "@/components/FortuneTellerSection";
 import Footer from "@/components/Footer";
+import { useHeroCopy } from "@/hooks/useHeroCopy";
+import { heroDescription, heroPageTitle } from "@/utils/heroCopy";
 
 const HomePage = () => {
+  const heroCopy = useHeroCopy();
 
   return (
     <>
       <Helmet>
-        <title>Happy birthday, Mochi — Your Special Day</title>
-        <meta name="description" content="One whole day for Mochi, kept in one place: the itinerary, the photos, and every coupon there is to cash in." />
+        <title>{heroCopy ? heroPageTitle(heroCopy) : "Your Special Day"}</title>
+        {heroCopy && <meta name="description" content={heroDescription(heroCopy)} />}
       </Helmet>
       
       <main className="overflow-x-hidden pt-16 md:pt-20">
-        <HeroSection />
+        <HeroSection copy={heroCopy} />
         <GallerySection />
         <WrappedTeaserCard />
         <FortuneTellerSection />
