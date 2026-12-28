@@ -93,8 +93,8 @@ const WrappedSoundtrackEditor = () => {
   if (!saved) return <Loading />;
 
   const savedChoice = soundtrackChoiceFromCopy(saved);
-  const customName = draftFile?.name ?? draft.name ?? savedChoice.name;
-  const customDuration = draft.duration ?? savedChoice.duration;
+  const customName = removedCustom ? undefined : (draftFile?.name ?? draft.name ?? savedChoice.name);
+  const customDuration = removedCustom ? undefined : (draft.duration ?? savedChoice.duration);
   const hasCustomSong = Boolean(!removedCustom && (draftFile || draft.path || savedChoice.path));
   const unsaved =
     canEdit &&
@@ -110,7 +110,7 @@ const WrappedSoundtrackEditor = () => {
       blobUrlRef.current = URL.createObjectURL(draftFile);
       return blobUrlRef.current;
     }
-    if (draft.path || savedChoice.path) return signCoupleAudio(draft.path ?? savedChoice.path!);
+    if (!removedCustom && (draft.path || savedChoice.path)) return signCoupleAudio(draft.path ?? savedChoice.path!);
     return null;
   };
 
