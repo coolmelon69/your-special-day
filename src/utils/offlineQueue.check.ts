@@ -22,7 +22,6 @@ import {
   serializeQueue,
   flushOrder,
   applyPendingStamps,
-  resolveStampConflict,
   keepUnsyncedPhotos,
   pendingPhotoIds,
   classifyFailure,
@@ -33,7 +32,6 @@ import {
   removeStamps,
   type QueueState,
   type QueuedOp,
-  type RemoteStampRow,
   type Executors,
 } from "./offlineQueue.ts";
 
@@ -187,60 +185,8 @@ test("the cloud copy wins over the local copy of the same photo", () => {
   assert.equal(kept[0].storageUrl, "https://x/1.jpg");
 });
 
-// ------------------------------------------------------ partner conflicts
-
-const row = (isPast: boolean, updatedAt: number, extra: Partial<RemoteStampRow> = {}): RemoteStampRow => ({
-  stamp_key: "9:00 AM-Cafe",
-  is_past: isPast,
-  checked_at: isPast ? iso(updatedAt) : null,
-  image_url: null,
-  updated_at: iso(updatedAt),
-  ...extra,
-});
-const op = stampOp("9:00 AM-Cafe", T0) as Extract<QueuedOp, { kind: "stamp" }>;
-
-test("no row on the server: write the collect", () => {
-  const r = resolveStampConflict(op, null);
-  assert.equal(r.action, "write");
-  if (r.action === "write") {
-    assert.equal(r.row.is_past, true);
-    assert.equal(r.row.checked_at, iso(T0));
-  }
-});
-
-test("server not collected and older than this phone's collect: write", () => {
-  assert.equal(resolveStampConflict(op, row(false, T0 - 60_000)).action, "write");
-});
-
-test("server reset AFTER this phone collected (partner or admin): the reset wins", () => {
-  assert.equal(resolveStampConflict(op, row(false, T0 + 60_000)).action, "skip");
-});
-
-test("both collected, partner earlier and nothing new here: skip", () => {
-  assert.equal(resolveStampConflict(op, row(true, T0 - 60_000)).action, "skip");
-});
-
-test("both collected, this phone earlier: write the earlier time", () => {
-  const r = resolveStampConflict(op, row(true, T0 + 60_000));
-  assert.equal(r.action, "write");
-  if (r.action === "write") assert.equal(r.row.checked_at, iso(T0));
-});
-
-test("an image url already on the server is never replaced", () => {
-  const withImage = { ...op, imageUrl: "https://x/mine.jpg" };
-  const r = resolveStampConflict(withImage, row(true, T0 + 60_000, { image_url: "https://x/theirs.jpg" }));
-  if (r.action === "write") assert.equal(r.row.image_url, "https://x/theirs.jpg");
-});
-
-test("this phone adds an image the server lacks: write it", () => {
-  const withImage = { ...op, imageUrl: "https://x/mine.jpg" };
-  const r = resolveStampConflict(withImage, row(true, T0 - 60_000));
-  assert.equal(r.action, "write");
-  if (r.action === "write") {
-    assert.equal(r.row.image_url, "https://x/mine.jpg");
-    assert.equal(r.row.checked_at, iso(T0 - 60_000));
-  }
-});
+// Two phones, and a reset while one was offline: decided by collect_stamp in
+// the database, and tested there (sql/server-stamps/run-local.sh, part 3).
 
 // -------------------------------------------------------------- failures
 

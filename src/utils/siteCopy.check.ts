@@ -82,7 +82,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/WrappedTeaserCard.tsx",
       before: "Eleven little chapters of us — the turning point, the day it got official, the days we've counted, and a promise or two. Press play.",
-      after: "Eleven little chapters about us: the turning point, the day it got official, the days we've counted and a promise or two.",
+      after: "Little chapters about us: the turning point, the day it got official, the days we've counted and a promise or two.",
     },
     {
       file: "src/components/GallerySection.tsx",

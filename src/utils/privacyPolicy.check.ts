@@ -78,10 +78,11 @@ const cases: Array<[string, () => void]> = [
   ["phone notifications are covered as soon as the site asks for them", () => {
     if (/pushManager/i.test(code)) assert.match(text, /notification/i);
   }],
-  ["location is explained: stop checks stay on the phone, the food idea does not", () => {
+  ["location is explained: what a check-in sends, and what the food idea sends", () => {
     const loc = section("location");
     assert.match(loc, /OpenStreetMap/);
     assert.match(loc, /Groq/);
+    assert.match(loc, /our server/);
     assert.match(loc, /not saved|don't save/);
   }],
   ["it says who can see things, including the person running the site", () => {

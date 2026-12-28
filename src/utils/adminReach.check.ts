@@ -27,7 +27,7 @@ const USED: Record<string, string> = {
   "@/utils/redeemCoupon": "convertCouponId resetAllCoupons resetCoupon",
   "@/utils/stopKey": "frozenKeyForEdit keyForNewStamp",
   "@/utils/supabaseSync":
-    "currentScope customStampKeyColumnReady loadCustomCouponsResult loadCustomStampsResult loadCustomWrappedSlides resetAllStamps resetStamp syncCouponAchievements syncStampsProgress saveCoupleSettings",
+    "currentScope customStampKeyColumnReady loadCustomCouponsResult loadCustomStampsResult loadCustomWrappedSlides resetAllStamps resetStamps saveCoupleSettings",
   "@/utils/trainerCard": "collectedStampXp computeTrainerStats stampKeyOf teamFor validateTrainerConfig",
   "@/utils/wrappedCopyScope": "canEditWrappedCopy",
   "@/utils/wrappedTemplate": "applyHeadingTokens applyTokens",
