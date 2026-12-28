@@ -1,8 +1,8 @@
 -- A site owner controls the site lock, and nothing else. Step 2 of 2.
 --
--- NOT RUN YET. Run on the special_day project only on your yes, once the new
--- site is live: today's site saves the lock together with the other settings
--- in the same row, which this refuses.
+-- Run on special_day on 2026-12-28 (migration site_owner_lock_only), once the
+-- new site was live: the site before it saved the lock together with the other
+-- settings in the same row, which this refuses.
 --
 -- Run it in one transaction. Tests: bash sql/per-couple-settings/run-local.sh
 

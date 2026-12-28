@@ -1,9 +1,9 @@
 -- Each couple's own ranks, stop XP, trainer card switch, and hidden built-in
 -- stops and coupons. Step 1 of 2.
 --
--- NOT RUN YET. Run on the special_day project only on your yes, together with
--- the lines sql/2026-12-27-account-deletion.sql now has to hand these over.
--- Then put the site live, then run step 2.
+-- Run on special_day on 2026-12-28 (migration per_couple_settings), together
+-- with the lines sql/2026-12-27-account-deletion.sql now has to hand these
+-- over. The new site went live after it, then step 2.
 --
 -- Before: all of these were one set for the whole site, and only a site owner
 -- could change them.
