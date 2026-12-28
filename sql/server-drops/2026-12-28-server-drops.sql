@@ -1,7 +1,7 @@
 -- The server decides what a stop drops.
 --
--- NOT RUN YET. Run on the special_day project only on your yes, BEFORE the new
--- site goes live. The site that is live now keeps working after it.
+-- Run on special_day on 2026-12-28 (migration server_drops), before the site
+-- that uses it. The site from before it keeps working with it.
 --
 -- Before: record_drop banked whatever item and rarity the browser sent, for
 -- any stop name it sent. Someone technical could give themselves rare items,
