@@ -10,15 +10,41 @@ import { cn } from "@/lib/utils";
 import { getCurrentUser, onAuthStateChange } from "@/utils/auth";
 import { isSiteOwner } from "@/utils/couples";
 import { supabase } from "@/utils/supabaseClient";
-import { loadGlobalAdminSettings, saveSiteLock } from "@/utils/supabaseSync";
+import { loadGlobalAdminSettings, saveCrystalBall, saveSiteLock } from "@/utils/supabaseSync";
 
 const MIN_PASSWORD = 4;
 
-/** The lock and its password. Rendered only for a site owner; the database refuses anyone else anyway. */
-const SiteLock = () => {
+/** Shows or hides the crystal ball for everyone. */
+const CrystalBallSwitch = ({ startsOn }: { startsOn: boolean }) => {
+  const [on, setOn] = useState(startsOn);
+  const [switching, setSwitching] = useState(false);
+
+  /** Flip now, put it back if the save is refused. */
+  const handleSwitch = async (next: boolean) => {
+    setSwitching(true);
+    setOn(next);
+    if (!(await saveCrystalBall(next))) {
+      setOn(!next);
+      toast.error("Couldn't change the crystal ball. Please try again.");
+    }
+    setSwitching(false);
+  };
+
+  return (
+    <div className={cn(sheetCls, "mt-5")}>
+      <SettingRow title="Crystal ball" note="The fortune teller on the home page. Turn it off to hide it from everyone." htmlFor="crystal-ball">
+        <BigSwitch id="crystal-ball" checked={on} disabled={switching} onCheckedChange={(next) => void handleSwitch(next)} />
+      </SettingRow>
+    </div>
+  );
+};
+
+/** The site owner's switches, and the lock's password. Rendered only for a site owner; the database refuses anyone else anyway. */
+const SiteSwitches = () => {
   const { ask } = useAdminTools();
   /** Null while loading, or when it couldn't be read: better no switch than a wrong one. */
   const [lockOn, setLockOn] = useState<boolean | null>(null);
+  const [crystalBallOn, setCrystalBallOn] = useState(true);
   const [failed, setFailed] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [password, setPassword] = useState("");
@@ -30,6 +56,7 @@ const SiteLock = () => {
     let cancelled = false;
     loadGlobalAdminSettings().then((site) => {
       if (cancelled) return;
+      setCrystalBallOn(site?.crystalBallEnabled ?? true);
       setLockOn(site?.siteLockEnabled ?? null);
       setFailed(!site);
     });
@@ -83,7 +110,7 @@ const SiteLock = () => {
   if (failed) {
     return (
       <div role="alert" className="mt-5">
-        <p className="text-muted-foreground">The lock couldn't be read, so it isn't shown. Check the connection and try again.</p>
+        <p className="text-muted-foreground">The switches couldn't be read, so they aren't shown. Check the connection and try again.</p>
         <button type="button" className={cn(plainBtn, "mt-4")} onClick={() => window.location.reload()}>
           Try again
         </button>
@@ -93,47 +120,50 @@ const SiteLock = () => {
   if (lockOn === null) return <Checking>Checking the lock…</Checking>;
 
   return (
-    <div className={cn(sheetCls, "mt-5")}>
-      <SettingRow title="Site lock" note="Visitors need a password to see the site. The cafe pages stay public either way." htmlFor="site-lock">
-        <BigSwitch id="site-lock" checked={lockOn} disabled={switching} onCheckedChange={(next) => void handleSwitch(next)} />
-      </SettingRow>
-      {/* Shown with the lock off too, so the password can be ready before the lock goes on. */}
-      <form
-        className="px-4 py-3.5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void handleSetPassword();
-        }}
-      >
-        <label htmlFor="lock-password" className={labelCls}>
-          {passwordSet ? "Change the lock password" : "Set a lock password"}
-        </label>
-        {passwordSet === false && (
-          <p className="mb-2 text-sm text-muted-foreground">
-            {lockOn ? "No password yet, so the lock lets everyone in." : "No password yet. Set one before you turn the lock on."}
-          </p>
-        )}
-        <div className="flex gap-2">
-          <input
-            id="lock-password"
-            type="text"
-            autoComplete="off"
-            className={inputCls}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder={`At least ${MIN_PASSWORD} characters`}
-          />
-          <button type="submit" className={primaryBtn} disabled={savingPassword || password.trim().length < MIN_PASSWORD}>
-            Save
-          </button>
-        </div>
-        {passwordSet && (
-          <button type="button" className={cn(quietBtn, "-ml-2 mt-1 px-2")} disabled={savingPassword} onClick={() => void handleClearPassword()}>
-            Remove the password
-          </button>
-        )}
-      </form>
-    </div>
+    <>
+      <div className={cn(sheetCls, "mt-5")}>
+        <SettingRow title="Site lock" note="Visitors need a password to see the site. The cafe pages stay public either way." htmlFor="site-lock">
+          <BigSwitch id="site-lock" checked={lockOn} disabled={switching} onCheckedChange={(next) => void handleSwitch(next)} />
+        </SettingRow>
+        {/* Shown with the lock off too, so the password can be ready before the lock goes on. */}
+        <form
+          className="px-4 py-3.5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleSetPassword();
+          }}
+        >
+          <label htmlFor="lock-password" className={labelCls}>
+            {passwordSet ? "Change the lock password" : "Set a lock password"}
+          </label>
+          {passwordSet === false && (
+            <p className="mb-2 text-sm text-muted-foreground">
+              {lockOn ? "No password yet, so the lock lets everyone in." : "No password yet. Set one before you turn the lock on."}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <input
+              id="lock-password"
+              type="text"
+              autoComplete="off"
+              className={inputCls}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={`At least ${MIN_PASSWORD} characters`}
+            />
+            <button type="submit" className={primaryBtn} disabled={savingPassword || password.trim().length < MIN_PASSWORD}>
+              Save
+            </button>
+          </div>
+          {passwordSet && (
+            <button type="button" className={cn(quietBtn, "-ml-2 mt-1 px-2")} disabled={savingPassword} onClick={() => void handleClearPassword()}>
+              Remove the password
+            </button>
+          )}
+        </form>
+      </div>
+      <CrystalBallSwitch startsOn={crystalBallOn} />
+    </>
   );
 };
 
@@ -147,7 +177,7 @@ const Checking = ({ children }: { children: React.ReactNode }) => (
 type View = "loading" | "signed-out" | "not-owner" | "owner";
 
 /**
- * The site lock, for site owners. It has nothing to do with couples, so it
+ * The site lock and the crystal ball's switch, for site owners. It has nothing to do with couples, so it
  * needs neither a couple nor the couple's admin panel. It sits outside the
  * site gate (see siteAccess.ts), so turning the lock on doesn't swap this page
  * for the password screen, and an owner can always get here to turn it off.
@@ -205,7 +235,7 @@ const SiteLockPage = () => {
               You're signed in as <strong className="break-all text-foreground">{email}</strong>, and only a site owner can change the lock.
             </p>
           )}
-          {view === "owner" && <SiteLock />}
+          {view === "owner" && <SiteSwitches />}
         </div>
       </main>
       <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />

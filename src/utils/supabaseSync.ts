@@ -1184,25 +1184,29 @@ export const loadAdminSettings = async (): Promise<AdminSettings | null> => {
   }
 };
 
-// The whole site's one row: the site lock, which only a site owner can switch,
-// and the starting lists of hidden built-in stops and coupons.
+// The whole site's one row: the site lock and the crystal ball's switch, which
+// only a site owner can change, and the starting lists of hidden built-in stops
+// and coupons.
 
-/** Switch the site lock. Only a site owner's save is accepted; false when it wasn't. */
-export const saveSiteLock = async (locked: boolean): Promise<boolean> => {
+/** Flip one of the site owner's switches. Only a site owner's save is accepted; false when it wasn't. */
+const saveSiteSwitch = async (column: "site_lock_enabled" | "crystal_ball_enabled", on: boolean): Promise<boolean> => {
   if (!isSupabaseAvailable() || !supabase) return false;
   const now = new Date().toISOString();
   // A refused update raises no error, it just changes no row.
   const { data, error } = await supabase
     .from("global_admin_settings")
-    .update({ site_lock_enabled: locked, last_modified: now, updated_at: now })
+    .update({ [column]: on, last_modified: now, updated_at: now })
     .eq("id", "global")
-    .select("site_lock_enabled");
-  if (error) console.error("Error saving the site lock:", error);
-  return !error && data?.[0]?.site_lock_enabled === locked;
+    .select("*");
+  if (error) console.error(`Error saving ${column}:`, error);
+  return !error && data?.[0]?.[column] === on;
 };
 
+export const saveSiteLock = (locked: boolean): Promise<boolean> => saveSiteSwitch("site_lock_enabled", locked);
+export const saveCrystalBall = (on: boolean): Promise<boolean> => saveSiteSwitch("crystal_ball_enabled", on);
+
 /** Load the whole site's row. Anyone can read it, signed in or not. Null if it can't be read. */
-export const loadGlobalAdminSettings = async (): Promise<(HiddenDefaults & { siteLockEnabled: boolean; lastModified: number }) | null> => {
+export const loadGlobalAdminSettings = async (): Promise<(HiddenDefaults & { siteLockEnabled: boolean; crystalBallEnabled: boolean; lastModified: number }) | null> => {
   if (!isSupabaseAvailable() || !supabase) {
     return null;
   }
@@ -1225,6 +1229,7 @@ export const loadGlobalAdminSettings = async (): Promise<(HiddenDefaults & { sit
       disabledDefaultCoupons: data.disabled_default_coupons || [],
       // Unknown counts as locked, the safe side.
       siteLockEnabled: data.site_lock_enabled ?? true,
+      crystalBallEnabled: data.crystal_ball_enabled ?? true,
       lastModified: new Date(data.last_modified).getTime(),
     };
   } catch (error) {

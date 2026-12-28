@@ -6,11 +6,13 @@ import GallerySection from "@/components/GallerySection";
 import WrappedTeaserCard from "@/components/WrappedTeaserCard";
 import FortuneTellerSection from "@/components/FortuneTellerSection";
 import Footer from "@/components/Footer";
+import { useCrystalBall } from "@/hooks/useCrystalBall";
 import { useHeroCopy } from "@/hooks/useHeroCopy";
 import { heroDescription, heroPageTitle } from "@/utils/heroCopy";
 
 const HomePage = () => {
   const heroCopy = useHeroCopy();
+  const showCrystalBall = useCrystalBall();
 
   return (
     <>
@@ -23,7 +25,7 @@ const HomePage = () => {
         <HeroSection copy={heroCopy} />
         <GallerySection />
         <WrappedTeaserCard />
-        <FortuneTellerSection />
+        {showCrystalBall && <FortuneTellerSection />}
         <Footer />
         <Link 
           to="/camera" 
