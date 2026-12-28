@@ -9,7 +9,7 @@ import { getWrappedTemplateCopy, updateWrappedTemplateCopy } from "@/utils/admin
 import { currentScope } from "@/utils/supabaseSync";
 import { loadCouple } from "@/utils/couples";
 import { canEditWrappedCopy } from "@/utils/wrappedCopyScope";
-import { ACCEPT_AUDIO_TYPES, checkAudioFile } from "@/utils/audioUploadGuard";
+import { ACCEPT_AUDIO_TYPES, checkAudioBytes, checkAudioFile } from "@/utils/audioUploadGuard";
 import { deleteCoupleAudio, signCoupleAudio, uploadCoupleAudio } from "@/utils/wrappedAudio";
 import {
   WRAPPED_SOUNDTRACKS,
@@ -95,7 +95,7 @@ const WrappedSoundtrackEditor = () => {
   const savedChoice = soundtrackChoiceFromCopy(saved);
   const customName = draftFile?.name ?? draft.name ?? savedChoice.name;
   const customDuration = draft.duration ?? savedChoice.duration;
-  const hasCustomSong = Boolean(draftFile || draft.path);
+  const hasCustomSong = Boolean(!removedCustom && (draftFile || draft.path || savedChoice.path));
   const unsaved =
     canEdit &&
     (draft.id !== savedChoice.id ||
@@ -110,7 +110,7 @@ const WrappedSoundtrackEditor = () => {
       blobUrlRef.current = URL.createObjectURL(draftFile);
       return blobUrlRef.current;
     }
-    if (draft.path) return signCoupleAudio(draft.path);
+    if (draft.path || savedChoice.path) return signCoupleAudio(draft.path ?? savedChoice.path!);
     return null;
   };
 
@@ -167,6 +167,11 @@ const WrappedSoundtrackEditor = () => {
       setFileError(checked.message);
       return;
     }
+    const content = checkAudioBytes(new Uint8Array(await file.arrayBuffer()), checked.type);
+    if (content.ok === false) {
+      setFileError(content.message);
+      return;
+    }
     const duration = await readDuration(file);
     setDraftFile(file);
     setRemovedCustom(false);
@@ -175,7 +180,7 @@ const WrappedSoundtrackEditor = () => {
 
   const persist = async () => {
     if (!canEdit) return;
-    if (draft.id === "custom" && !draftFile && !draft.path) {
+    if (draft.id === "custom" && !draftFile && !draft.path && !savedChoice.path) {
       setFileError("Pick a song first.");
       return;
     }
@@ -183,7 +188,9 @@ const WrappedSoundtrackEditor = () => {
     setFileError(null);
     let uploadedPath: string | undefined;
     try {
-      let nextChoice = draft;
+      let nextChoice = draft.id === "custom" && !draft.path && savedChoice.path
+        ? { ...draft, path: savedChoice.path, name: savedChoice.name, duration: savedChoice.duration }
+        : draft;
       if (draft.id === "custom" && draftFile) {
         if (!ownerId) throw new Error("Sign in to save the soundtrack");
         setUploading(true);
@@ -197,9 +204,9 @@ const WrappedSoundtrackEditor = () => {
         nextChoice = { id: "custom", path: uploaded.path, name: draftFile.name, duration: draft.duration };
       }
 
-      const previousPath = savedChoice.path;
+      const previousPath = saved.soundtrackPath;
       let next = copyWithSoundtrackChoice(saved, nextChoice);
-      if (removedCustom) next = clearCustomSoundtrack(next);
+      if (removedCustom) next = clearCustomSoundtrack({ ...next, soundtrack: nextChoice.id === "custom" ? "beside_you" : nextChoice.id });
       const reachedServer = await updateWrappedTemplateCopy(next);
       if (previousPath && previousPath !== next.soundtrackPath) {
         await deleteCoupleAudio(previousPath);

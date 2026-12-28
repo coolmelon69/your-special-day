@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Volume2, VolumeX, X } from "lucide-react";
 import ProgressBars from "./ProgressBars";
+import { claimAudioFallback } from "@/utils/wrappedSoundtrack";
 
 export interface Slide {
   id: string;
@@ -37,13 +38,22 @@ const StoryShell = ({ slides, audioSrc, audioFallbackSrc, onClose }: StoryShellP
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioPool = useRef<HTMLAudioElement[]>([]);
+  const fallbackGate = useRef({ used: false });
   const audioStarted = useRef(false);
   const holdTimer = useRef<number | null>(null);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
 
+  const releaseAudio = (audio: HTMLAudioElement) => {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  };
+
   const stopAudio = useCallback(() => {
-    audioRef.current?.pause();
+    for (const audio of audioPool.current) releaseAudio(audio);
+    audioPool.current = [];
     audioRef.current = null;
     audioStarted.current = false;
   }, []);
@@ -79,18 +89,21 @@ const StoryShell = ({ slides, audioSrc, audioFallbackSrc, onClose }: StoryShellP
       audio.loop = true;
       audio.volume = 0.5;
       audio.muted = mutedRef.current;
-      audio.addEventListener("error", () => {
+      audioPool.current.push(audio);
+      const fallback = () => {
         if (!allowFallback || !audioFallbackSrc || src === audioFallbackSrc) return;
-        audioStarted.current = false;
+        if (!claimAudioFallback(fallbackGate.current)) return;
+        releaseAudio(audio);
+        audioStarted.current = true;
         playSrc(audioFallbackSrc, false);
-      });
+      };
+      audio.addEventListener("error", fallback);
       audio.play().then(
         () => setAutoplayBlocked(false),
         (error: unknown) => {
           const blocked = error instanceof DOMException && error.name === "NotAllowedError";
           if (!blocked && allowFallback && audioFallbackSrc && src !== audioFallbackSrc) {
-            audioStarted.current = false;
-            playSrc(audioFallbackSrc, false);
+            fallback();
             return;
           }
           audioStarted.current = false;
@@ -100,6 +113,7 @@ const StoryShell = ({ slides, audioSrc, audioFallbackSrc, onClose }: StoryShellP
       audioRef.current = audio;
     };
 
+    fallbackGate.current = { used: false };
     playSrc(audioSrc, true);
   }, [audioSrc, audioFallbackSrc]);
 

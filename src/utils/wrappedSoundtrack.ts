@@ -49,6 +49,10 @@ const looksLikeStoragePath = (value: unknown): value is string =>
   !value.startsWith("/") &&
   !value.split("/").some((part) => part === "" || part === "." || part === "..");
 
+/** Storage objects must be exactly `<uid>/<file>`, with no nested folders. */
+export const isFlatCoupleAudioPath = (value: unknown): value is string =>
+  looksLikeStoragePath(value) && value.split("/").length === 2;
+
 /** Saved ids that are missing or unknown play Beside you, matching older rows. */
 export const resolveSoundtrackId = (value: unknown): WrappedSoundtrackId =>
   isSoundtrackId(value) ? value : DEFAULT_SOUNDTRACK_ID;
@@ -56,23 +60,26 @@ export const resolveSoundtrackId = (value: unknown): WrappedSoundtrackId =>
 export const soundtrackFromCopy = (copy: SoundtrackCopy | null | undefined): WrappedSoundtrackId =>
   resolveSoundtrackId(copy?.soundtrack);
 
-export const customSoundtrackPath = (copy: SoundtrackCopy | null | undefined): string | null => {
-  if (soundtrackFromCopy(copy) !== "custom") return null;
-  return looksLikeStoragePath(copy?.soundtrackPath) ? copy.soundtrackPath : null;
-};
-
-/** Custom with no usable path falls back to Beside you. */
-export const soundtrackChoiceFromCopy = (copy: SoundtrackCopy | null | undefined): SoundtrackChoice => {
-  const id = soundtrackFromCopy(copy);
-  if (id !== "custom") return { id };
-  const path = customSoundtrackPath(copy);
-  if (!path) return { id: DEFAULT_SOUNDTRACK_ID };
+const storedCustomMeta = (copy: SoundtrackCopy | null | undefined): Pick<SoundtrackChoice, "path" | "name" | "duration"> => {
+  if (!isFlatCoupleAudioPath(copy?.soundtrackPath)) return {};
   return {
-    id: "custom",
-    path,
+    path: copy.soundtrackPath,
     name: typeof copy?.soundtrackName === "string" ? copy.soundtrackName : undefined,
     duration: typeof copy?.soundtrackDuration === "string" ? copy.soundtrackDuration : undefined,
   };
+};
+
+export const customSoundtrackPath = (copy: SoundtrackCopy | null | undefined): string | null => {
+  if (soundtrackFromCopy(copy) !== "custom") return null;
+  return isFlatCoupleAudioPath(copy?.soundtrackPath) ? copy.soundtrackPath : null;
+};
+
+/** Keep a saved custom file even when a preset is the current choice. */
+export const soundtrackChoiceFromCopy = (copy: SoundtrackCopy | null | undefined): SoundtrackChoice => {
+  const id = soundtrackFromCopy(copy);
+  const meta = storedCustomMeta(copy);
+  if (id === "custom" && !meta.path) return { id: DEFAULT_SOUNDTRACK_ID };
+  return { id, ...meta };
 };
 
 /** `undefined` means silence, or a custom song that is signed later. */
@@ -95,25 +102,25 @@ export const copyWithSoundtrackChoice = <T extends object>(
   soundtrackName?: string;
   soundtrackDuration?: string;
 } => {
-  const resolved = choice.id === "custom" && !looksLikeStoragePath(choice.path) ? { id: DEFAULT_SOUNDTRACK_ID } : choice;
+  const resolved = choice.id === "custom" && !isFlatCoupleAudioPath(choice.path) ? { id: DEFAULT_SOUNDTRACK_ID } : choice;
+  const keptPath = isFlatCoupleAudioPath(resolved.path)
+    ? resolved.path
+    : isFlatCoupleAudioPath((copy as SoundtrackCopy).soundtrackPath)
+      ? ((copy as SoundtrackCopy).soundtrackPath as string)
+      : undefined;
   const next = {
     ...copy,
     soundtrack: resolved.id,
-    soundtrackPath: resolved.id === "custom" ? resolved.path : (copy as SoundtrackCopy).soundtrackPath,
-    soundtrackName: resolved.id === "custom" ? resolved.name : (copy as SoundtrackCopy).soundtrackName,
-    soundtrackDuration: resolved.id === "custom" ? resolved.duration : (copy as SoundtrackCopy).soundtrackDuration,
+    soundtrackPath: keptPath,
+    soundtrackName: keptPath ? (resolved.name ?? (copy as SoundtrackCopy).soundtrackName) : undefined,
+    soundtrackDuration: keptPath ? (resolved.duration ?? (copy as SoundtrackCopy).soundtrackDuration) : undefined,
   } as T & {
     soundtrack: WrappedSoundtrackId;
     soundtrackPath?: string;
     soundtrackName?: string;
     soundtrackDuration?: string;
   };
-  if (resolved.id !== "custom" && !(copy as SoundtrackCopy).soundtrackPath) {
-    delete next.soundtrackPath;
-    delete next.soundtrackName;
-    delete next.soundtrackDuration;
-  }
-  if (choice.id === "custom" && !looksLikeStoragePath(choice.path)) {
+  if (!keptPath) {
     delete next.soundtrackPath;
     delete next.soundtrackName;
     delete next.soundtrackDuration;
@@ -138,6 +145,13 @@ export const formatTrackDuration = (seconds: number): string => {
   const minutes = Math.floor(whole / 60);
   const rest = whole % 60;
   return `${minutes}:${rest.toString().padStart(2, "0")}`;
+};
+
+/** Lets the custom-file fallback start only once, even if error and play() both fire. */
+export const claimAudioFallback = (state: { used: boolean }): boolean => {
+  if (state.used) return false;
+  state.used = true;
+  return true;
 };
 
 export const clearCustomSoundtrack = <T extends object>(copy: T): T & { soundtrack: WrappedSoundtrackId } => {

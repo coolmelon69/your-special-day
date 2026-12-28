@@ -23,3 +23,8 @@ echo "== before the migration"; "${PSQL[@]}" -f "$HERE/2026-12-28-couple-wrapped
 "${PSQL[@]}" -f "$HERE/2026-12-28-couple-wrapped-audio.sql"
 echo "== after the migration"; OUT="$("${PSQL[@]}" -f "$HERE/2026-12-28-couple-wrapped-audio.test.sql" | grep -v '^$')"; echo "$OUT"
 echo "$OUT" | grep -q 'fail=0' || { echo "SQL CHECKS FAILED"; exit 1; }
+echo "== before the flat-path follow-up"; "${PSQL[@]}" -f "$HERE/2026-12-28-couple-wrapped-audio-flat-path.test.sql" | grep RESULTS || true
+"${PSQL[@]}" -f "$HERE/2026-12-28-couple-wrapped-audio-flat-path.sql"
+"${PSQL[@]}" -f "$HERE/2026-12-28-couple-wrapped-audio-flat-path.sql"
+echo "== after the flat-path follow-up"; OUT="$("${PSQL[@]}" -f "$HERE/2026-12-28-couple-wrapped-audio-flat-path.test.sql" | grep -v '^$')"; echo "$OUT"
+echo "$OUT" | grep -q 'fail=0' || { echo "SQL CHECKS FAILED"; exit 1; }

@@ -25,6 +25,9 @@ const {
   copyWithSoundtrackChoice,
   formatTrackDuration,
   FALLBACK_SOUNDTRACK_SRC,
+  clearCustomSoundtrack,
+  isFlatCoupleAudioPath,
+  claimAudioFallback,
 } = soundtrack;
 
 // --- Catalog ---------------------------------------------------------------
@@ -75,6 +78,15 @@ assert.equal(soundtrackFromCopy({ soundtrack: "custom" }), "custom");
 assert.equal(customSoundtrackPath({ soundtrack: "custom", soundtrackPath: "owner-1/song.mp3" }), "owner-1/song.mp3");
 assert.equal(customSoundtrackPath({ soundtrack: "custom" }), null);
 assert.equal(customSoundtrackPath({ soundtrack: "glue", soundtrackPath: "owner-1/song.mp3" }), null);
+assert.deepEqual(
+  soundtrackChoiceFromCopy({
+    soundtrack: "glue",
+    soundtrackPath: "owner-1/ours.mp3",
+    soundtrackName: "Ours.mp3",
+    soundtrackDuration: "3:12",
+  }),
+  { id: "glue", path: "owner-1/ours.mp3", name: "Ours.mp3", duration: "3:12" },
+);
 assert.equal(customSoundtrackPath({ soundtrack: "custom", soundtrackPath: "https://example.com/song.mp3" }), null);
 assert.equal(customSoundtrackPath({ soundtrack: "custom", soundtrackPath: "../secret.mp3" }), null);
 
@@ -134,6 +146,27 @@ assert.equal(afterCustomReset.soundtrackName, "Ours.mp3");
 
 const droppedBrokenCustom = copyWithSoundtrackChoice(customCopy, { id: "custom" });
 assert.equal(droppedBrokenCustom.soundtrack, "beside_you");
-assert.equal(droppedBrokenCustom.soundtrackPath, undefined);
+assert.equal(droppedBrokenCustom.soundtrackPath, "owner-1/ours.mp3");
+
+const presetKeepsCustom = copyWithSoundtrackChoice(customCopy, { id: "glue" });
+assert.equal(presetKeepsCustom.soundtrack, "glue");
+assert.equal(presetKeepsCustom.soundtrackPath, "owner-1/ours.mp3");
+assert.equal(presetKeepsCustom.soundtrackName, "Ours.mp3");
+
+const removed = clearCustomSoundtrack(customCopy);
+assert.equal(removed.soundtrack, "beside_you");
+assert.equal(removed.soundtrackPath, undefined);
+assert.equal(removed.soundtrackName, undefined);
+assert.equal(removed.soundtrackDuration, undefined);
+
+assert.equal(isFlatCoupleAudioPath("owner-1/ours.mp3"), true);
+assert.equal(isFlatCoupleAudioPath("owner-1/nested/ours.mp3"), false);
+assert.equal(isFlatCoupleAudioPath("owner-1"), false);
+assert.equal(isFlatCoupleAudioPath("../ours.mp3"), false);
+
+const fallback = { used: false };
+assert.equal(claimAudioFallback(fallback), true);
+assert.equal(claimAudioFallback(fallback), false);
+assert.equal(claimAudioFallback(fallback), false);
 
 console.log("wrappedSoundtrack.check.ts: all assertions passed");

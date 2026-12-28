@@ -73,3 +73,40 @@ export const checkAudioFile = (file: { type: string; size: number; name?: string
   }
   return { ok: true, type: canonicalAudioType(type) };
 };
+
+const startsWithId3 = (bytes: Uint8Array) =>
+  bytes.length >= 3 && bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33;
+
+const hasFtyp = (bytes: Uint8Array) =>
+  bytes.length >= 8 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+
+/** ADTS AAC: 12-bit sync 0xFFF and layer bits 00. */
+const isAdtsAac = (bytes: Uint8Array) =>
+  bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xf6) === 0xf0;
+
+/** MPEG frame sync 0xFFE, excluding ADTS layer 00. */
+const isMp3Frame = (bytes: Uint8Array) =>
+  bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0 && (bytes[1] & 0x06) !== 0;
+
+export const sniffAudioKind = (bytes: Uint8Array): "mp3" | "m4a" | "aac" | null => {
+  if (startsWithId3(bytes) || isMp3Frame(bytes)) return "mp3";
+  if (hasFtyp(bytes)) return "m4a";
+  if (isAdtsAac(bytes)) return "aac";
+  return null;
+};
+
+const KIND_TYPES: Record<"mp3" | "m4a" | "aac", readonly string[]> = {
+  mp3: ["audio/mpeg", "audio/mp3"],
+  m4a: ["audio/mp4", "audio/x-m4a", "audio/m4a"],
+  aac: ["audio/aac", "audio/x-aac"],
+};
+
+/** Content check is client-only: Storage RLS cannot see file bytes. */
+export const checkAudioBytes = (bytes: Uint8Array, declaredType: string): AudioGuardResult => {
+  const kind = sniffAudioKind(bytes);
+  const declared = declaredType.toLowerCase().trim();
+  if (!kind || (!KIND_TYPES[kind].includes(declared) && !KIND_TYPES[kind].includes(canonicalAudioType(declared)))) {
+    return { ok: false, reason: "type", message: TYPE_MESSAGE };
+  }
+  return { ok: true, type: canonicalAudioType(KIND_TYPES[kind][0]) };
+};

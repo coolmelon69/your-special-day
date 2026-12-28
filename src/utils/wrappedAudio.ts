@@ -1,6 +1,6 @@
 import { supabase, isSupabaseAvailable } from "@/utils/supabaseClient";
-import { audioExtensionFor, checkAudioFile } from "@/utils/audioUploadGuard";
-import { FALLBACK_SOUNDTRACK_SRC, customSoundtrackPath, soundtrackAudioSrc, soundtrackChoiceFromCopy } from "@/utils/wrappedSoundtrack";
+import { audioExtensionFor, checkAudioBytes, checkAudioFile } from "@/utils/audioUploadGuard";
+import { FALLBACK_SOUNDTRACK_SRC, customSoundtrackPath, isFlatCoupleAudioPath, soundtrackAudioSrc, soundtrackChoiceFromCopy } from "@/utils/wrappedSoundtrack";
 import type { WrappedTemplateCopy } from "@/types/admin";
 
 export const COUPLE_AUDIO_BUCKET = "couple-wrapped-audio";
@@ -28,11 +28,15 @@ export const uploadCoupleAudio = async (
 ): Promise<{ ok: true; path: string; type: string } | { ok: false; message: string }> => {
   const checked = checkAudioFile(file);
   if (checked.ok === false) return checked;
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const content = checkAudioBytes(bytes, checked.type);
+  if (content.ok === false) return content;
   if (!isSupabaseAvailable() || !supabase) return { ok: false, message: "Couldn't upload this song. Please try again." };
 
-  const path = `${ownerId}/${crypto.randomUUID()}.${audioExtensionFor(checked.type)}`;
+  const path = `${ownerId}/${crypto.randomUUID()}.${audioExtensionFor(content.type)}`;
+  if (!isFlatCoupleAudioPath(path)) return { ok: false, message: "Couldn't upload this song. Please try again." };
   const { error } = await supabase.storage.from(COUPLE_AUDIO_BUCKET).upload(path, file, {
-    contentType: checked.type,
+    contentType: content.type,
     upsert: false,
   });
   if (error) {

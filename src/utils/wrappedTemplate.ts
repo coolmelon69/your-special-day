@@ -38,15 +38,9 @@ export const mergeWrappedTemplateCopy = (
 
   return {
     soundtrack: choice.id,
-    ...(choice.id === "custom"
+    ...(choice.path
       ? { soundtrackPath: choice.path, soundtrackName: choice.name, soundtrackDuration: choice.duration }
-      : saved.soundtrackPath
-        ? {
-            soundtrackPath: typeof saved.soundtrackPath === "string" ? saved.soundtrackPath : undefined,
-            soundtrackName: typeof saved.soundtrackName === "string" ? saved.soundtrackName : undefined,
-            soundtrackDuration: typeof saved.soundtrackDuration === "string" ? saved.soundtrackDuration : undefined,
-          }
-        : {}),
+      : {}),
     intro: {
       eyebrow: saved.intro?.eyebrow || d.intro.eyebrow,
       heading: heading(saved.intro?.heading, d.intro.heading),

@@ -18,6 +18,8 @@ const {
   checkAudioFile,
   audioExtensionFor,
   canonicalAudioType,
+  sniffAudioKind,
+  checkAudioBytes,
 } = guard;
 
 const MB = 1024 * 1024;
@@ -68,5 +70,26 @@ assert.equal(canonicalAudioType("audio/x-m4a"), "audio/mp4");
 assert.equal(audioExtensionFor("audio/mpeg"), "mp3");
 assert.equal(audioExtensionFor("audio/mp4"), "m4a");
 assert.equal(audioExtensionFor("audio/aac"), "aac");
+
+const ID3 = Uint8Array.from([0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00]);
+const MP3_FRAME = Uint8Array.from([0xff, 0xfb, 0x90, 0x00]); // 0xFFE sync, layer 01
+const AAC_ADTS = Uint8Array.from([0xff, 0xf1, 0x50, 0x80]); // 0xFFF sync, layer 00
+const M4A = Uint8Array.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20]);
+const WAV = new TextEncoder().encode("RIFF....WAVEfmt ");
+const TEXT = new TextEncoder().encode("this is not a song");
+
+assert.equal(sniffAudioKind(ID3), "mp3");
+assert.equal(sniffAudioKind(MP3_FRAME), "mp3");
+assert.equal(sniffAudioKind(AAC_ADTS), "aac");
+assert.equal(sniffAudioKind(M4A), "m4a");
+assert.equal(sniffAudioKind(WAV), null);
+assert.equal(sniffAudioKind(TEXT), null);
+
+assert.equal(checkAudioBytes(ID3, "audio/mpeg").ok, true);
+assert.equal(checkAudioBytes(M4A, "audio/mp4").ok, true);
+assert.equal(checkAudioBytes(AAC_ADTS, "audio/aac").ok, true);
+assert.equal(checkAudioBytes(WAV, "audio/mpeg").ok, false);
+assert.equal(checkAudioBytes(TEXT, "audio/mpeg").ok, false);
+assert.equal(checkAudioBytes(M4A, "audio/mpeg").ok, false);
 
 console.log("audioUploadGuard.check.ts: all assertions passed");
