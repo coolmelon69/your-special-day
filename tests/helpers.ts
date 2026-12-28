@@ -27,6 +27,7 @@ export const PUBLIC_ROUTES = [
   { path: "/cafes", name: "cafes" },
   { path: "/cafes/achievements", name: "cafe-achievements" },
   { path: "/trainer-card", name: "trainer-card" },
+  { path: "/launch", name: "launch" },
 ];
 
 /** Navigate and wait for the page to settle past its loading state. */
