@@ -56,8 +56,14 @@ const initDB = (): Promise<IDBDatabase> => {
     };
 
     request.onsuccess = () => {
-      db = request.result;
-      resolve(db);
+      const opened = request.result;
+      // Deleting an account on this device asks for it to be closed.
+      opened.onversionchange = () => {
+        opened.close();
+        if (db === opened) db = null;
+      };
+      db = opened;
+      resolve(opened);
     };
 
     request.onupgradeneeded = (event) => {
@@ -627,9 +633,17 @@ export interface CameraPhoto {
   dataUrl: string;
   timestamp: number;
   isDeveloped: boolean;
+  /**
+   * The account that took it. A roll is only on this phone, which more than one
+   * person may use. Missing on photos taken signed out, or before Dec 28 2026.
+   */
+  ownerId?: string;
 }
 
-export const saveCameraPhoto = async (photoDataUrl: string): Promise<string> => {
+/** What `viewerId` may see. Nobody can tell whose a photo with no owner is, so those still show. */
+const inRollOf = (viewerId: string | null) => (photo: CameraPhoto) => !photo.ownerId || photo.ownerId === viewerId;
+
+export const saveCameraPhoto = async (photoDataUrl: string, ownerId: string | null): Promise<string> => {
   try {
     const database = await getDB();
     const transaction = database.transaction([STORES.PHOTOS], "readwrite");
@@ -640,6 +654,7 @@ export const saveCameraPhoto = async (photoDataUrl: string): Promise<string> => 
       dataUrl: photoDataUrl,
       timestamp: Date.now(),
       isDeveloped: false,
+      ...(ownerId ? { ownerId } : {}),
     };
 
     return new Promise<string>((resolve, reject) => {
@@ -654,7 +669,7 @@ export const saveCameraPhoto = async (photoDataUrl: string): Promise<string> => 
   }
 };
 
-export const getAllCameraPhotos = async (): Promise<CameraPhoto[]> => {
+export const getAllCameraPhotos = async (viewerId: string | null): Promise<CameraPhoto[]> => {
   try {
     const database = await getDB();
     const transaction = database.transaction([STORES.PHOTOS], "readonly");
@@ -662,7 +677,7 @@ export const getAllCameraPhotos = async (): Promise<CameraPhoto[]> => {
     return new Promise<CameraPhoto[]>((resolve, reject) => {
       const request = store.getAll();
       request.onsuccess = () => {
-        const photos = (request.result as CameraPhoto[]).sort((a, b) => b.timestamp - a.timestamp);
+        const photos = (request.result as CameraPhoto[]).filter(inRollOf(viewerId)).sort((a, b) => b.timestamp - a.timestamp);
         resolve(photos);
       };
       request.onerror = () => reject(new Error("Failed to get camera photos"));
@@ -671,6 +686,27 @@ export const getAllCameraPhotos = async (): Promise<CameraPhoto[]> => {
     console.error("Error getting camera photos:", error);
     return [];
   }
+};
+
+/** The rolls of everyone but `ownerId`, to put back after that account is deleted from this phone. */
+export const othersCameraPhotos = async (ownerId: string): Promise<CameraPhoto[]> => {
+  const store = (await getDB()).transaction([STORES.PHOTOS], "readonly").objectStore(STORES.PHOTOS);
+  return new Promise<CameraPhoto[]>((resolve, reject) => {
+    const request = store.getAll();
+    request.onsuccess = () => resolve((request.result as CameraPhoto[]).filter((p) => p.ownerId && p.ownerId !== ownerId));
+    request.onerror = () => reject(new Error("Failed to read the camera rolls"));
+  });
+};
+
+export const restoreCameraPhotos = async (photos: CameraPhoto[]): Promise<void> => {
+  if (photos.length === 0) return;
+  const transaction = (await getDB()).transaction([STORES.PHOTOS], "readwrite");
+  const store = transaction.objectStore(STORES.PHOTOS);
+  photos.forEach((photo) => store.put(photo));
+  await new Promise<void>((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(new Error("Failed to keep the camera rolls"));
+  });
 };
 
 export const deleteCameraPhoto = async (photoId: string): Promise<void> => {
@@ -711,7 +747,7 @@ export const markCameraPhotoDeveloped = async (photoId: string): Promise<void> =
   }
 };
 
-export const getUndevelopedPhotosCount = async (): Promise<number> => {
+export const getUndevelopedPhotosCount = async (viewerId: string | null): Promise<number> => {
   try {
     const database = await getDB();
     const transaction = database.transaction([STORES.PHOTOS], "readonly");
@@ -721,7 +757,7 @@ export const getUndevelopedPhotosCount = async (): Promise<number> => {
       const request = store.getAll();
       request.onsuccess = () => {
         const photos = request.result as CameraPhoto[];
-        resolve(photos.filter(p => !p.isDeveloped).length);
+        resolve(photos.filter(inRollOf(viewerId)).filter(p => !p.isDeveloped).length);
       };
       request.onerror = () => reject(new Error("Failed to get photos count"));
     });

@@ -69,7 +69,13 @@ function convertCouponId(id: number | string): number {
   return 10000 + Math.abs(hash);
 }
 
+/** A fresh page for each account, so nothing of one person's book stays up for the next. */
 const MemoryBookPage = () => {
+  const { user } = useAdventure();
+  return <MemoryBook key={user?.id ?? "signed-out"} />;
+};
+
+const MemoryBook = () => {
   const { getAllPhotos, itineraryState, stopsStatus, deletePhoto, refreshPhotos, reloadPhotosFromCloud, user, coupons, upsertPhoto } = useAdventure();
   const location = useLocation();
   const [pages, setPages] = useState<MemoryBookPage[]>([]);

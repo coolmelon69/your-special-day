@@ -20,7 +20,13 @@ import {
 import { isVideoFrameReady, isBlankCapture } from '@/utils/cameraCapture';
 import { useDialogLayer } from '@/hooks/useDialogLayer';
 
+/** A fresh page for each account, so nothing of one person's roll stays up for the next. */
 const CameraPage = () => {
+  const { user } = useAdventure();
+  return <CameraRoll key={user?.id ?? 'signed-out'} viewerId={user?.id ?? null} />;
+};
+
+const CameraRoll = ({ viewerId }: { viewerId: string | null }) => {
   const { itineraryState, stopsStatus, keepPhoto } = useAdventure();
   const [undevelopedCount, setUndevelopedCount] = useState(0);
   const [isCapturing, setIsCapturing] = useState(false);
@@ -65,12 +71,12 @@ const CameraPage = () => {
   }, []);
 
   const fetchCount = async () => {
-    const count = await getUndevelopedPhotosCount();
+    const count = await getUndevelopedPhotosCount(viewerId);
     setUndevelopedCount(count);
   };
 
   const openGallery = async () => {
-    const all = await getAllCameraPhotos();
+    const all = await getAllCameraPhotos(viewerId);
     setPhotos(all);
     setShowGallery(true);
   };
@@ -121,7 +127,7 @@ const CameraPage = () => {
       setShowPromoteModal(false);
       setSelectedIds(new Set());
       setSelectedCheckpoint('');
-      setPhotos(await getAllCameraPhotos());
+      setPhotos(await getAllCameraPhotos(viewerId));
       fetchCount();
     } catch (err) {
       console.error("Error promoting photos:", err);
@@ -163,7 +169,7 @@ const CameraPage = () => {
           return;
         }
         
-        await saveCameraPhoto(dataUrl);
+        await saveCameraPhoto(dataUrl, viewerId);
         toast.success("Photo captured!");
         fetchCount();
       }
