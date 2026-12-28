@@ -25,7 +25,7 @@ export interface OwnedItem {
    *  A shop buy is "shop:{slug}", and a couple's own item adds "#" and a short
    *  code for its wording, so an edited item starts a new stack. */
   source: string;
-  /** ISO timestamp, set server-side by `record_drop`. */
+  /** ISO timestamp, set server-side by `claim_drop`. */
   at: string;
   /** How many are in the stack. Absent on everything written before the quantity
    *  migration, which reads as one — use `qtyOf` rather than reading it raw. */

@@ -7,7 +7,7 @@ No progress is lost, and the partner's phone is never overwritten with stale
 data.
 
 Built on top of main (date plans are merged, stamp keys carry the plan id).
-No database change is needed: the queue lives on the phone, and it writes to
+No database change was needed at first: the queue lives on the phone, and it writes to
 the same `stamps_progress`, `checkpoint_photos`, Storage bucket and coin/drop
 calls the app already uses.
 
@@ -40,7 +40,7 @@ localStorage the moment it happens:
 |---|---|---|
 | `photo` | photo id, checkpoint id, stamp key (the image itself stays in IndexedDB) | one per photo id |
 | `stamp` | final stamp key (plan already baked in), `checkedAt`, optional `imageUrl`, time of the action | one per stamp key, earliest `checkedAt` kept |
-| `drop` | source, slug, rarity (rolled on the phone) | first one wins, never re-rolled |
+| `drop` | source, plus the slug and rarity shown (given ahead by the server) | first one wins, never re-rolled |
 | `reward` | coin reason, e.g. `stamp:<key>`, `photo:<key>` | one per reason (server is already idempotent per reason) |
 
 Only *collecting* is queued. Resets, deleting photos, shop purchases, coupon
@@ -83,7 +83,8 @@ stale phone can never push "not collected" for a stamp it didn't touch.
   (`keepUnsyncedPhotos`).
 - A small status pill on the stamps page: "Saved on this phone, 3 waiting",
   "Syncing…", "All synced", or "1 item couldn't sync".
-- The drop reveal works from the phone's roll; coins show as "pending" until
+- The drop reveal works from the item the server gave the phone ahead of time
+  (`my_drop_offers`, sql/server-drops/), and only the stop is sent later; coins show as "pending" until
   they're banked.
 
 ## Out of scope for this round

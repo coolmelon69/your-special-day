@@ -10,8 +10,10 @@ interface PokeStopRevealModalProps {
   xpAwarded: number;
   /** null while the item fetch is still in flight */
   item: ItemDetails | null;
-  /** null until the drop has been rolled and banked */
+  /** null until the server has said what dropped */
   rarity: Rarity | null;
+  /** Shown in place of an item when there is none to show. */
+  note?: string | null;
   coinsAwarded: number;
   /**
    * `"drop"` is a PokéStop: an item is on its way and the reveal waits for it.
@@ -39,6 +41,7 @@ const PokeStopRevealModal = ({
   xpAwarded,
   item,
   rarity,
+  note,
   coinsAwarded,
   variant = "drop",
   onContinue,
@@ -220,14 +223,14 @@ const PokeStopRevealModal = ({
                 )}
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">Registering item...</p>
+              <p className="text-sm text-muted-foreground">{note ?? "Registering item..."}</p>
             )}
           </motion.div>
           )}
 
           <motion.button
             onClick={onContinue}
-            disabled={!isCoinsOnly && !item}
+            disabled={!isCoinsOnly && !item && !note}
             className="mt-5 w-full px-6 py-3 rounded-lg bg-[hsl(210_90%_55%)] text-white font-semibold disabled:opacity-50 disabled:cursor-wait hover:bg-[hsl(210_90%_50%)] transition-colors"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

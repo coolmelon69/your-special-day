@@ -888,6 +888,8 @@ const [pendingReveal, setPendingReveal] = useState<{
     variant: "drop" | "coins";
     item: ItemDetails | null;
     drop: Drop | null;
+    /** Why there is no item, when there is none. */
+    note: string | null;
     coins: number;
   } | null>(null);
 
@@ -1061,7 +1063,7 @@ const [pendingReveal, setPendingReveal] = useState<{
     // committed when she dismisses it, exactly as on the drop path.
     if (!item.location) {
       setLocationError(null);
-      setPendingReveal({ eventIndex, variant: "coins", item: null, drop: null, coins: 0 });
+      setPendingReveal({ eventIndex, variant: "coins", item: null, drop: null, note: null, coins: 0 });
       claimReward(stampReason(activeCheckpointKey(item))).then((paid) => {
         setPendingReveal((prev) =>
           prev && prev.eventIndex === eventIndex ? { ...prev, coins: paid } : prev,
@@ -1093,12 +1095,15 @@ const [pendingReveal, setPendingReveal] = useState<{
       // The item fetch runs in the background; the modal shows a loading state until it resolves.
       setIsCheckingLocation(false);
       setLocationError(null);
-      setPendingReveal({ eventIndex, variant: "drop", item: null, drop: null, coins: 0 });
+      setPendingReveal({ eventIndex, variant: "drop", item: null, drop: null, note: null, coins: 0 });
 
-      // The last checkpoint of the journey always drops a rare — see rollDrop.
+      // The server picks the item; the last checkpoint always drops a rare.
       const isFinale = eventIndex === itineraryState.length - 1;
-      claimDrop(activeCheckpointKey(item), item.title, eventIndex, isFinale).then((drop) => {
-        setPendingReveal((prev) => (prev && prev.eventIndex === eventIndex ? { ...prev, drop, coins: drop.coins } : prev));
+      claimDrop(activeCheckpointKey(item), item.title, eventIndex, isFinale).then(({ drop, note }) => {
+        setPendingReveal((prev) =>
+          prev && prev.eventIndex === eventIndex ? { ...prev, drop, note, coins: drop?.coins ?? 0 } : prev,
+        );
+        if (!drop) return;
         fetchItemDetails(drop.slug).then((details) => {
           setPendingReveal((prev) => (prev && prev.eventIndex === eventIndex ? { ...prev, item: details } : prev));
         });
@@ -1711,6 +1716,7 @@ const [pendingReveal, setPendingReveal] = useState<{
           xpAwarded={XP_WEIGHTS.stamp + (pendingReveal.drop?.rarity === "rare" ? XP_WEIGHTS.rareItem : 0)}
           item={pendingReveal.item}
           rarity={pendingReveal.drop?.rarity ?? null}
+          note={pendingReveal.note}
           coinsAwarded={pendingReveal.coins}
           variant={pendingReveal.variant}
           onContinue={() => {

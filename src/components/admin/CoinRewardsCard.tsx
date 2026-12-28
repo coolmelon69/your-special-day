@@ -23,7 +23,7 @@ import {
   type SaveRewardResult,
 } from "@/utils/coinRewards";
 
-/** The two rows `record_drop` reads. Split out of the settings so the odds row,
+/** The two rows `claim_drop` reads. Split out of the settings so the odds row,
  *  which is a percent and needs a slider, isn't forced through a coin input. */
 const DROP_PAYOUT_KEYS: RewardKey[] = ["drop_common", "drop_rare"];
 

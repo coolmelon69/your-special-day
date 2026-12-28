@@ -14,7 +14,7 @@
  * still get their coins.
  *
  * Amounts live in the `coin_rewards` table and are edited in the admin panel.
- * They are display truth only here; `award_coins` and `record_drop` read the
+ * They are display truth only here; `award_coins` and `claim_drop` read the
  * same rows themselves inside the transaction that pays.
  *
  * Each couple has its own set (sql/per-couple-coins/). No query here names a

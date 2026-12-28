@@ -146,7 +146,7 @@ export const createProfile = async (profile: Profile): Promise<"created" | "exis
  * Save the editable half of the profile.
  *
  * `items`, `coins` and `purchases` are deliberately absent: they are only ever
- * written by the `record_drop` and `buy_sku` functions. Including them here
+ * written by the `claim_drop` and `buy_sku` functions. Including them here
  * would let a profile edit held open since before a checkpoint write the old
  * bag and balance back over the new ones.
  */
@@ -169,38 +169,6 @@ export const saveProfile = async (profile: Profile): Promise<boolean> => {
     return !error;
   } catch (error) {
     console.error("Error saving profile:", error);
-    return false;
-  }
-};
-
-/**
- * Record a checkpoint drop and pay out its coins.
- *
- * `source` is the checkpoint key and the uniqueness key — the database refuses
- * a second payout for the same one, so re-opening a reveal cannot re-roll or
- * double-pay. Returns false when the drop was already recorded (or there is no
- * session), which the caller treats as "already hers", not as an error.
- */
-export const recordDrop = async (
-  source: string,
-  slug: string,
-  rarity: Rarity,
-): Promise<boolean> => {
-  if (!supabase) return false;
-
-  try {
-    const { data, error } = await supabase.rpc("record_drop", {
-      p_source: source,
-      p_slug: slug,
-      p_rarity: rarity,
-    });
-    if (error) {
-      console.error("Error recording drop:", error);
-      return false;
-    }
-    return data === true;
-  } catch (error) {
-    console.error("Error recording drop:", error);
     return false;
   }
 };

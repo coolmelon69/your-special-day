@@ -36,7 +36,7 @@ export const RARE_CHANCE = 0.15;
 /**
  * Default payout per checkpoint, and the sizing the whole economy is argued
  * from. The live values are the `drop_common` / `drop_rare` rows of
- * `coin_rewards`, which `record_drop` reads when it pays
+ * `coin_rewards`, which `claim_drop` reads when it pays
  * (sql/2026-08-30-drop-tuning.sql); keep these in step with that file's seed.
  *
  * Sized against the shelf, not picked for feel: a seven-stop journey that never
@@ -65,18 +65,16 @@ export interface Drop {
 }
 
 /**
- * Decide what a checkpoint drops.
+ * Decide what a checkpoint drops, for someone who isn't signed in: the reveal
+ * is shown and nothing is kept. For everyone else the server decides, by the
+ * same rules (sql/server-drops/), and never takes the phone's word for it.
  *
  * The last checkpoint of the journey is *always* rare. At a flat 15% across
  * six stops there is a 38% chance of seeing no rare at all — better than one
  * day in three where the rare reveal never plays. Guaranteeing the finale
  * costs one branch and makes the last stop land like an ending.
  *
- * Called once per checkpoint: `record_drop` refuses a second payout for the
- * same source, so a re-roll can never overwrite what she already got.
- * `rng` is injectable for the self-check; `tuning` carries the admin's odds
- * and payouts, and the coins it returns are for the reveal to show — the
- * database reads the same rows itself when it actually pays.
+ * `rng` is injectable for the self-check; `tuning` carries the odds and payouts.
  */
 export const rollDrop = (
   title: string,

@@ -7,9 +7,10 @@ import { syncStampsProgress, loadStampsProgressResult, loadCustomStampsResult, l
 import { getCurrentUser, onAuthStateChange } from "@/utils/auth";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { deletePhotoFromStorage } from "@/utils/photoUpload";
-import { loadProfileResult, createProfile, saveProfile, recordDrop, buySku, buyItem, redeemItem, type BuyItemResult, type Profile } from "@/utils/profile";
+import { loadProfileResult, createProfile, saveProfile, buySku, buyItem, redeemItem, type BuyItemResult, type Profile } from "@/utils/profile";
 import { loadCouple, type Couple } from "@/utils/couples";
 import { rollDrop, type Drop } from "@/utils/pokeItems";
+import { ITEM_LATER_NOTE, NO_ITEM_NOTE } from "@/utils/dropOffers";
 import {
   photoReason,
   loadCoinRewards,
@@ -40,7 +41,8 @@ import {
   subscribeOfflineQueue,
   currentStatus,
   awardCoinsOrQueue,
-  recordDropOrQueue,
+  claimDropOrQueue,
+  refreshDropOffers,
   opId,
   type OfflineStatus,
 } from "@/utils/offlineSync";
@@ -139,6 +141,9 @@ const saveItineraryToStorage = (itinerary: ItineraryItem[]): void => {
   }
 };
 
+/** What the reveal shows: an item, or a line saying why there is none. */
+export type ClaimedDrop = { drop: Drop | null; note: string | null };
+
 interface AdventureContextType {
   itineraryState: ItineraryItem[];
   setItineraryState: React.Dispatch<React.SetStateAction<ItineraryItem[]>>;
@@ -170,7 +175,7 @@ interface AdventureContextType {
   /** Patch the signed-in trainer's profile (team, photo, …). Resolves false if the write failed. */
   updateProfile: (patch: Partial<Omit<Profile, "userId" | "createdAt" | "items" | "coins" | "purchases">>) => Promise<boolean>;
   /** Roll and bank a checkpoint's item + coins. Idempotent per `source`. */
-  claimDrop: (source: string, title: string, index: number, isFinale: boolean) => Promise<Drop>;
+  claimDrop: (source: string, title: string, index: number, isFinale: boolean) => Promise<ClaimedDrop>;
   /** Buy a shop cosmetic. False means unaffordable or already owned — nothing charged. */
   purchase: (sku: string) => Promise<boolean>;
   /** Buy a Poké item off the shop shelf. False = short on coins, or already in the bag. */
@@ -1302,8 +1307,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
    * The promise itself is cached, not the result, so six checkpoints in one
    * journey share one request and two checkpoints opened at once don't race.
    * A tuning change made while she is mid-journey lands on her next page load;
-   * the odds are the only thing that would be stale, since `record_drop` reads
-   * the payouts itself and pays the new ones either way.
+   * the odds are the only thing that would be stale, since `claim_drop` reads
+   * both itself and pays the new ones either way.
    */
   const rewardsRef = useRef<Promise<Record<string, number> | null> | null>(null);
   // Each couple has its own amounts, so signing in as someone else or linking a
@@ -1318,41 +1323,52 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   /**
-   * Roll a checkpoint's drop, bank it, and hand it back for the reveal.
+   * Collect a checkpoint's drop and hand it back for the reveal.
    *
-   * Idempotent per `source`: an item already in the bag is returned as-is
-   * rather than re-rolled, so re-opening a reveal shows the same thing she got
-   * the first time. The database enforces the same rule independently — this
-   * check only saves a pointless round trip.
+   * The server picks the item and banks it (sql/server-drops/); this only says
+   * which stop. An item already in the bag is returned as it is, so re-opening
+   * a reveal shows the same thing she got the first time.
    *
-   * Signed out there is nowhere to bank it, so the drop is still rolled and
+   * On a weak signal it shows the item the server gave this phone ahead of
+   * time, and the queue banks it later.
+   *
+   * Signed out there is nowhere to bank it, so the drop is rolled here and
    * shown. The reveal is the point; the bookkeeping is what needs an account.
    */
   const claimDrop = useCallback(
-    async (source: string, title: string, index: number, isFinale: boolean): Promise<Drop> => {
+    async (source: string, title: string, index: number, isFinale: boolean): Promise<ClaimedDrop> => {
       const tuning = await dropTuning();
+      if (!user) return { drop: rollDrop(title, index, isFinale, Math.random, tuning), note: null };
+
+      const shown = (slug: string, rarity: Drop["rarity"]): ClaimedDrop => ({
+        drop: { slug, rarity, coins: tuning.coins[rarity] },
+        note: null,
+      });
       const existing = profile?.items.find((item) => item.source === source);
-      if (existing) {
-        return { slug: existing.slug, rarity: existing.rarity, coins: tuning.coins[existing.rarity] };
-      }
-      // Rolled on a weak signal and still waiting: show that roll, never a new one.
-      const queued = user
-        ? loadQueue(user.id).ops.find((op) => op.kind === "drop" && op.source === source)
-        : undefined;
+      if (existing) return shown(existing.slug, existing.rarity);
+      // Collected on a weak signal and still waiting: show the same thing again.
+      const queued = loadQueue(user.id).ops.find((op) => op.kind === "drop" && op.source === source);
       if (queued && queued.kind === "drop") {
-        const rarity = queued.rarity as Drop["rarity"];
-        return { slug: queued.slug, rarity, coins: tuning.coins[rarity] };
+        return queued.slug ? shown(queued.slug, queued.rarity as Drop["rarity"]) : { drop: null, note: ITEM_LATER_NOTE };
       }
 
-      const drop = rollDrop(title, index, isFinale, Math.random, tuning);
-      if (!user) return drop;
-
-      const banked = await recordDropOrQueue(user.id, source, drop.slug, drop.rarity);
-      if (banked) await refetchProfile(user.id);
-      return drop;
+      const outcome = await claimDropOrQueue(user.id, source);
+      if (outcome.status === "refused") return { drop: null, note: NO_ITEM_NOTE };
+      if (outcome.status === "waiting") {
+        return outcome.offer ? shown(outcome.offer.slug, outcome.offer.rarity) : { drop: null, note: ITEM_LATER_NOTE };
+      }
+      await refetchProfile(user.id);
+      return { drop: outcome.drop, note: null };
     },
     [user, profile, dropTuning, refetchProfile]
   );
+
+  // Ask ahead what each stop holds, whenever the journey changes, so a stop
+  // collected with no signal still has its item to show.
+  const journeyKeys = itineraryState === initialItinerary ? "" : itineraryState.map(activeCheckpointKey).join("\n");
+  useEffect(() => {
+    if (user && journeyKeys) void refreshDropOffers(user.id);
+  }, [user, journeyKeys]);
 
   const purchase = useCallback(
     async (sku: string): Promise<boolean> => {
@@ -1446,7 +1462,10 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     const refresh = () => setOfflineStatus(currentStatus(user.id));
     refresh();
     const unsubscribe = subscribeOfflineQueue(refresh);
-    const onOnline = () => void flushOffline();
+    const onOnline = () => {
+      void flushOffline();
+      void refreshDropOffers(user.id);
+    };
     const onVisible = () => {
       if (document.visibilityState === "visible") void flushOffline();
     };

@@ -27,7 +27,7 @@ export type LoadResult<T> = { ok: true; data: T } | { ok: false };
 // The helpers below make every query below match one of those shapes exactly
 // — drifting from them doesn't error, it just silently returns nothing.
 // Global tables (global_admin_settings, trainer_card_config,
-// wrapped_template_copy) and personal paths (profiles, record_drop, buy_sku,
+// wrapped_template_copy) and personal paths (profiles, claim_drop, buy_sku,
 // buy_item) are untouched — they stay keyed by user_id / are singleton rows.
 // ---------------------------------------------------------------------------
 

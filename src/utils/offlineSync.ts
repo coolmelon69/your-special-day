@@ -29,6 +29,7 @@ import {
   type RemoteStampRow,
   type SyncLabel,
 } from "./offlineQueue";
+import { parseOffers, settleClaim, type ClaimOutcome, type DropOffer } from "./dropOffers";
 
 const STORAGE_PREFIX = "ysd-offline-queue:";
 const CHANGED_EVENT = "ysd-offline-queue-changed";
@@ -201,13 +202,10 @@ const executors: Executors = {
 
   drop: async (op) => {
     if (!isSupabaseAvailable() || !supabase) return NO_SCOPE;
-    const { error, status } = await supabase.rpc("record_drop", {
-      p_source: op.source,
-      p_slug: op.slug,
-      p_rarity: op.rarity,
-    });
-    // false back from the server means "already banked": nothing left to do.
-    return error ? failure(error, status) : { ok: true };
+    const { data, error, status } = await supabase.rpc("claim_drop", { p_source: op.source });
+    if (error) return failure(error, status);
+    // An item back means it's in the bag, now or already. Nothing back is a no.
+    return data ? { ok: true } : failure({ message: "no drop at this stop" }, 400);
   },
 
   reward: async (op) => {
@@ -234,26 +232,43 @@ export const awardCoinsOrQueue = async (userId: string, reason: string): Promise
   return null;
 };
 
+// -------------------------------------------------------------- drops
+
+const offersKey = (userId: string) => `ysd-drop-offers:${userId}`;
+
 /**
- * Bank a rolled drop now if possible; queue it when the connection fails.
- * Resolves true when banked (or already banked), false when queued.
+ * Ask what each stop ahead holds, and keep it on this phone for when the
+ * signal goes. Best effort: with signal, the claim itself gives the answer.
  */
-export const recordDropOrQueue = async (
-  userId: string,
-  source: string,
-  slug: string,
-  rarity: string
-): Promise<boolean> => {
-  if (!isSupabaseAvailable() || !supabase) return true;
+export const refreshDropOffers = async (userId: string): Promise<void> => {
+  if (!isSupabaseAvailable() || !supabase) return;
   try {
-    const { error, status } = await supabase.rpc("record_drop", { p_source: source, p_slug: slug, p_rarity: rarity });
-    if (!error) return true;
-    if (status && status !== 408 && status !== 429 && status < 500) return true; // refused: as before
+    const { data, error } = await supabase.rpc("my_drop_offers");
+    if (!error) localStorage.setItem(offersKey(userId), JSON.stringify(parseOffers(data)));
   } catch {
-    // no answer: fall through and queue
+    // keep the list from last time
   }
-  queueOp(userId, { id: opId("drop", source), kind: "drop", source, slug, rarity, at: Date.now(), attempts: 0 });
-  return false;
+};
+
+const savedOffer = (userId: string, source: string): DropOffer | null => {
+  try {
+    return parseOffers(localStorage.getItem(offersKey(userId))).find((o) => o.source === source) ?? null;
+  } catch {
+    return null;
+  }
+};
+
+/** Collect a stop's drop now if possible; queue it when the connection fails. */
+export const claimDropOrQueue = async (userId: string, source: string): Promise<ClaimOutcome> => {
+  if (!isSupabaseAvailable() || !supabase) return { status: "refused" };
+  const reply = await Promise.resolve(supabase.rpc("claim_drop", { p_source: source })).catch(() => null);
+  const outcome = settleClaim(reply, savedOffer(userId, source));
+  if (outcome.status === "waiting") {
+    // The item is only kept to show it again. The server banks its own roll.
+    const { slug = "", rarity = "" } = outcome.offer ?? {};
+    queueOp(userId, { id: opId("drop", source), kind: "drop", source, slug, rarity, at: Date.now(), attempts: 0 });
+  }
+  return outcome;
 };
 
 // ---------------------------------------------------------------- flush

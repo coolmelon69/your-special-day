@@ -8,7 +8,7 @@
  * to give it. Everything here is importable by anything.
  *
  * Nothing in this file decides a payout. `coin_rewards` holds the real amounts;
- * `award_coins` and `record_drop` read them inside the transaction that pays —
+ * `award_coins` and `claim_drop` read them inside the transaction that pays —
  * see sql/2026-08-29-coin-rewards.sql and sql/2026-08-30-drop-tuning.sql.
  */
 
@@ -24,7 +24,7 @@ export const PAYABLE_KINDS: PayableKind[] = ["level", "photo", "stamp"];
 /**
  * Rows that tune the checkpoint drops rather than paying anyone.
  *
- * `drop_common` and `drop_rare` are read by `record_drop`; `rare_chance` is a
+ * `drop_common` and `drop_rare` are read by `claim_drop`; `rare_chance` is a
  * whole percent read by the client, because the roll happens there. They live
  * in `coin_rewards` alongside the payouts — same table, same RLS, same admin
  * card — and are kept out of `award_coins` by its allowlist.
@@ -39,7 +39,7 @@ export type RewardKey = PayableKind | SettingKey;
 export const REWARD_KEYS: RewardKey[] = [...PAYABLE_KINDS, ...SETTING_KEYS];
 
 /** Fallback values, matching the migrations' seeds. Used for display before the
- *  table has been read, and by `record_drop`'s coalesce on the other side.
+ *  table has been read, and by `claim_drop`'s coalesce on the other side.
  *  `economy.check.ts` fails if these drift from the seeds. */
 export const DEFAULT_REWARDS: Record<RewardKey, number> = {
   level: 10,
@@ -113,7 +113,7 @@ export const rareChanceFrom = (amounts: Record<string, number> | null): number =
 };
 
 /** The two drop payouts, shaped like `COINS_BY_RARITY`, from the same map.
- *  Display truth only — `record_drop` reads these rows itself when it pays. */
+ *  Display truth only — `claim_drop` reads these rows itself when it pays. */
 export const dropCoinsFrom = (
   amounts: Record<string, number> | null,
 ): { common: number; rare: number } => ({
