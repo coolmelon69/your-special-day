@@ -45,6 +45,12 @@ const cases: Array<[string, () => void]> = [
     const others = section("others");
     for (const s of OUTSIDE_SERVICES) assert.ok(others.includes(s.name), `${s.name} is missing`);
   }],
+  ["Google is described as fonts plus a Maps link you tap, not place photos", () => {
+    const google = section("others").split("\n").find((l) => l.startsWith("Google:")) ?? "";
+    assert.match(google, /fonts/);
+    assert.match(google, /Maps opens only when you tap/);
+    assert.doesNotMatch(google, /photos/);
+  }],
   ["every table the app reads or writes is accounted for", () => {
     const tables = new Set([...code.matchAll(/\.from\(\s*["'`]([a-z_]+)["'`]/g)].map((m) => m[1]));
     assert.ok(tables.size > 10, "the search for tables found too few");

@@ -529,11 +529,6 @@ const CASES: Record<string, CopyCase[]> = {
       before: "Sign in first — only signed-in accounts can change the lists.",
       after: "Sign in first. Only signed-in accounts can change the lists.",
     },
-    {
-      file: "src/utils/cafePlaces.ts",
-      before: "Google Places did not load — check the API key restrictions",
-      after: "Google Places did not load. Check the API key restrictions",
-    },
   ],
   "Memory book and Wrapped": [
     {
