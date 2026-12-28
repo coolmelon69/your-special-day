@@ -7,6 +7,7 @@ import { applyFilter, type FilterPreset, getAllFilters, getFilterName } from "@/
 import { applyFrame, type FramePreset, getAllFrames, getFrameName } from "@/utils/pixelFrames";
 import { createCanvasFromImage, canvasToDataURL } from "@/utils/photoProcessing";
 import { createLatestGate } from "@/utils/latestGate";
+import { useDialogLayer } from "@/hooks/useDialogLayer";
 import StickerPicker, { type StickerType, stickerComponents } from "./StickerPicker";
 import { Slider } from "@/components/ui/slider";
 import { useAdventure } from "@/contexts/AdventureContext";
@@ -171,6 +172,12 @@ const PhotoEditor = ({ photoSrc, checkpointId, onSave, onClose }: PhotoEditorPro
   /** True from Save until the save has finished; the editor can't close meanwhile. */
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  /** Escape is easy to hit by accident, so it only closes a photo nobody has worked on. */
+  const edited = selectedFilter !== "none" || selectedFrame !== "none" || stickers.length > 0 || caption !== "";
+  const panelRef = useDialogLayer(true, () => {
+    if (showStickerPicker) setShowStickerPicker(false);
+    else if (!isSaving && !edited) onClose();
+  });
   /** Bumped after each drawn preview so the sticker overlay re-measures. It
    *  used to hold a JPEG of the preview, encoded on every change and never shown. */
   const [previewVersion, setPreviewVersion] = useState(0);
@@ -679,7 +686,12 @@ const PhotoEditor = ({ photoSrc, checkpointId, onSave, onClose }: PhotoEditorPro
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm">
       <motion.div
-        className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto bg-surface border border-border shadow-[0_8px_30px_rgb(0,0,0,0.12)] p-2 rounded-xl"
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="photo-editor-title"
+        tabIndex={-1}
+        className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto overscroll-contain outline-none bg-surface border border-border shadow-[0_8px_30px_rgb(0,0,0,0.12)] p-2 rounded-xl"
         initial={{ scale: 0.8, y: 20 }}
         animate={{ scale: 1, y: 0 }}
       >
@@ -687,6 +699,7 @@ const PhotoEditor = ({ photoSrc, checkpointId, onSave, onClose }: PhotoEditorPro
           {/* Header */}
           <div className="flex items-center justify-between mb-4">
             <h3
+              id="photo-editor-title"
               className="font-serif text-xl md:text-2xl text-primary font-semibold"
               style={{
                 letterSpacing: "0.02em",

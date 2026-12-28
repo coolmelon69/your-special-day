@@ -19,6 +19,8 @@ const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const code = walk("src").filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".check.ts"));
 const sql = read("sql/server-drops/2026-12-28-server-drops.sql");
+/** my_drop_stops was replaced by this one, so this holds the list in use. */
+const stopsSql = read("sql/stop-order/2026-12-28-stop-order.sql");
 const offers = await import("./dropOffers.ts").catch(() => null);
 
 let failed = 0;
@@ -112,7 +114,7 @@ test("the reveal can be closed when there is no item to show", () => {
 test("the built-in stops in the database are the ones in the site", () => {
   const list = read("src/components/TimelineSection.tsx").match(/export const initialItinerary[\s\S]*?\n\];/)?.[0] ?? "";
   const site = [...list.matchAll(/time: "([^"]+)",\s*title: "([^"]+)"/g)].map((m) => `${m[1]}-${m[2]}`);
-  const db = [...sql.matchAll(/\(\d+(?:::bigint)?, '(\d+:\d\d [AP]M)', '([^']+)'\)/g)].map((m) => `${m[1]}-${m[2]}`);
+  const db = [...stopsSql.matchAll(/\(\d+(?:::bigint)?, '(\d+:\d\d [AP]M)', '([^']+)'\)/g)].map((m) => `${m[1]}-${m[2]}`);
   assert.equal(site.length, 6);
   assert.deepEqual(db, site);
   assert.equal(list.match(/location: \{/g)?.length, 6, "the database takes it that every built-in stop has a place");

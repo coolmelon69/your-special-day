@@ -58,7 +58,8 @@ export interface WrappedStats {
   isMock: boolean;
   stampsCollected: number;
   stampsTotal: number;
-  /** Epoch ms, or null when nothing is collected. */
+  /** Epoch ms, or null when nothing is collected. These two, the span and the
+   *  longest gap are the date day's (see dateDayStamps), not all time. */
   firstStampAt: number | null;
   lastStampAt: number | null;
   spanMinutes: number;

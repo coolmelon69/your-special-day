@@ -9,6 +9,7 @@ import { actionFor, loadSpicyRevealed, resolveAction, saveSpicyRevealed } from "
 import type { Team } from "@/utils/trainerCard";
 import ItemUsedFanfare from "./ItemUsedFanfare";
 import { cn } from "@/lib/utils";
+import { useDialogLayer } from "@/hooks/useDialogLayer";
 
 interface BagTabProps {
   items: OwnedItem[];
@@ -73,7 +74,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
    *  redeemed either (`redeem_item`, sql/2026-08-25-shop-visibility.sql), and a
    *  button that fails on tap is worse than one that says why beforehand. */
   const [liveShop, setLiveShop] = useState<ItemShopConfig | null>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useDialogLayer(openIndex !== null, () => setOpenIndex(null));
   /** The tile that opened the sheet, so closing hands focus back to where it
    *  came from instead of dropping it on the body. */
   const tileRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -123,19 +124,15 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
     };
   }, []);
 
-  // Lock the page behind the sheet, focus it on open — same contract as `MedalDetailOverlay`.
+  // A fresh sheet each time. Focus, Escape and the page behind are the dialog layer's.
   useEffect(() => {
     if (openIndex === null) return;
-    const previous = document.body.style.overflow;
     // Same mutable map either way — held in a local so the cleanup isn't reading
     // a ref that React may have swapped underneath it.
     const tiles = tileRefs.current;
-    document.body.style.overflow = "hidden";
-    dialogRef.current?.focus();
     setConfirming(null);
     setError(null);
     return () => {
-      document.body.style.overflow = previous;
       // Back to the tile she opened, if it's still in the bag — a redeemed one
       // isn't, and then the page keeps focus rather than chasing a ghost.
       const source = openedFrom.current;
@@ -150,15 +147,6 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
     const timer = window.setTimeout(() => setConfirming(null), CONFIRM_TIMEOUT_MS);
     return () => window.clearTimeout(timer);
   }, [confirming]);
-
-  useEffect(() => {
-    if (openIndex === null) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpenIndex(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [openIndex]);
 
   const toggleSpicy = () => {
     setSpicyRevealed((on) => {

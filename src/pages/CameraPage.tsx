@@ -21,6 +21,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { isVideoFrameReady, isBlankCapture } from '@/utils/cameraCapture';
+import { useDialogLayer } from '@/hooks/useDialogLayer';
 
 const CameraPage = () => {
   const { itineraryState, stopsStatus, upsertPhoto, user, queuePhotoUpload, flushOffline } = useAdventure();
@@ -39,6 +40,11 @@ const CameraPage = () => {
   const [showPromoteModal, setShowPromoteModal] = useState(false);
   const [selectedCheckpoint, setSelectedCheckpoint] = useState<string>('');
   const videoRef = useRef<HTMLVideoElement>(null);
+
+  const closePhoto = () => setSelectedPhoto(null);
+  const photoPanelRef = useDialogLayer(selectedPhoto !== null, closePhoto);
+  const closePromote = () => { setShowPromoteModal(false); setSelectedCheckpoint(''); };
+  const promotePanelRef = useDialogLayer(showPromoteModal, closePromote);
 
   useEffect(() => {
     fetchCount();
@@ -303,8 +309,15 @@ const CameraPage = () => {
 
       {showPromoteModal && (
         <div className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4">
-          <div className="bg-zinc-900 rounded-lg p-6 max-w-sm w-full border border-zinc-700">
-            <h3 className="text-lg font-bold mb-4">Choose Checkpoint</h3>
+          <div
+            ref={promotePanelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="promote-title"
+            tabIndex={-1}
+            className="bg-zinc-900 rounded-lg p-6 max-w-sm w-full border border-zinc-700 outline-none"
+          >
+            <h3 id="promote-title" className="text-lg font-bold mb-4">Choose Checkpoint</h3>
             <div className="max-h-60 overflow-y-auto mb-6 space-y-2">
               {stopsStatus !== 'ready' && <StopsNotReady className="py-6" />}
               {itineraryState.map((item) => (
@@ -324,7 +337,7 @@ const CameraPage = () => {
             </div>
             <div className="flex gap-3">
               <button
-                onClick={() => { setShowPromoteModal(false); setSelectedCheckpoint(''); }}
+                onClick={closePromote}
                 className="flex-1 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-white rounded-lg text-sm"
               >
                 Cancel
@@ -343,12 +356,17 @@ const CameraPage = () => {
 
       {selectedPhoto && (
         <div
-          className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4"
-          onClick={() => setSelectedPhoto(null)}
+          ref={photoPanelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Photo from your camera roll"
+          tabIndex={-1}
+          className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4 outline-none"
+          onClick={closePhoto}
         >
           <div className="absolute top-4 left-4">
             <button
-              onClick={(e) => { e.stopPropagation(); setSelectedPhoto(null); }}
+              onClick={(e) => { e.stopPropagation(); closePhoto(); }}
               className="flex items-center gap-2 px-3 py-2 bg-zinc-800/80 text-white rounded-lg text-sm"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -366,7 +384,7 @@ const CameraPage = () => {
             {/* Closes the photo and goes back to the roll. It used to leave the
                 camera page for home. */}
             <button
-              onClick={(e) => { e.stopPropagation(); setSelectedPhoto(null); }}
+              onClick={(e) => { e.stopPropagation(); closePhoto(); }}
               aria-label="Close photo"
               className="grid h-11 w-11 place-items-center text-white/70 hover:text-white"
             >

@@ -19,6 +19,7 @@ import { Link } from "react-router-dom";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { checkpointKey } from "@/utils/memoryBookGenerator";
 import { cn } from "@/lib/utils";
+import { galleryView, type GalleryView } from "@/utils/galleryView";
 
 type Leaf = {
   id: string;
@@ -90,6 +91,37 @@ const sampleLeaves: Leaf[] = [
     developed: true,
   },
 ];
+
+/** What the page says for each view: the line by the title, the line on the lab
+    envelope, and what the board says when there are no prints to put on it. */
+const words: Record<GalleryView, { aside: string; envelope: string; board?: string; hint?: string }> = {
+  sample: {
+    aside: "a sample page, until you sign in and paste your own in.",
+    envelope: "there's room on the next page.",
+  },
+  own: {
+    aside: "all shot on the disposable, then developed and pasted in.",
+    envelope: "there's room on the next page.",
+  },
+  empty: {
+    aside: "your page, ready for its first print.",
+    envelope: "the roll is still empty.",
+    board: "nothing pasted in yet.",
+    hint: "Shoot a frame at any stop and it lands on this page.",
+  },
+  loading: {
+    aside: "getting your prints out.",
+    envelope: "your prints are on the way.",
+    board: "one moment.",
+    hint: "This takes a little longer on a weak signal.",
+  },
+  failed: {
+    aside: "your prints didn't load this time.",
+    envelope: "try again when the signal is better.",
+    board: "we couldn't load your prints.",
+    hint: "Reload the page to try again.",
+  },
+};
 
 /* Paste-up slots. Not random — a fixed, deliberate rhythm that repeats down
    the leaf, so a long roll still reads as one hand laying prints out. */
@@ -286,16 +318,18 @@ const Print = ({
 };
 
 const GallerySection = () => {
-  const { photos, user, itineraryState } = useAdventure();
+  const { photos, photosState, user, itineraryState } = useAdventure();
   const prefersReduced = useReducedMotion();
   const still = !!prefersReduced;
   const [flipped, setFlipped] = useState<string | null>(null);
 
-  const isSample = !user || photos.length === 0;
+  const view = galleryView(!!user, photos.length, photosState);
+  const says = words[view];
 
   const leaves: Leaf[] =
-    user && photos.length > 0
-      ? photos.map((photo) => {
+    view === "sample"
+      ? sampleLeaves
+      : photos.map((photo) => {
           // Photos are filed under `time-title`, not the bare title.
           const stop = itineraryState.find((item) => checkpointKey(item) === photo.checkpointId);
           return {
@@ -307,10 +341,11 @@ const GallerySection = () => {
             taken: photo.timestamp,
             developed: photo.isDeveloped !== false,
           };
-        })
-      : sampleLeaves;
+        });
 
-  const showLeaves = !(user && photos.length === 0);
+  const showLeaves = view === "sample" || view === "own";
+  /* Numbers only once they're known. */
+  const showCounts = showLeaves || view === "empty";
   const developedCount = leaves.filter((leaf) => leaf.developed).length;
   const stopCount = new Set(leaves.map((leaf) => leaf.place).filter(Boolean)).size;
 
@@ -327,7 +362,7 @@ const GallerySection = () => {
         >
           <div>
             <span className="album-label -rotate-1">
-              {isSample ? "Sample roll" : "Roll 01"} · The Us Gallery
+              {view === "sample" ? "Sample roll" : "Roll 01"} · The Us Gallery
             </span>
             <h2 className="album-display mt-7 text-[clamp(2rem,7.2vw,3.6rem)]">
               Everything
@@ -335,9 +370,7 @@ const GallerySection = () => {
               we kept
             </h2>
             <p className="album-hand mt-6 max-w-[30ch] text-lg sm:text-xl" style={{ rotate: "-0.8deg" }}>
-              {isSample
-                ? "a sample page, until you sign in and paste your own in."
-                : "all shot on the disposable, then developed and pasted in."}
+              {says.aside}
             </p>
           </div>
 
@@ -345,13 +378,15 @@ const GallerySection = () => {
             {showLeaves && (
               <span className="album-label album-label--kraft rotate-1">Turn a print over</span>
             )}
-            <p
-              className="font-label mt-5 text-[0.625rem] uppercase leading-[2] tracking-[0.14em]"
-              style={{ color: "hsl(var(--ink-soft))" }}
-            >
-              {leaves.length} frames · {developedCount} developed
-              {stopCount > 0 && ` · ${stopCount} stops`}
-            </p>
+            {showCounts && (
+              <p
+                className="font-label mt-5 text-[0.625rem] uppercase leading-[2] tracking-[0.14em]"
+                style={{ color: "hsl(var(--ink-soft))" }}
+              >
+                {leaves.length} frames · {developedCount} developed
+                {stopCount > 0 && ` · ${stopCount} stops`}
+              </p>
+            )}
           </div>
         </motion.div>
 
@@ -385,7 +420,7 @@ const GallerySection = () => {
               ))}
             </div>
           ) : (
-            /* signed in, nothing pasted in yet — the corners are already waiting */
+            /* signed in, no prints to show — the corners are already waiting */
             <div className="mx-auto max-w-[34rem] py-6 text-center">
               <div className="flex items-end justify-center gap-5">
                 {[0, 1, 2].map((i) => (
@@ -402,20 +437,22 @@ const GallerySection = () => {
                 ))}
               </div>
               <p className="album-hand mt-10 text-xl sm:text-2xl" style={{ rotate: "-1deg" }}>
-                nothing pasted in yet.
+                {says.board}
               </p>
               <p
                 className="font-label mx-auto mt-5 max-w-[38ch] text-[0.625rem] uppercase leading-[2.1] tracking-[0.12em]"
                 style={{ color: "hsl(var(--ink-soft))" }}
               >
-                Shoot a frame at any stop and it lands on this page.
+                {says.hint}
               </p>
-              <Link
-                to="/camera"
-                className="album-label mt-8 transition-transform duration-200 hover:-translate-y-px"
-              >
-                Load the camera
-              </Link>
+              {view === "empty" && (
+                <Link
+                  to="/camera"
+                  className="album-label mt-8 transition-transform duration-200 hover:-translate-y-px"
+                >
+                  Load the camera
+                </Link>
+              )}
             </div>
           )}
         </motion.div>
@@ -435,12 +472,14 @@ const GallerySection = () => {
             >
               Photo finishing · Order 01
             </span>
-            <span
-              className="font-label text-[0.625rem] uppercase tracking-[0.14em]"
-              style={{ color: "hsl(var(--kraft-ink) / 0.7)" }}
-            >
-              {leaves.length} exp · {developedCount} printed
-            </span>
+            {showCounts && (
+              <span
+                className="font-label text-[0.625rem] uppercase tracking-[0.14em]"
+                style={{ color: "hsl(var(--kraft-ink) / 0.7)" }}
+              >
+                {leaves.length} exp · {developedCount} printed
+              </span>
+            )}
           </div>
 
           <div
@@ -454,7 +493,7 @@ const GallerySection = () => {
 
           <div className="flex flex-wrap items-end justify-between gap-6">
             <p className="album-hand max-w-[24ch] text-xl" style={{ color: "hsl(var(--kraft-ink))" }}>
-              {showLeaves ? "there's room on the next page." : "the roll is still empty."}
+              {says.envelope}
             </p>
             <Link
               to="/camera"

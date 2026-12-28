@@ -495,7 +495,7 @@ export const loadCouponAchievements = async (): Promise<{
     const { data, error } = await applyScope(
       supabase.from("coupon_achievements").select("*"),
       scope
-    ).single();
+    ).maybeSingle();
 
     if (error) {
       if (error.code === "PGRST116") {
@@ -1149,7 +1149,7 @@ export const loadAdminSettings = async (): Promise<AdminSettings | null> => {
     const { data, error } = await applyScope(
       supabase.from("admin_settings").select("*"),
       scope
-    ).single();
+    ).maybeSingle();
 
     if (error) {
       if (error.code === "PGRST116") {

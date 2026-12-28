@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Mail, Lock, UserPlus, LogIn, KeyRound } from "lucide-react";
 import { signUp, signIn, resetPassword, type SignUpResult, type SignInResult } from "@/utils/auth";
 import { signUpStep } from "@/utils/signUpStep";
+import { useDialogLayer } from "@/hooks/useDialogLayer";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -21,6 +22,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   /** Registered, and now waiting for them to confirm by email: no form to fill in. */
   const awaitingEmail = activeTab === "register" && successMessage !== null;
+  const panelRef = useDialogLayer(isOpen, onClose);
 
   const handleTabChange = (tab: "login" | "register" | "forgot-password") => {
     setActiveTab(tab);
@@ -189,7 +191,12 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
 
         {/* Modal - Centered using flex container */}
         <motion.div
-          className="relative w-full max-w-md max-h-[90vh] overflow-y-auto bg-card border border-border rounded-2xl p-6 md:p-7 z-10 mx-auto shadow-romantic"
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="auth-title"
+          tabIndex={-1}
+          className="relative w-full max-w-md max-h-[90vh] overflow-y-auto overscroll-contain bg-card border border-border rounded-2xl p-6 md:p-7 z-10 mx-auto shadow-romantic outline-none"
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           exit={{ scale: 0.8, opacity: 0 }}
@@ -198,6 +205,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
           {/* Close button */}
           <button
             onClick={onClose}
+            aria-label="Close"
             className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground hover:border-foreground transition-colors"
           >
             <X className="w-4 h-4" />
@@ -214,7 +222,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
                 <KeyRound className="w-5 h-5" />
               )}
             </div>
-            <h2 className="font-serif text-2xl md:text-3xl font-bold text-foreground mb-1.5">
+            <h2 id="auth-title" className="font-serif text-2xl md:text-3xl font-bold text-foreground mb-1.5">
               {activeTab === "login" ? "Welcome back" : activeTab === "register" ? (awaitingEmail ? "One more step" : "Create account") : "Reset password"}
             </h2>
             <p className="text-sm text-muted-foreground">

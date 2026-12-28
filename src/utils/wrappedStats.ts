@@ -9,6 +9,7 @@ import type {
 } from "../types/wrapped.ts";
 import { MOCK_STATS } from "../components/wrapped/copy.ts";
 import { activeCheckpointKey } from "./activePlan.ts";
+import { LATE_NIGHT_ENDS_HOUR } from "./stopTime.ts";
 
 const EARTH_RADIUS_KM = 6371;
 const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
@@ -36,6 +37,29 @@ export const collectedStamps = (items: StampLike[]): StampLike[] =>
   items
     .filter((item) => Boolean(item.checkedAt))
     .sort((a, b) => Date.parse(a.checkedAt as string) - Date.parse(b.checkedAt as string));
+
+/** The date a check-in belongs to. Past midnight is still the night before. */
+const dateOf = (stamp: StampLike): string => {
+  const at = new Date(stamp.checkedAt as string);
+  at.setHours(at.getHours() - LATE_NIGHT_ENDS_HOUR);
+  return at.toDateString();
+};
+
+/**
+ * The stamps of the date itself: the day with the most of them, or the later
+ * day when two are level. Stamps can be months apart, and the hours in between
+ * weren't spent out together. Expects them oldest first.
+ */
+export const dateDayStamps = (collected: StampLike[]): StampLike[] => {
+  const days = new Map<string, StampLike[]>();
+  for (const stamp of collected) {
+    const day = dateOf(stamp);
+    days.set(day, [...(days.get(day) ?? []), stamp]);
+  }
+  let best: StampLike[] = [];
+  for (const day of days.values()) if (day.length >= best.length) best = day;
+  return best;
+};
 
 /** Total distance along an ordered path. */
 export const routeDistanceKm = (coords: Coord[]): number => {
@@ -175,6 +199,10 @@ export const formatDuration = (minutes: number): string => {
   return `${hours}h ${rest}m`;
 };
 
+/** How long the date was, for "You were out for ...". */
+export const timeOutWords = (minutes: number): string =>
+  minutes < 1 ? "less than a minute" : formatDuration(minutes);
+
 /**
  * Everything the slides display, from the raw context data.
  *
@@ -198,8 +226,10 @@ export const computeWrappedStats = (
     .filter((l): l is NonNullable<typeof l> => Boolean(l))
     .map(({ latitude, longitude }) => ({ latitude, longitude }));
 
-  const firstStampAt = Date.parse(collected[0].checkedAt as string);
-  const lastStampAt = Date.parse(collected[collected.length - 1].checkedAt as string);
+  // The hours are one day's. Everything else counts every stamp.
+  const day = dateDayStamps(collected);
+  const firstStampAt = Date.parse(day[0].checkedAt as string);
+  const lastStampAt = Date.parse(day[day.length - 1].checkedAt as string);
 
   const stickersPlaced = photos.reduce((sum, p) => sum + (p.stickers?.length ?? 0), 0);
 
@@ -215,7 +245,7 @@ export const computeWrappedStats = (
     firstStampAt,
     lastStampAt,
     spanMinutes: Math.round((lastStampAt - firstStampAt) / 60000),
-    longestGapMinutes: longestGapMinutes(collected),
+    longestGapMinutes: longestGapMinutes(day),
     distanceKm: routeDistanceKm(route),
     route,
     photosTaken: photos.length,

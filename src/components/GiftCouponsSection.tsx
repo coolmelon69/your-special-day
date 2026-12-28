@@ -16,6 +16,7 @@ import {
   type AchievementData as AchievementDataType,
 } from "@/utils/supabaseSync";
 import { redeemCoupon, convertCouponId, redeemStopMessage } from "@/utils/redeemCoupon";
+import { shownBadges } from "@/utils/couponBadges";
 
 export interface Coupon {
   id: number;
@@ -380,6 +381,11 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
   const issued = coupons.length;
   const spent = coupons.filter((c) => redeemedCoupons.includes(c.id)).length;
   const unspent = issued - spent;
+  const badges = shownBadges(
+    achievementData.achievementsUnlocked,
+    coupons.map((c) => c.id),
+    redeemedCoupons,
+  );
   const selectedSerial = selectedCoupon
     ? coupons.findIndex((c) => c.id === selectedCoupon.id) + 1
     : undefined;
@@ -434,8 +440,8 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
                     ...achievement,
                     unlockedAt: achievementData.achievementTimestamps?.[achievement.id],
                   }}
-                  isUnlocked={achievementData.achievementsUnlocked.includes(achievement.id)}
-                  isNewlyUnlocked={newlyUnlockedAchievements.includes(achievement.id)}
+                  isUnlocked={badges.includes(achievement.id)}
+                  isNewlyUnlocked={badges.includes(achievement.id) && newlyUnlockedAchievements.includes(achievement.id)}
                   tilt={SEAL_TILTS[i % SEAL_TILTS.length]}
                 />
               ))}

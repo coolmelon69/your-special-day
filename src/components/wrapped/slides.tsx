@@ -1,6 +1,6 @@
 import { Camera, Clock, Heart, Sparkles, Sticker, Star, Trophy } from "lucide-react";
 import { DisplayHeading, EditorialFigure, Eyebrow, Pill, StatBlock } from "@/components/editorial";
-import { formatClock, formatDuration } from "@/utils/wrappedStats";
+import { formatClock, formatDuration, timeOutWords } from "@/utils/wrappedStats";
 import type { WrappedStats } from "@/types/wrapped";
 import type { CustomWrappedSlide, WrappedSlideIcon, WrappedTemplateCopy } from "@/types/admin";
 import { applyHeadingTokens, applyTokens } from "@/utils/wrappedTemplate";
@@ -62,7 +62,7 @@ export const NumbersSlide = ({ stats, copy }: SlideProps) => (
 
 export const TimeSlide = ({ stats, copy }: SlideProps) => {
   const heading = applyHeadingTokens(copy.time.heading, {
-    duration: formatDuration(stats.spanMinutes),
+    duration: timeOutWords(stats.spanMinutes),
   });
   const firstStampText = applyTokens(copy.time.firstStampLabel, {
     time: stats.firstStampAt !== null ? formatClock(stats.firstStampAt) : "—",
