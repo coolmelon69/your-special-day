@@ -4,14 +4,14 @@ import { toast } from "sonner";
 import { useAdminTools } from "@/components/admin/kit/AdminProvider";
 import EditPanel from "@/components/admin/kit/EditPanel";
 import ItemList, { type ListItem } from "@/components/admin/kit/ItemList";
-import { Field, GroupLabel, SaveBar, SectionHead, SettingRow } from "@/components/admin/kit/Parts";
+import { BigSwitch, Field, GroupLabel, SaveBar, SectionHead, SettingRow } from "@/components/admin/kit/Parts";
 import { inputCls, labelCls, numCls, quietBtn, sheetCls } from "@/components/admin/kit/styles";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { useAllCafePlaces, useCafeCategories } from "@/hooks/useCafes";
 import { cn } from "@/lib/utils";
 import { sameDraft } from "@/utils/adminItems";
 import { computeAchievements } from "@/utils/cafeAchievements";
-import { syncTrainerCardConfig } from "@/utils/supabaseSync";
+import { saveCoupleSettings } from "@/utils/supabaseSync";
 import {
   DEFAULT_TRAINER_CONFIG,
   TIER_COLORS,
@@ -35,13 +35,14 @@ const WEIGHT_FIELDS: { key: keyof Weights; label: string; hint: string }[] = [
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const colours = (tier: Pick<LevelTier, "color">) => TIER_COLOR_CLASSES[tier.color] ?? TIER_COLOR_CLASSES.rose;
 
-/** Admin, Trainer ranks: what earns XP and where each rank starts. Whole site. */
+/** Admin, Trainer ranks: the couple's own trainer card switch, what earns XP and where each rank starts. */
 const TrainerLevelsManager = () => {
-  const { trainerConfig, setTrainerConfig, itineraryState, profile } = useAdventure();
+  const { trainerConfig, trainerConfigReady, setTrainerConfig, trainerCardEnabled, setTrainerCardEnabled, itineraryState, profile } = useAdventure();
   const { ask, leave } = useAdminTools();
   /** Null until a number is typed, so a config that arrives late is adopted. */
   const [typed, setTyped] = useState<Weights | null>(null);
   const [saving, setSaving] = useState(false);
+  const [switching, setSwitching] = useState(false);
   /** The rank on the panel, by its place on the ladder. */
   const [openRank, setOpenRank] = useState<number | null>(null);
   const [rank, setRank] = useState<LevelTier | null>(null);
@@ -76,10 +77,15 @@ const TrainerLevelsManager = () => {
       toast.error(problem);
       return false;
     }
+    // Saving now would put the standard ranks over their own.
+    if (!trainerConfigReady) {
+      toast.error("Your ranks haven't loaded yet. Reload the page and try again.");
+      return false;
+    }
     setSaving(true);
     try {
-      if (!(await syncTrainerCardConfig(next))) {
-        toast.error("Couldn't save to the cloud. Check that sql/2026-08-07-trainer-card-config.sql has been run in Supabase.");
+      if (!(await saveCoupleSettings({ trainerConfig: next }))) {
+        toast.error("Couldn't save the ranks. Please try again.");
         return false;
       }
       setTrainerConfig(next);
@@ -92,6 +98,17 @@ const TrainerLevelsManager = () => {
     } finally {
       setSaving(false);
     }
+  };
+
+  /** Flip now, put it back if the save is refused. */
+  const flipCard = async (next: boolean) => {
+    setSwitching(true);
+    setTrainerCardEnabled(next);
+    if (!(await saveCoupleSettings({ trainerCardEnabled: next }))) {
+      setTrainerCardEnabled(!next);
+      toast.error("Couldn't save that. Please try again.");
+    }
+    setSwitching(false);
   };
 
   const showRank = (index: number | null, from = tiers) => {
@@ -126,7 +143,13 @@ const TrainerLevelsManager = () => {
 
   return (
     <div>
-      <SectionHead title="Trainer ranks" sub="What earns XP and where each rank starts, for everyone on the site." />
+      <SectionHead title="Trainer ranks" sub="What earns XP and where each rank starts, for the two of you." />
+
+      <div className={cn(sheetCls, "mt-5")}>
+        <SettingRow title="Trainer card" note="Your Profile page, with a card for each of you. Off hides it from you both." htmlFor="trainer-card">
+          <BigSwitch id="trainer-card" checked={trainerCardEnabled} disabled={switching} onCheckedChange={(next) => void flipCard(next)} />
+        </SettingRow>
+      </div>
 
       <GroupLabel>XP for each</GroupLabel>
       <div className={sheetCls}>

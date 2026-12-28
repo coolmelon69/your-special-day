@@ -17,10 +17,11 @@ import {
   updateCustomCoupon,
   deleteCustomCoupon,
   getAdminSettings,
+  loadHiddenDefaults,
   updateAdminSettings,
   saveCustomCouponsToIndexedDB,
 } from "@/utils/adminStorage";
-import { loadCustomCouponsResult, loadGlobalAdminSettings } from "@/utils/supabaseSync";
+import { loadCustomCouponsResult } from "@/utils/supabaseSync";
 import { getCurrentUser } from "@/utils/auth";
 import { resetCoupon, resetAllCoupons, convertCouponId } from "@/utils/redeemCoupon";
 import { duplicateCouponDraft, insertAfter } from "@/utils/duplicateAdminItems";
@@ -189,27 +190,14 @@ const CouponsManager = () => {
             setCoupons(couponsResult.data);
           }
           
-          // Also refresh global visibility settings in background
-          // Global settings apply to all users, not per-user
-          const globalSettings = await loadGlobalAdminSettings();
-          if (globalSettings) {
-            setDisabledDefaultCoupons(globalSettings.disabledDefaultCoupons || []);
+          // Also refresh what this couple hides
+          const saved = await loadHiddenDefaults();
+          if (saved) {
+            setDisabledDefaultCoupons(saved.disabledDefaultCoupons || []);
           }
         } catch (syncError) {
           // Silently fail - we already have local data displayed
           console.warn("Background sync failed (using local data):", syncError);
-        }
-      } else {
-        // Even if user is not logged in, try to load global settings
-        // (they're public and don't require auth)
-        try {
-          const globalSettings = await loadGlobalAdminSettings();
-          if (globalSettings) {
-            setDisabledDefaultCoupons(globalSettings.disabledDefaultCoupons || []);
-          }
-        } catch (syncError) {
-          // Silently fail - we already have local data displayed
-          console.warn("Background sync of global settings failed (using local data):", syncError);
         }
       }
     } catch (error) {
@@ -219,7 +207,7 @@ const CouponsManager = () => {
   };
 
   /* One switch, two stores. A default coupon has no row of its own, so its
-     hidden state lives in the shared `disabledDefaultCoupons` list; a custom one
+     hidden state lives in the couple's `disabledDefaultCoupons` list; a custom one
      carries `hidden` on the row itself. The row component doesn't need to know
      which — it hands back the item and gets the right write. */
   const handleToggleVisibility = async (item: CouponListItem): Promise<boolean> => {
@@ -252,25 +240,23 @@ const CouponsManager = () => {
       // Update local state immediately for responsive UI
       setDisabledDefaultCoupons(newDisabled);
       
-      // Save to IndexedDB and sync to Supabase global table
+      // Save on this device and to the couple's own row
       await updateAdminSettings({ disabledDefaultCoupons: newDisabled });
       
-      // Reload global settings from Supabase to get the authoritative state
+      // Read it back from the database, which has the last word
       // This ensures we have the latest from the database, not just local cache
       try {
-        const globalSettings = await loadGlobalAdminSettings();
-        if (globalSettings) {
-          const live = globalSettings.disabledDefaultCoupons || [];
+        const saved = await loadHiddenDefaults();
+        if (saved) {
+          const live = saved.disabledDefaultCoupons || [];
           setDisabledDefaultCoupons(live);
-          // This list is shared by the whole site, so the server turns down
-          // anyone but the site owner without raising an error.
           if (live.includes(couponId) !== newDisabled.includes(couponId)) {
-            toast.error("Only the site owner can hide the built-in coupons.");
+            toast.error("Couldn't change that. Please try again.");
             return false;
           }
         }
       } catch (verifyError) {
-        console.warn("Could not reload global settings after update:", verifyError);
+        console.warn("Could not reload the hidden coupons after the change:", verifyError);
         // Keep the local state we set
       }
       return true;
@@ -279,9 +265,9 @@ const CouponsManager = () => {
       toast.error("Couldn't change that. Please try again.");
       // Reload settings on error to restore correct state
       try {
-        const globalSettings = await loadGlobalAdminSettings();
-        if (globalSettings) {
-          setDisabledDefaultCoupons(globalSettings.disabledDefaultCoupons || []);
+        const saved = await loadHiddenDefaults();
+        if (saved) {
+          setDisabledDefaultCoupons(saved.disabledDefaultCoupons || []);
         } else {
           const settings = await getAdminSettings();
           setDisabledDefaultCoupons(settings.disabledDefaultCoupons || []);

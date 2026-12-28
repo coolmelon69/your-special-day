@@ -87,6 +87,25 @@ const cases: Array<[string, () => Promise<void> | void]> = [
     );
   }],
 
+  ["level coins wait for the couple's own ranks, so nobody is paid by the standard ones", () => {
+    assert.match(code("src/pages/TrainerCardPage.tsx"), /if \(!user \|\| !trainerConfigReady \|\| stats\.levelNumber < 2\) return;/);
+    assert.match(code("src/contexts/AdventureContext.tsx"), /setTrainerConfigReady\(couple\.ok\)/);
+  }],
+
+  ["ranks that haven't loaded can't be saved over with the standard ones", () => {
+    for (const f of ["StampsManager", "TrainerLevelsManager"]) assert.match(code(`src/components/admin/${f}.tsx`), /if \(!trainerConfigReady\)/, f);
+  }],
+  ["saving a stop leaves the ranks alone unless its XP changed", async () => {
+    const { withStampXp } = await import("./coupleSettings.ts");
+    const config = { ...DEFAULT_TRAINER_CONFIG, stampXp: { pier: 2 } };
+    assert.equal(withStampXp(config, "pier", 2), config);
+    assert.equal(withStampXp(config, "beach", null), config);
+    assert.deepEqual(withStampXp(config, "pier", null).stampXp, {});
+    assert.deepEqual(withStampXp(config, "beach", 0).stampXp, { pier: 2, beach: 0 });
+    assert.deepEqual(withStampXp(config, "beach", 2, "pier").stampXp, { beach: 2 });
+    assert.deepEqual(config.stampXp, { pier: 2 });
+  }],
+
   ["the site lock has a page of its own, outside the couple's admin panel", () => {
     assert.ok(existsSync("src/pages/SiteLockPage.tsx"));
     assert.ok(!existsSync("src/components/admin/SiteSettings.tsx"));

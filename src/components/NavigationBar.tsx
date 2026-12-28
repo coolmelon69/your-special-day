@@ -6,6 +6,7 @@ import {
   BookOpen,
   BookHeart,
   Shield,
+  Lock,
   LogIn,
   LogOut,
   User,
@@ -28,7 +29,7 @@ import { isAuthenticated, isSiteUnlocked } from "@/utils/adminAuth";
 import { hasSiteAccess } from "@/utils/siteAccess";
 import AuthModal from "./AuthModal";
 import { getCurrentUser, signOut, onAuthStateChange } from "@/utils/auth";
-import { isPairOwner, loadCouple } from "@/utils/couples";
+import { isPairOwner, isSiteOwner, loadCouple } from "@/utils/couples";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { useShopOpen } from "@/hooks/useShopOpen";
 import { useDiaryUnread } from "@/hooks/useDiary";
@@ -143,6 +144,17 @@ const NavigationBar = () => {
     };
   }, [user]);
 
+  // Site owners get the site lock too, whether or not they're in a couple.
+  const [siteOwner, setSiteOwner] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    setSiteOwner(false);
+    if (user) void isSiteOwner().then((yes) => !cancelled && setSiteOwner(yes));
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
@@ -245,6 +257,12 @@ const NavigationBar = () => {
                     <DropdownMenuItem onSelect={() => navigate("/admin")}>
                       <Shield className="mr-2 h-4 w-4" />
                       Admin
+                    </DropdownMenuItem>
+                  )}
+                  {siteOwner && (
+                    <DropdownMenuItem onSelect={() => navigate("/site-lock")}>
+                      <Lock className="mr-2 h-4 w-4" />
+                      Site lock
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuItem

@@ -32,6 +32,7 @@ import OurShopPage from "./pages/OurShopPage";
 import PrintGiftsPage from "./pages/PrintGiftsPage";
 import PrivacyPage from "./pages/PrivacyPage";
 import DeleteAccountPage from "./pages/DeleteAccountPage";
+import SiteLockPage from "./pages/SiteLockPage";
 import { isSiteUnlocked } from "@/utils/adminAuth";
 import { isAlwaysOpenPath, siteGateView } from "@/utils/siteAccess";
 import { useDayReminders } from "@/hooks/useDayReminders";
@@ -163,10 +164,11 @@ const SiteGate = () => {
   );
 };
 
-// The privacy policy and account deletion sit outside the gate and outside
-// AdventureProvider: a stranger has to be able to read the policy before
+// The privacy policy, account deletion and the site lock's own page sit outside
+// the gate and outside AdventureProvider: a stranger has to be able to read the policy before
 // signing up, someone who never finished their trainer card still has to be
 // able to leave, and nothing should be syncing while an account is deleted.
+// The lock's page must not be swapped for the password screen it turns on.
 const SiteOrOpenPage = () => {
   const { pathname } = useLocation();
   if (!isAlwaysOpenPath(pathname)) return <SiteGate />;
@@ -175,6 +177,7 @@ const SiteOrOpenPage = () => {
       <Routes>
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/delete-account" element={<DeleteAccountPage />} />
+        <Route path="/site-lock" element={<SiteLockPage />} />
       </Routes>
     </ErrorBoundary>
   );
