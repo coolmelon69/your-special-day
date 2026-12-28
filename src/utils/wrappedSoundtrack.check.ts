@@ -20,13 +20,18 @@ const {
   soundtrackFromCopy,
   copyWithSoundtrack,
   resetCopyKeepingSoundtrack,
+  customSoundtrackPath,
+  soundtrackChoiceFromCopy,
+  copyWithSoundtrackChoice,
+  formatTrackDuration,
+  FALLBACK_SOUNDTRACK_SRC,
 } = soundtrack;
 
 // --- Catalog ---------------------------------------------------------------
 assert.equal(DEFAULT_SOUNDTRACK_ID, "beside_you");
 assert.deepEqual(
   WRAPPED_SOUNDTRACKS.map((track) => track.id),
-  ["beside_you", "glue", "none"],
+  ["beside_you", "glue", "none", "custom"],
 );
 assert.equal(WRAPPED_SOUNDTRACKS[0].title, "Beside you");
 assert.equal(WRAPPED_SOUNDTRACKS[0].duration, "2:47");
@@ -37,11 +42,15 @@ assert.equal(WRAPPED_SOUNDTRACKS[1].duration, "2:15");
 assert.equal(WRAPPED_SOUNDTRACKS[1].src, "/music/glue.mp3");
 assert.equal(WRAPPED_SOUNDTRACKS[2].title, "No music");
 assert.equal(WRAPPED_SOUNDTRACKS[2].src, undefined);
+assert.equal(WRAPPED_SOUNDTRACKS[3].title, "Your own song");
+assert.equal(WRAPPED_SOUNDTRACKS[3].src, undefined);
+assert.equal(FALLBACK_SOUNDTRACK_SRC, "/music/beside_you.mp3");
 
 // --- Resolution, default fallback, silent mode, unknown/corrupt ids --------
 assert.equal(resolveSoundtrackId("beside_you"), "beside_you");
 assert.equal(resolveSoundtrackId("glue"), "glue");
 assert.equal(resolveSoundtrackId("none"), "none");
+assert.equal(resolveSoundtrackId("custom"), "custom");
 assert.equal(resolveSoundtrackId(undefined), "beside_you");
 assert.equal(resolveSoundtrackId(null), "beside_you");
 assert.equal(resolveSoundtrackId(""), "beside_you");
@@ -61,6 +70,26 @@ assert.equal(soundtrackFromCopy({}), "beside_you");
 assert.equal(soundtrackFromCopy({ soundtrack: "glue" }), "glue");
 assert.equal(soundtrackFromCopy({ soundtrack: "none" }), "none");
 assert.equal(soundtrackFromCopy({ soundtrack: "corrupt" }), "beside_you");
+assert.equal(soundtrackFromCopy({ soundtrack: "custom" }), "custom");
+
+assert.equal(customSoundtrackPath({ soundtrack: "custom", soundtrackPath: "owner-1/song.mp3" }), "owner-1/song.mp3");
+assert.equal(customSoundtrackPath({ soundtrack: "custom" }), null);
+assert.equal(customSoundtrackPath({ soundtrack: "glue", soundtrackPath: "owner-1/song.mp3" }), null);
+assert.equal(customSoundtrackPath({ soundtrack: "custom", soundtrackPath: "https://example.com/song.mp3" }), null);
+assert.equal(customSoundtrackPath({ soundtrack: "custom", soundtrackPath: "../secret.mp3" }), null);
+
+assert.deepEqual(soundtrackChoiceFromCopy({ soundtrack: "custom", soundtrackPath: "a/b.m4a", soundtrackName: "Ours.m4a", soundtrackDuration: "3:01" }), {
+  id: "custom",
+  path: "a/b.m4a",
+  name: "Ours.m4a",
+  duration: "3:01",
+});
+assert.equal(soundtrackChoiceFromCopy({ soundtrack: "custom" }).id, "beside_you");
+assert.equal(soundtrackAudioSrc("custom"), undefined);
+
+assert.equal(formatTrackDuration(167), "2:47");
+assert.equal(formatTrackDuration(61.4), "1:01");
+assert.equal(formatTrackDuration(-1), "");
 
 // --- Preserve soundtrack across copy updates and resets --------------------
 const words = { intro: { hint: "Tap" }, soundtrack: "glue" as const, updatedAt: 1 };
@@ -84,5 +113,27 @@ assert.equal(silentReset.soundtrack, "none");
 
 const missingReset = resetCopyKeepingSoundtrack(defaults, {});
 assert.equal(missingReset.soundtrack, "beside_you");
+
+const customCopy = {
+  intro: { hint: "Tap" },
+  soundtrack: "custom" as const,
+  soundtrackPath: "owner-1/ours.mp3",
+  soundtrackName: "Ours.mp3",
+  soundtrackDuration: "3:12",
+  updatedAt: 1,
+};
+const keptCustom = copyWithSoundtrackChoice(customCopy, { id: "custom", path: "owner-1/ours.mp3", name: "Ours.mp3", duration: "3:12" });
+assert.equal(keptCustom.soundtrack, "custom");
+assert.equal(keptCustom.soundtrackPath, "owner-1/ours.mp3");
+
+const afterCustomReset = resetCopyKeepingSoundtrack(defaults, customCopy);
+assert.equal(afterCustomReset.intro.hint, "Original");
+assert.equal(afterCustomReset.soundtrack, "custom");
+assert.equal(afterCustomReset.soundtrackPath, "owner-1/ours.mp3");
+assert.equal(afterCustomReset.soundtrackName, "Ours.mp3");
+
+const droppedBrokenCustom = copyWithSoundtrackChoice(customCopy, { id: "custom" });
+assert.equal(droppedBrokenCustom.soundtrack, "beside_you");
+assert.equal(droppedBrokenCustom.soundtrackPath, undefined);
 
 console.log("wrappedSoundtrack.check.ts: all assertions passed");

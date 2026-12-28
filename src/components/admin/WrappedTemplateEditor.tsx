@@ -25,7 +25,7 @@ import { loadCouple } from "@/utils/couples";
 import { canEditWrappedCopy } from "@/utils/wrappedCopyScope";
 import { resetCopyKeepingSoundtrack } from "@/utils/wrappedSoundtrack";
 
-type SlideKey = keyof Omit<WrappedTemplateCopy, "updatedAt" | "soundtrack">;
+type SlideKey = keyof Omit<WrappedTemplateCopy, "updatedAt" | "soundtrack" | "soundtrackPath" | "soundtrackName" | "soundtrackDuration">;
 type Path = string[];
 
 /* ── immutable get/set over the copy tree ───────────────────────────── */

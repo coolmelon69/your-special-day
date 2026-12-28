@@ -13,6 +13,7 @@ export interface Slide {
 interface StoryShellProps {
   slides: Slide[];
   audioSrc?: string;
+  audioFallbackSrc?: string;
   onClose: () => void;
 }
 
@@ -28,7 +29,7 @@ const isInteractiveTarget = (target: EventTarget | null) =>
  * keyboard shortcuts, audio, and the close button. Slides are pure render
  * functions and know nothing about any of it.
  */
-const StoryShell = ({ slides, audioSrc, onClose }: StoryShellProps) => {
+const StoryShell = ({ slides, audioSrc, audioFallbackSrc, onClose }: StoryShellProps) => {
   const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -73,20 +74,34 @@ const StoryShell = ({ slides, audioSrc, onClose }: StoryShellProps) => {
     if (audioStarted.current || !audioSrc) return;
     audioStarted.current = true;
 
-    const audio = new Audio(audioSrc);
-    audio.loop = true;
-    audio.volume = 0.5;
-    audio.muted = mutedRef.current;
-    audio.play().then(
-      () => setAutoplayBlocked(false),
-      () => {
-        // Blocked. The next pointer down, or the mute button, retries.
+    const playSrc = (src: string, allowFallback: boolean) => {
+      const audio = new Audio(src);
+      audio.loop = true;
+      audio.volume = 0.5;
+      audio.muted = mutedRef.current;
+      audio.addEventListener("error", () => {
+        if (!allowFallback || !audioFallbackSrc || src === audioFallbackSrc) return;
         audioStarted.current = false;
-        setAutoplayBlocked(true);
-      },
-    );
-    audioRef.current = audio;
-  }, [audioSrc]);
+        playSrc(audioFallbackSrc, false);
+      });
+      audio.play().then(
+        () => setAutoplayBlocked(false),
+        (error: unknown) => {
+          const blocked = error instanceof DOMException && error.name === "NotAllowedError";
+          if (!blocked && allowFallback && audioFallbackSrc && src !== audioFallbackSrc) {
+            audioStarted.current = false;
+            playSrc(audioFallbackSrc, false);
+            return;
+          }
+          audioStarted.current = false;
+          setAutoplayBlocked(true);
+        },
+      );
+      audioRef.current = audio;
+    };
+
+    playSrc(audioSrc, true);
+  }, [audioSrc, audioFallbackSrc]);
 
   useEffect(() => {
     setAutoplayBlocked(false);

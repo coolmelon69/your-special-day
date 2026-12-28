@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
 import { useSpentCouponCount, useWrappedStats } from "@/hooks/useWrappedStats";
@@ -19,7 +19,8 @@ import StopsNotReady from "@/components/StopsNotReady";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { useCustomWrappedSlides } from "@/hooks/useCustomWrappedSlides";
 import { useWrappedTemplateCopy } from "@/hooks/useWrappedTemplateCopy";
-import { soundtrackAudioSrc, soundtrackFromCopy } from "@/utils/wrappedSoundtrack";
+import { FALLBACK_SOUNDTRACK_SRC } from "@/utils/wrappedSoundtrack";
+import { resolveWrappedAudioSrc } from "@/utils/wrappedAudio";
 
 /** Long enough for the contact sheet to drift past at a readable pace. */
 const GALLERY_DURATION_MS = 12000;
@@ -30,7 +31,26 @@ const WrappedPage = () => {
   const stats = useWrappedStats(useSpentCouponCount());
   const customSlides = useCustomWrappedSlides();
   const { copy, ready: copyReady } = useWrappedTemplateCopy();
-  const audioSrc = soundtrackAudioSrc(soundtrackFromCopy(copy));
+  const [audioSrc, setAudioSrc] = useState<string | undefined>(undefined);
+  const [audioReady, setAudioReady] = useState(false);
+
+  useEffect(() => {
+    if (!copyReady) return;
+    let cancelled = false;
+    resolveWrappedAudioSrc(copy)
+      .then((src) => {
+        if (!cancelled) setAudioSrc(src);
+      })
+      .catch(() => {
+        if (!cancelled) setAudioSrc(FALLBACK_SOUNDTRACK_SRC);
+      })
+      .finally(() => {
+        if (!cancelled) setAudioReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [copy, copyReady]);
 
   // Bumping the key remounts StoryShell, which resets it to slide one.
   const [runKey, setRunKey] = useState(0);
@@ -81,11 +101,12 @@ const WrappedPage = () => {
         <title>Your 2025 Wrapped - Your Special Day</title>
       </Helmet>
       {/* The story starts playing by itself, so it waits for its numbers. */}
-      {stopsStatus === "ready" && copyReady ? (
+      {stopsStatus === "ready" && copyReady && audioReady ? (
         <StoryShell
           key={runKey}
           slides={slides}
           audioSrc={audioSrc}
+          audioFallbackSrc={FALLBACK_SOUNDTRACK_SRC}
           onClose={() => navigate("/")}
         />
       ) : stopsStatus !== "ready" ? (

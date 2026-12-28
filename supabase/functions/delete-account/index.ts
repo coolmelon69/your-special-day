@@ -12,6 +12,7 @@ import { handleDeleteAccount, type DeleteDeps, type FileStore } from "./handler.
 
 const PHOTOS = "stamp-photos";
 const CARDS = "postcard-designs";
+const AUDIO = "couple-wrapped-audio";
 
 const admin = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -71,6 +72,7 @@ const deps: DeleteDeps = {
       if (error) throw error;
     },
   },
+  audio: store(AUDIO),
   deleteData: async (userId, rule) => {
     const { error } = await admin.rpc("delete_account_data", { p_user: userId, p_shared: rule });
     if (error) throw error;
