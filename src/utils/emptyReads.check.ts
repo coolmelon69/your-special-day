@@ -28,7 +28,7 @@ const body = (file: string, name: string): string => {
   const from = code.indexOf(`export const ${name} =`);
   assert.ok(from >= 0, `${name} not found`);
   const end = code.indexOf("\n};", from);
-  return code.slice(from, end);
+  return code.slice(from, end).replace(/\/\/.*$/gm, "");
 };
 for (const [file, name] of [
   ["src/utils/itemShopConfig.ts", "loadShopOpen"],

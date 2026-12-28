@@ -42,7 +42,13 @@ const TIMES: [string, number | null][] = [
   ["4:59 AM", 1739],
   ["5:00 AM", 300],
   ["2:00PM - 4:00PM", 840],
+  // Pasted times can hold spaces that only look like spaces.
+  ["9:00\u202fPM", 1260],
+  ["9:00\u00a0PM", 1260],
+  ["8PM晚上", 1200],
+  ["8PMé", 1200],
   ["13:00 PM", null],
+  ["8 pmx", null],
   ["25:00", null],
   ["10:75", null],
   ["7", null],

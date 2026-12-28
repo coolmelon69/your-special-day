@@ -174,8 +174,11 @@ for (const [name, file, count] of POPUPS) {
   });
 }
 test("Escape can't throw away an edited photo, or a prize still on its way", () => {
-  assert.match(read("src/components/PhotoEditor.tsx"), /useDialogLayer\(true, \(\) => \{\s*if \(!isSaving && !edited\) onClose\(\);/);
+  assert.match(read("src/components/PhotoEditor.tsx"), /if \(!isSaving && !edited\) onClose\(\);/);
   assert.match(read("src/components/PokeStopRevealModal.tsx"), /useDialogLayer\(isOpen, \(\) => \{\s*if \(canContinue\) onContinue\(\);/);
+});
+test("Escape puts the stickers away before it closes the editor", () => {
+  assert.match(read("src/components/PhotoEditor.tsx"), /if \(showStickerPicker\) setShowStickerPicker\(false\);\s*else if \(!isSaving && !edited\) onClose\(\);/);
 });
 test("the sign-in close button has a name", () => {
   assert.match(read("src/components/AuthModal.tsx"), /aria-label="Close"/);
