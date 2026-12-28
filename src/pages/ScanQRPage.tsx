@@ -19,8 +19,6 @@ const ScanQRPage = () => {
   const busyRef = useRef(false);
   const navigate = useNavigate();
   const { coupons, user, refreshCoupons, itineraryState } = useAdventure();
-  const totalCouponsRef = useRef(coupons.length);
-  totalCouponsRef.current = coupons.length;
   /* Refs for the same reason as busyRef: the scan callback is captured once. */
   const couponsRef = useRef(coupons);
   couponsRef.current = coupons;
@@ -115,15 +113,7 @@ const ScanQRPage = () => {
         return;
       }
 
-      const result = await redeemCoupon(
-        { id: resolved.coupon.id, priceCoins: resolved.coupon.priceCoins },
-        totalCouponsRef.current
-      );
-
-      if (result.status === "load_failed") {
-        rejectScan("Couldn't load your coupons", redeemStopMessage(result.status));
-        return;
-      }
+      const result = await redeemCoupon({ id: resolved.coupon.id });
 
       if (result.status === "error") {
         rejectScan("Redemption failed", "We couldn't redeem that coupon. Please try again.");

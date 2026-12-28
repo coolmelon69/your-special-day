@@ -17,6 +17,8 @@ interface OpBase {
   lastTriedAt?: number;
 }
 
+export type Place = { latitude: number; longitude: number };
+
 export interface StampOp extends OpBase {
   kind: "stamp";
   /** Final stamp key, live plan already baked in. */
@@ -25,6 +27,8 @@ export interface StampOp extends OpBase {
   imageUrl?: string | null;
   /** The stop that lit up as "up next" when this one was collected. */
   nextKey?: string;
+  /** Where the phone was, for the server to check. Missing when the stop has no set place. */
+  place?: Place;
 }
 
 export interface PhotoOp extends OpBase {
@@ -53,24 +57,6 @@ export type OpKind = QueuedOp["kind"];
 export interface QueueState {
   ops: QueuedOp[];
 }
-
-export interface RemoteStampRow {
-  stamp_key: string;
-  is_past: boolean;
-  checked_at: string | null;
-  image_url: string | null;
-  updated_at: string;
-}
-
-export interface StampWriteRow {
-  stamp_key: string;
-  is_past: true;
-  is_active: false;
-  checked_at: string;
-  image_url: string | null;
-}
-
-export type ConflictResult = { action: "write"; row: StampWriteRow } | { action: "skip" };
 
 export interface FailureInfo {
   status?: number;
@@ -124,6 +110,8 @@ const mergeStamp = (existing: StampOp, incoming: StampOp): StampOp => {
   if (imageUrl) merged.imageUrl = imageUrl;
   const nextKey = incoming.nextKey ?? existing.nextKey;
   if (nextKey) merged.nextKey = nextKey;
+  const place = existing.place ?? incoming.place;
+  if (place) merged.place = place;
   return merged;
 };
 
@@ -217,40 +205,6 @@ export const keepUnsyncedPhotos = <P extends { id: string; storageUrl?: string }
 };
 
 /**
- * Decide what a queued collect does to the server's row for that stamp.
- * A reset made after this phone collected wins; otherwise collected wins,
- * with the earliest time and any image already on the server kept.
- */
-export const resolveStampConflict = (op: StampOp, remote: RemoteStampRow | null): ConflictResult => {
-  if (!remote) {
-    return {
-      action: "write",
-      row: { stamp_key: op.stampKey, is_past: true, is_active: false, checked_at: op.checkedAt, image_url: op.imageUrl ?? null },
-    };
-  }
-  if (!remote.is_past) {
-    if (Date.parse(remote.updated_at) > op.at) return { action: "skip" };
-    return {
-      action: "write",
-      row: {
-        stamp_key: op.stampKey,
-        is_past: true,
-        is_active: false,
-        checked_at: op.checkedAt,
-        image_url: remote.image_url ?? op.imageUrl ?? null,
-      },
-    };
-  }
-  const checkedAt = remote.checked_at ? earlierIso(remote.checked_at, op.checkedAt) : op.checkedAt;
-  const imageUrl = remote.image_url ?? op.imageUrl ?? null;
-  if (checkedAt === remote.checked_at && imageUrl === remote.image_url) return { action: "skip" };
-  return {
-    action: "write",
-    row: { stamp_key: op.stampKey, is_past: true, is_active: false, checked_at: checkedAt, image_url: imageUrl },
-  };
-};
-
-/**
  * No status means the request never got an answer (no signal, timeout), so
  * it is retried. 401 waits for sign-in. Other 4xx are refusals: retrying
  * would only fail again.
@@ -262,6 +216,25 @@ export const classifyFailure = (error: FailureInfo): FailureKind => {
   if (status === 408 || status === 429 || status >= 500) return "retry";
   if (status >= 400) return "give-up";
   return "retry";
+};
+
+/**
+ * What `collect_stamp` answered. "reset" means the owner reset the stop after
+ * this phone collected it: the reset wins, and there is nothing left to send.
+ * A database that doesn't have the function yet keeps the stamp waiting.
+ */
+export const settleCollect = (reply: {
+  data: unknown;
+  error: { message?: string; code?: string } | null;
+  status?: number;
+}): ExecResult => {
+  if (reply.error) {
+    const message = reply.error.message ?? "unknown error";
+    const status = reply.error.code === "PGRST202" ? undefined : reply.status;
+    return { ok: false, error: status ? { status, message } : { message } };
+  }
+  if (reply.data === "collected" || reply.data === "reset") return { ok: true };
+  return { ok: false, error: { status: 400, message: `stamp refused: ${String(reply.data)}` } };
 };
 
 export const nextRetryDelay = (attempts: number): number => Math.min(2000 * 2 ** Math.max(0, attempts), 60000);

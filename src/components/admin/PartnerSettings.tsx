@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Coins } from "lucide-react";
 import { toast } from "sonner";
-import { initialItinerary, type ItineraryItem } from "@/components/TimelineSection";
 import PartnerLink from "@/components/admin/PartnerLink";
 import TeamControl from "@/components/admin/TeamControl";
 import { useAdminTools } from "@/components/admin/kit/AdminProvider";
@@ -9,10 +8,10 @@ import { ChoiceRow, GroupLabel, SectionHead, SettingRow } from "@/components/adm
 import { numCls, plainBtn, primaryBtn, sheetCls } from "@/components/admin/kit/styles";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { cn } from "@/lib/utils";
-import { getAdminSettings, getAllCustomStamps } from "@/utils/adminStorage";
+import { activeCheckpointKey, getActivePlanId } from "@/utils/activePlan";
 import { grantCoins as grantCoinsToTarget, loadCouple } from "@/utils/couples";
 import * as photoStorage from "@/utils/photoStorage";
-import { syncCouponAchievements, syncStampsProgress } from "@/utils/supabaseSync";
+import { resetAllStamps, resetCoupons } from "@/utils/supabaseSync";
 
 const ACHIEVEMENT_STORAGE_KEY = "coupon-achievements";
 const STORAGE_KEY = "birthday-adventure-progress";
@@ -20,7 +19,7 @@ const MAX_GRANT = 500;
 
 /** Admin, Partner and coins: the link, the teams, a coin gift, and starting over. */
 const PartnerSettings = () => {
-  const { setItineraryState, refreshPhotos, user, profile } = useAdventure();
+  const { itineraryState, refreshPhotos, profile } = useAdventure();
   const { ask } = useAdminTools();
   const [coinAmount, setCoinAmount] = useState("50");
   const [granting, setGranting] = useState(false);
@@ -71,79 +70,15 @@ const PartnerSettings = () => {
     if (!yes) return;
     setResetting(true);
     try {
-      // Clear localStorage for stamps
-      if (typeof window !== "undefined" && window.localStorage) {
-        localStorage.removeItem(STORAGE_KEY);
-      }
+      // The couple's stamps, in the database. The first stop is up next again.
+      const first = itineraryState[0];
+      const stampsReset = await resetAllStamps(getActivePlanId(), first && activeCheckpointKey(first));
+      const couponsReset = await resetCoupons(null, true);
+      if (!stampsReset || !couponsReset) throw new Error("The database didn't take the reset");
 
-      // Load settings to get disabled default stamps
-      let disabledTitles: string[] = [];
-      try {
-        const settings = await getAdminSettings();
-        disabledTitles = settings.disabledDefaultStamps || [];
-      } catch (settingsError) {
-        console.warn("Could not load admin settings for reset, using defaults:", settingsError);
-      }
-
-      // Reset stamps progress
-      try {
-        const customStamps = await getAllCustomStamps();
-
-        // Filter out disabled default stamps
-        const resetDefaults = initialItinerary
-          .filter((stamp) => !disabledTitles.includes(stamp.title))
-          .map((item, index) => ({
-            ...item,
-            isActive: index === 0,
-            isPast: false,
-          }));
-
-        let resetItinerary: ItineraryItem[];
-        if (customStamps.length > 0) {
-          const convertedCustomStamps: ItineraryItem[] = customStamps.map((stamp) => ({
-            time: stamp.time,
-            title: stamp.title,
-            description: stamp.description,
-            sprite: stamp.sprite,
-            isActive: false,
-            isPast: false,
-            location: stamp.location,
-          }));
-          resetItinerary = [...resetDefaults, ...convertedCustomStamps];
-        } else {
-          resetItinerary = resetDefaults;
-        }
-
-        setItineraryState(resetItinerary);
-
-        // Sync reset state to Supabase
-        if (user) {
-          try {
-            await syncStampsProgress(resetItinerary);
-          } catch (error) {
-            console.error("Error syncing reset to Supabase:", error);
-            // Non-blocking
-          }
-        }
-      } catch (error) {
-        console.error("Error resetting stamps:", error);
-        // If error loading custom stamps, just reset defaults (filtered by disabled stamps)
-        const resetDefaults = initialItinerary
-          .filter((stamp) => !disabledTitles.includes(stamp.title))
-          .map((item, index) => ({
-            ...item,
-            isActive: index === 0,
-            isPast: false,
-          }));
-        setItineraryState(resetDefaults);
-
-        // Sync reset state to Supabase
-        if (user) {
-          syncStampsProgress(resetDefaults).catch((error) => {
-            console.error("Error syncing reset to Supabase:", error);
-          });
-        }
-      }
+      // This phone's copies
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(ACHIEVEMENT_STORAGE_KEY);
 
       // Clear photos
       try {
@@ -153,19 +88,6 @@ const PartnerSettings = () => {
         console.error("Error clearing photos:", error);
         // Non-blocking
       }
-
-      // Reset coupon achievements
-      // Clear localStorage
-      if (typeof window !== "undefined" && window.localStorage) {
-        localStorage.removeItem(ACHIEVEMENT_STORAGE_KEY);
-      }
-
-      // Reset in Supabase
-      await syncCouponAchievements({
-        redeemedCouponIds: [],
-        achievementsUnlocked: [],
-        achievementTimestamps: {},
-      });
 
       // Reload the page to refresh all state
       window.location.reload();

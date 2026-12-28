@@ -18,7 +18,8 @@ import { sprites, type ItineraryItem, checkLocation, type Photo as PhotoType } f
 import { playStampSound } from "@/utils/sound";
 import PhotoCaptureModal from "@/components/PhotoCaptureModal";
 import PhotoEditor from "@/components/PhotoEditor";
-import { syncCheckpointPhoto, syncSingleStamp } from "@/utils/supabaseSync";
+import { syncCheckpointPhoto } from "@/utils/supabaseSync";
+import { rememberPlace } from "@/utils/offlineSync";
 import OfflineSyncPill from "@/components/OfflineSyncPill";
 import { uploadPhotoToStorage } from "@/utils/photoUpload";
 import DistanceIndicator from "@/components/DistanceIndicator";
@@ -33,7 +34,7 @@ import DayRemindersSwitch from "@/components/DayRemindersSwitch";
 
 const StampsPage = () => {
   const location = useLocation();
-  const { itineraryState, resetProgress, setItineraryState, addPhoto, upsertPhoto, getPhotosByCheckpoint, deletePhoto, reloadStampsFromCloud, user, claimDrop, claimReward, flushOffline, queuePhotoUpload } = useAdventure();
+  const { itineraryState, setItineraryState, addPhoto, upsertPhoto, getPhotosByCheckpoint, deletePhoto, reloadStampsFromCloud, user, claimDrop, claimReward, flushOffline, queuePhotoUpload } = useAdventure();
   const [isLoadingStamps, setIsLoadingStamps] = useState(false);
   const hasLoadedOnMountRef = useRef(false);
   const [selectedEvent, setSelectedEvent] = useState<ItineraryItem | null>(null);
@@ -178,6 +179,9 @@ const StampsPage = () => {
         return;
       }
 
+      // The server checks the place too when the stamp is saved.
+      if (locationResult.place) rememberPlace(activeCheckpointKey(item), locationResult.place);
+
       // Location check passed — open the PokéStop reveal instead of committing immediately.
       setIsCheckingLocation(false);
       setLocationError(null);
@@ -265,36 +269,16 @@ const StampsPage = () => {
         }
       }
       
-      // If this is the first photo for this stamp and we have a storage URL,
-      // update the stamp's image_url in the database
+      // The first photo becomes the stamp's picture. The journey's own sync
+      // saves it, and tries again if that fails.
       if (selectedEvent && storageUrl && user) {
-        try {
-          const eventIndex = itineraryState.findIndex(item => 
-            item.time === selectedEvent.time && 
-            item.title === selectedEvent.title
-          );
-          
-          if (eventIndex >= 0) {
-            const currentItem = itineraryState[eventIndex];
-            // Only update if stamp doesn't already have an image_url
-            if (!currentItem.imageUrl) {
-              const updatedItem = {
-                ...currentItem,
-                imageUrl: storageUrl,
-              };
-              await syncSingleStamp(updatedItem);
-              // Update local state
-              setItineraryState(prev => {
-                const updated = [...prev];
-                updated[eventIndex] = updatedItem;
-                return updated;
-              });
-            }
-          }
-        } catch (error) {
-          console.error("Error updating stamp image_url:", error);
-          // Non-blocking: photo is already saved locally
-        }
+        setItineraryState((prev) =>
+          prev.map((stop) =>
+            stop.time === selectedEvent.time && stop.title === selectedEvent.title && !stop.imageUrl
+              ? { ...stop, imageUrl: storageUrl }
+              : stop,
+          ),
+        );
       }
       
       if (selectedEvent) {

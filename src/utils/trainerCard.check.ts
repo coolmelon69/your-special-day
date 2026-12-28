@@ -79,7 +79,7 @@ assert.deepEqual(spriteSources(25), [animatedSpriteUrl(25), stillSpriteUrl(25)])
 const breakfast = { time: "9:00 AM", title: "Breakfast Quest" };
 const sunset = { time: "7:00 PM", title: "Sunset" };
 
-// The key has to match what `syncStampsProgress` writes, or an override
+// The key has to match what stamps are saved under, or an override
 // silently applies to nothing.
 assert.equal(stampKeyOf(breakfast), "9:00 AM-Breakfast Quest");
 

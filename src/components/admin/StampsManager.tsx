@@ -22,7 +22,7 @@ import {
 } from "@/utils/adminStorage";
 import { sprites, initialItinerary } from "@/components/TimelineSection";
 import type { ItineraryItem } from "@/components/TimelineSection";
-import { loadCustomStampsResult, saveCoupleSettings, resetStamp, customStampKeyColumnReady } from "@/utils/supabaseSync";
+import { loadCustomStampsResult, saveCoupleSettings, resetStamps, customStampKeyColumnReady } from "@/utils/supabaseSync";
 import { frozenKeyForEdit, keyForNewStamp } from "@/utils/stopKey";
 import { saveCustomStampsToIndexedDB } from "@/utils/adminStorage";
 import { getCurrentUser } from "@/utils/auth";
@@ -389,7 +389,7 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
       yes: "Mark it",
     });
     if (!ok) return;
-    const done = await resetStamp(planProgressKey(plan ?? { id: LEGACY_PLAN_ID }, item.stamp));
+    const done = await resetStamps([planProgressKey(plan ?? { id: LEGACY_PLAN_ID }, item.stamp)]);
     if (done) toast(`${item.stamp.title} can be collected again`);
     else toast.error("Couldn't reset that stamp. Please try again.");
   };

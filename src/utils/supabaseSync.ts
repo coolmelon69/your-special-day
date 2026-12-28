@@ -12,7 +12,7 @@ import { getSignedPhotoUrls, storagePathFromValue } from "./signedPhoto";
 
 export type { AchievementData } from "./achievementData";
 import type { AchievementData } from "./achievementData";
-import type { LoadOutcome, ServerRedeem, WriteOutcome } from "./couponRedemption";
+import type { ServerRedeem } from "./couponRedemption";
 
 export type LoadResult<T> = { ok: true; data: T } | { ok: false };
 
@@ -298,149 +298,19 @@ export const deleteCheckpointPhoto = async (photoId: string): Promise<boolean> =
 
 // Stamps Progress Sync Functions
 
-/**
- * Sync a single stamp immediately to Supabase
- * This is called directly when a stamp is marked as done (similar to coupon redemption)
- * @param stampItem - The stamp item to sync
- */
-export const syncSingleStamp = async (
-  stampItem: ItineraryItem
-): Promise<boolean> => {
-  if (!isSupabaseAvailable() || !supabase) {
-    return false;
-  }
+// Reading is direct. Changing goes through the database (sql/server-stamps/),
+// which checks who may: collecting is in offlineSync.ts, and these are the rest.
 
-  // Get current scope (couple-wide when linked, solo otherwise)
-  const scope = await currentScope();
-  if (!scope) {
-    console.warn("User must be authenticated to sync stamp");
-    return false;
-  }
-
-  try {
-    const now = new Date().toISOString();
-    // If stamp is being checked and doesn't have a checked_at timestamp yet, set it to now
-    // Otherwise preserve existing timestamp or set to null if unchecked
-    const checkedAt = stampItem.isPast
-      ? (stampItem.checkedAt || now) // Preserve existing timestamp or set to now if newly checked
-      : null; // Set to null when unchecked
-
-    const stampRecord = {
-      ...scopeColumns(scope),
-      stamp_key: activeCheckpointKey(stampItem),
-      is_active: stampItem.isActive,
-      is_past: stampItem.isPast,
-      checked_at: checkedAt,
-      image_url: (stampItem.imageUrl ? (storagePathFromValue(stampItem.imageUrl) ?? stampItem.imageUrl) : null), // object path, not a signed/public URL
-      updated_at: now,
-    };
-
-    console.log(`Syncing single stamp: ${stampRecord.stamp_key}, is_past=${stampRecord.is_past}, checked_at=${stampRecord.checked_at}`);
-
-    // Use upsert to insert or update the record
-    const { data, error } = await supabase
-      .from("stamps_progress")
-      .upsert([stampRecord], {
-        onConflict: scopeConflict(scope, "stamp_key"),
-      })
-      .select();
-
-    if (error) {
-      console.error("Error syncing single stamp:", error);
-      console.error("Error details:", {
-        message: error.message,
-        code: error.code,
-        details: error.details,
-        hint: error.hint,
-      });
-      return false;
-    }
-
-    console.log(`Stamp synced successfully: ${stampRecord.stamp_key}, is_past=${data?.[0]?.is_past}`);
-    return true;
-  } catch (error) {
-    console.error("Error in syncSingleStamp:", error);
-    return false;
-  }
-};
-
-/**
- * Sync stamps progress to Supabase
- * Converts itineraryState array to individual rows in stamps_progress table
- * @param itineraryState - The current itinerary state
- */
-export const syncStampsProgress = async (
-  itineraryState: ItineraryItem[]
-): Promise<boolean> => {
-  if (!isSupabaseAvailable() || !supabase) {
-    return false;
-  }
-
-  // Get current scope (couple-wide when linked, solo otherwise)
-  const scope = await currentScope();
-  if (!scope) {
-    console.warn("User must be authenticated to sync stamps");
-    return false;
-  }
-
-  try {
-    const now = new Date().toISOString();
-    // Convert itineraryState to individual stamp records
-    const stampRecords = itineraryState.map((item) => ({
-      ...scopeColumns(scope),
-      stamp_key: activeCheckpointKey(item),
-      is_active: item.isActive,
-      is_past: item.isPast,
-      checked_at: item.isPast ? (item.checkedAt || now) : null, // Preserve existing checked_at or set to now if newly checked
-      image_url: (item.imageUrl ? (storagePathFromValue(item.imageUrl) ?? item.imageUrl) : null), // object path, not a signed/public URL
-      updated_at: now,
-    }));
-
-    // Log what we're syncing
-    const checkedStamps = stampRecords.filter(r => r.is_past);
-    console.log(`Syncing ${stampRecords.length} stamps (${checkedStamps.length} checked):`, 
-      checkedStamps.map(r => `${r.stamp_key} (is_past=${r.is_past})`));
-
-    // Remove duplicates based on stamp_key to prevent "ON CONFLICT DO UPDATE command cannot affect row a second time" error
-    const uniqueStampRecords = Array.from(
-      new Map(stampRecords.map((record) => [record.stamp_key, record])).values()
-    );
-
-    console.log(`After deduplication: ${uniqueStampRecords.length} unique stamps to sync`);
-
-    // Use upsert to insert or update records
-    const { data, error } = await supabase
-      .from("stamps_progress")
-      .upsert(uniqueStampRecords, {
-        onConflict: scopeConflict(scope, "stamp_key"),
-      })
-      .select();
-
-    if (error) {
-      console.error("Error syncing stamps progress:", error);
-      console.error("Error details:", {
-        message: error.message,
-        code: error.code,
-        details: error.details,
-        hint: error.hint,
-      });
-      return false;
-    }
-
-    const syncedChecked = data?.filter(r => r.is_past).length || 0;
-    console.log(`Stamps synced successfully: ${data?.length || 0} records (${syncedChecked} checked)`);
-    
-    // Verify the data was saved correctly
-    if (data && data.length > 0) {
-      const sampleRecord = data[0];
-      console.log(`Sample synced record: ${sampleRecord.stamp_key}, is_past=${sampleRecord.is_past}, is_active=${sampleRecord.is_active}`);
-    }
-
-    return true;
-  } catch (error) {
-    console.error("Error in syncStampsProgress:", error);
-    return false;
-  }
+/** Keep a stop's first photo on its stamp. False when it wasn't saved. */
+export const saveStampPhoto = async (stop: ItineraryItem): Promise<boolean> => {
+  if (!isSupabaseAvailable() || !supabase || !stop.imageUrl) return false;
+  const { data, error } = await supabase.rpc("set_stamp_photo", {
+    p_stamp_key: activeCheckpointKey(stop),
+    p_image_url: storagePathFromValue(stop.imageUrl) ?? stop.imageUrl, // object path, not a signed URL
+    p_active: stop.isActive,
+  });
+  if (error) console.error("Error saving the stamp's photo:", error);
+  return !error && data === true;
 };
 
 /**
@@ -545,37 +415,25 @@ export const loadStampsProgress = async (baseItinerary: ItineraryItem[]): Promis
   return result.ok ? result.data : baseItinerary;
 };
 
-/** Un-collect a single stamp, as if never checked. */
-export const resetStamp = async (stampKey: string): Promise<boolean> => {
+/**
+ * Un-collect stamps, as if never checked. The database takes it only from
+ * whoever set the couple up. `activeKey` is the stop that is up next afterwards.
+ */
+export const resetStamps = async (stampKeys: string[], activeKey?: string): Promise<boolean> => {
   if (!isSupabaseAvailable() || !supabase) return false;
-  const scope = await currentScope();
-  if (!scope) return false;
-
-  try {
-    const { error } = await applyScope(
-      supabase
-        .from("stamps_progress")
-        .update({ is_past: false, checked_at: null, image_url: null, updated_at: new Date().toISOString() })
-        .eq("stamp_key", stampKey),
-      scope
-    );
-
-    if (error) {
-      console.error("Error resetting stamp:", error);
-      return false;
-    }
-    return true;
-  } catch (error) {
-    console.error("Error in resetStamp:", error);
-    return false;
-  }
+  const { data, error } = await supabase.rpc("reset_stamps", {
+    p_stamp_keys: stampKeys,
+    p_active_key: activeKey ?? null,
+  });
+  if (error) console.error("Error resetting stamps:", error);
+  return !error && data === true;
 };
 
 /**
  * Un-collect every stamp in one date plan (the live one by default). Other
  * plans keep their progress, so an old plan's history survives a reset.
  */
-export const resetAllStamps = async (planId: string = getActivePlanId()): Promise<boolean> => {
+export const resetAllStamps = async (planId: string = getActivePlanId(), activeKey?: string): Promise<boolean> => {
   if (!isSupabaseAvailable() || !supabase) return false;
   const scope = await currentScope();
   if (!scope) return false;
@@ -592,21 +450,7 @@ export const resetAllStamps = async (planId: string = getActivePlanId()): Promis
     const keys = progressRowsForPlan((rows ?? []) as { stamp_key: string }[], { id: planId }).map(
       (r) => r.stamp_key
     );
-    if (keys.length === 0) return true;
-
-    const { error } = await applyScope(
-      supabase
-        .from("stamps_progress")
-        .update({ is_past: false, checked_at: null, image_url: null, updated_at: new Date().toISOString() })
-        .in("stamp_key", keys),
-      scope
-    );
-
-    if (error) {
-      console.error("Error resetting all stamps:", error);
-      return false;
-    }
-    return true;
+    return keys.length === 0 || (await resetStamps(keys, activeKey));
   } catch (error) {
     console.error("Error in resetAllStamps:", error);
     return false;
@@ -616,58 +460,14 @@ export const resetAllStamps = async (planId: string = getActivePlanId()): Promis
 // Coupon Achievements Sync Functions
 
 /**
- * Sync coupon achievements to Supabase
- * @param achievementData - The achievement data to sync
+ * Un-spend coupons: the ones given, or all of them. The database takes it only
+ * from whoever set the couple up. `badges` clears the achievements as well.
  */
-export const syncCouponAchievements = async (
-  achievementData: AchievementData
-): Promise<boolean> => {
-  if (!isSupabaseAvailable() || !supabase) {
-    return false;
-  }
-
-  // Get current scope (couple-wide when linked, solo otherwise)
-  const scope = await currentScope();
-  if (!scope) {
-    console.warn("User must be authenticated to sync coupon achievements");
-    return false;
-  }
-
-  try {
-    const { data, error } = await supabase
-      .from("coupon_achievements")
-      .upsert(
-        {
-          ...scopeColumns(scope),
-          redeemed_coupon_ids: achievementData.redeemedCouponIds,
-          achievements_unlocked: achievementData.achievementsUnlocked,
-          achievement_timestamps: achievementData.achievementTimestamps,
-          updated_at: new Date().toISOString(),
-        },
-        {
-          onConflict: scopeConflict(scope),
-        }
-      )
-      .select();
-
-    if (error) {
-      console.error("Error syncing coupon achievements:", error);
-      console.error("Error details:", {
-        message: error.message,
-        code: error.code,
-        details: error.details,
-        hint: error.hint,
-      });
-      return false;
-    }
-
-    console.log("Coupon achievements synced successfully:", data);
-
-    return true;
-  } catch (error) {
-    console.error("Error in syncCouponAchievements:", error);
-    return false;
-  }
+export const resetCoupons = async (couponIds: number[] | null, badges = false): Promise<boolean> => {
+  if (!isSupabaseAvailable() || !supabase) return false;
+  const { data, error } = await supabase.rpc("reset_coupons", { p_coupon_ids: couponIds, p_badges: badges });
+  if (error) console.error("Error resetting coupons:", error);
+  return !error && data !== null;
 };
 
 /**
@@ -739,109 +539,30 @@ const rowToAchievementData = (row: {
 });
 
 /**
- * Load the caller's coupon row for a redeem. Unlike `loadCouponAchievements`,
- * this tells "no row yet" (`ok: true, data: null`) apart from "the read
- * failed" (`ok: false`), because a redeem must never write after a failed
- * read. `version` is the row's raw `updated_at`, used to make the save
- * conditional.
+ * The numbers of the coupons already spent. Unlike `loadCouponAchievements`
+ * this tells "none yet" apart from "couldn't be read", which throws.
  */
-export const loadCouponRowForRedeem = async (): Promise<LoadOutcome> => {
-  if (!isSupabaseAvailable() || !supabase) return { ok: false };
-
+export const loadSpentCouponIds = async (): Promise<number[]> => {
   const scope = await currentScope();
-  if (!scope) return { ok: false };
-
-  try {
-    const { data, error } = await applyScope(
-      supabase.from("coupon_achievements").select("*"),
-      scope
-    ).maybeSingle();
-
-    if (error) {
-      console.error("Error loading coupon row for redeem:", error);
-      return { ok: false };
-    }
-    if (!data) return { ok: true, data: null };
-    if (typeof data.updated_at !== "string") return { ok: false };
-
-    return {
-      ok: true,
-      data: { data: rowToAchievementData(data), version: data.updated_at },
-    };
-  } catch (error) {
-    console.error("Error in loadCouponRowForRedeem:", error);
-    return { ok: false };
-  }
+  if (!scope || !supabase) throw new Error("Couldn't tell whose coupons to read");
+  const { data, error } = await applyScope(
+    supabase.from("coupon_achievements").select("redeemed_coupon_ids"),
+    scope
+  ).maybeSingle();
+  if (error) throw error;
+  return (data?.redeemed_coupon_ids as number[] | undefined) ?? [];
 };
 
 /**
- * Save the coupon row only if nobody else has written it since we read it:
- * an update that matches the `updated_at` we loaded, or an insert when there
- * was no row. Zero rows updated, or a duplicate on insert, is a "conflict":
- * the caller re-reads and adds its coupon to the newer list.
- */
-export const saveCouponRowIfUnchanged = async (
-  next: AchievementData,
-  expectedVersion: string | null
-): Promise<WriteOutcome> => {
-  if (!isSupabaseAvailable() || !supabase) return "error";
-
-  const scope = await currentScope();
-  if (!scope) return "error";
-
-  const values = {
-    redeemed_coupon_ids: next.redeemedCouponIds,
-    achievements_unlocked: next.achievementsUnlocked,
-    achievement_timestamps: next.achievementTimestamps,
-    updated_at: new Date().toISOString(),
-  };
-
-  try {
-    if (expectedVersion === null) {
-      const { error } = await supabase
-        .from("coupon_achievements")
-        .insert({ ...scopeColumns(scope), ...values });
-      if (!error) return "ok";
-      // 23505: unique violation, so another device created the row first.
-      if (error.code === "23505") return "conflict";
-      console.error("Error creating coupon row:", error);
-      return "error";
-    }
-
-    const { data, error } = await applyScope(
-      supabase.from("coupon_achievements").update(values),
-      scope
-    )
-      .eq("updated_at", expectedVersion)
-      .select("updated_at");
-
-    if (error) {
-      console.error("Error saving coupon row:", error);
-      return "error";
-    }
-    return data && data.length > 0 ? "ok" : "conflict";
-  } catch (error) {
-    console.error("Error in saveCouponRowIfUnchanged:", error);
-    return "error";
-  }
-};
-
-/**
- * Redeem through `redeem_coupon` (sql/2026-12-19-coupon-redeem.sql), which
- * checks the coupon, takes its coin price and adds it to the list in one step.
+ * Redeem through `redeem_coupon` (sql/server-stamps/), which checks the coupon
+ * and its stamps, takes its coin price and adds it to the list in one step.
  * "missing" means that function isn't installed yet.
  */
-export const callRedeemCouponRpc = async (
-  key: string,
-  totalCoupons: number
-): Promise<ServerRedeem> => {
+export const callRedeemCouponRpc = async (key: string): Promise<ServerRedeem> => {
   if (!isSupabaseAvailable() || !supabase) return { status: "error" };
 
   try {
-    const { data, error } = await supabase.rpc("redeem_coupon", {
-      p_coupon_key: key,
-      p_total_coupons: totalCoupons,
-    });
+    const { data, error } = await supabase.rpc("redeem_coupon", { p_coupon_key: key });
 
     if (error) {
       // 42883: undefined function; PGRST202: not in PostgREST's schema cache.
@@ -858,7 +579,7 @@ export const callRedeemCouponRpc = async (
         achievement_timestamps: data.data.achievementTimestamps,
       }) };
     }
-    if (status === "not_enough_coins" || status === "unknown_coupon") return { status };
+    if (status === "not_enough_coins" || status === "not_enough_stamps" || status === "unknown_coupon") return { status };
     return { status: "error" };
   } catch (error) {
     console.error("Error calling redeem_coupon:", error);

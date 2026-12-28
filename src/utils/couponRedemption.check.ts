@@ -86,7 +86,7 @@ test("an answer just in time still counts", async () => {
 
 test("the button doesn't wait for anything after the server's answer", async () => {
   const source = read("src/utils/redeemCoupon.ts");
-  const redeem = source.slice(source.indexOf("export const redeemCoupon ="), source.indexOf("export const resetCoupon"));
+  const redeem = source.slice(source.indexOf("export const redeemCoupon ="), source.indexOf("type ResetResult"));
   assert.ok(redeem.length > 0);
   assert.doesNotMatch(redeem, /loadCoupon|refreshed/);
 });

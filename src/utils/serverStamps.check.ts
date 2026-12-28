@@ -114,7 +114,7 @@ test("the built-in coupons need as many stamps as the database asks for", () => 
 // ─── what people are told ───
 test("the privacy page says the location is sent to check in, and not saved", () => {
   const location = read("src/utils/privacyPolicy.ts").split('id: "location"')[1]?.split("id: ")[0] ?? "";
-  assert.match(location, /sends? (your location|it) to our server/);
+  assert.match(location, /sends where you are to our server/);
   assert.match(location, /never saved|not saved/);
   assert.doesNotMatch(location, /isn't sent anywhere/);
 });

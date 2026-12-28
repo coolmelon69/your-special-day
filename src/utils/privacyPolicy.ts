@@ -113,8 +113,9 @@ export const POLICY_SECTIONS: PolicySection[] = [
     id: "location",
     title: "Your location",
     paragraphs: [
-      "The site asks for your location to check you in at a stop, to guide you to a secret one, and to remind you when you're near the next stop. Your phone works out the distance by itself. Your location isn't sent anywhere for this, and it's not saved.",
-      "There's one exception. When you tap Foodies on the crystal ball, your location goes to OpenStreetMap to look up the name of your town. The town's name then goes to Groq, which writes the answer.",
+      "The site asks for your location to check you in at a stop, to guide you to a secret one, and to remind you when you're near the next stop. Your phone works out the distance by itself.",
+      "When you check in at a stop with a set place, your phone also sends where you are to our server, to check you're there. The server compares the two places and forgets yours: it's not saved with the stamp, and your partner can't see it. Without a signal it waits on your phone until the stamp is sent.",
+      "When you tap Foodies on the crystal ball, your location goes to OpenStreetMap to look up the name of your town. The town's name then goes to Groq, which writes the answer.",
       "You can say no to location in your browser. Checking in at a stop with a set place won't work without it, but the rest of the site will.",
     ],
   },

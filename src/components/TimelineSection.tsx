@@ -84,7 +84,7 @@ export const requestLocationAccess = (): void => {
 // to trigger the location permission prompt on all browsers, especially iOS Safari and Chrome
 export const checkLocation = (
   targetLocation: { latitude: number; longitude: number; radius: number }
-): Promise<{ isAtLocation: boolean; distance?: number; error?: string }> => {
+): Promise<{ isAtLocation: boolean; distance?: number; place?: { latitude: number; longitude: number }; error?: string }> => {
   return new Promise((resolve) => {
     if (!navigator.geolocation) {
       resolve({
@@ -131,6 +131,7 @@ export const checkLocation = (
         resolve({
           isAtLocation,
           distance: Math.round(distance),
+          place: { latitude: userLat, longitude: userLon },
         });
       },
       (error) => {

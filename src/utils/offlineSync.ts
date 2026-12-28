@@ -8,9 +8,10 @@
  * queue, matching the "no cached scope" rule in currentScope().
  */
 import { supabase, isSupabaseAvailable } from "./supabaseClient";
-import { currentScope, applyScope, scopeColumns, scopeConflict } from "./supabaseSync";
+import { currentScope, scopeColumns, scopeConflict } from "./supabaseSync";
 import * as photoStorage from "./photoStorage";
 import { uploadPhotoToStorage } from "./photoUpload";
+import { storagePathFromValue } from "./signedPhoto";
 import {
   emptyQueue,
   enqueue,
@@ -19,14 +20,14 @@ import {
   flushQueue,
   reconcileAfterFlush,
   removeStamps,
-  resolveStampConflict,
+  settleCollect,
   syncStatus,
   type Executors,
   type ExecResult,
   type FailureInfo,
+  type Place,
   type QueuedOp,
   type QueueState,
-  type RemoteStampRow,
   type SyncLabel,
 } from "./offlineQueue";
 import { parseOffers, settleClaim, type ClaimOutcome, type DropOffer } from "./dropOffers";
@@ -62,6 +63,15 @@ export const queueOp = (userId: string, op: QueuedOp): void => {
 export const dropQueuedStamps = (userId: string, stampKeys: string[]): void => {
   saveQueue(userId, removeStamps(loadQueue(userId), stampKeys));
 };
+
+/**
+ * Where the phone was when it checked in, by stamp key, from the check to the
+ * moment the stamp is queued. Kept off the stop itself so it is never saved
+ * with the journey.
+ */
+const checkInPlaces = new Map<string, Place>();
+export const rememberPlace = (stampKey: string, place: Place): void => void checkInPlaces.set(stampKey, place);
+export const placeOf = (stampKey: string): Place | undefined => checkInPlaces.get(stampKey);
 
 export const opId = (kind: string, key: string): string => `${kind}:${key}:${Date.now()}`;
 
@@ -147,57 +157,24 @@ const executors: Executors = {
     );
     if (error) return failure(error, status);
 
-    // First photo of a stamp that's already on the server: give it the image,
-    // never replacing one that's there.
-    await applyScope(
-      supabase.from("stamps_progress").update({ image_url: storageUrl }).eq("stamp_key", op.stampKey),
-      scope
-    ).is("image_url", null);
+    // Give the stamp the image, unless it already has one. Best effort.
+    await supabase.rpc("set_stamp_photo", { p_stamp_key: op.stampKey, p_image_url: storageUrl });
 
     return { ok: true, imageUrl: storageUrl };
   },
 
   stamp: async (op) => {
     if (!isSupabaseAvailable() || !supabase) return NO_SCOPE;
-    const scope = await currentScope();
-    if (!scope) return NO_SCOPE;
-
-    const read = await applyScope(
-      supabase.from("stamps_progress").select("stamp_key,is_past,checked_at,image_url,updated_at").eq("stamp_key", op.stampKey),
-      scope
-    ).maybeSingle();
-    if (read.error) return failure(read.error, read.status);
-
-    const decision = resolveStampConflict(op, (read.data as RemoteStampRow | null) ?? null);
-    if (decision.action === "write") {
-      const { error, status } = await supabase
-        .from("stamps_progress")
-        .upsert([{ ...scopeColumns(scope), ...decision.row, updated_at: new Date().toISOString() }], {
-          onConflict: scopeConflict(scope, "stamp_key"),
-        });
-      if (error) return failure(error, status);
-    }
-
-    // Light up the next stop for the other phone, without ever touching
-    // whether it is collected. Best effort.
-    if (op.nextKey) {
-      const next = await applyScope(
-        supabase.from("stamps_progress").select("is_past").eq("stamp_key", op.nextKey),
-        scope
-      ).maybeSingle();
-      if (!next.error && !next.data) {
-        await supabase.from("stamps_progress").upsert(
-          [{ ...scopeColumns(scope), stamp_key: op.nextKey, is_past: false, is_active: true, updated_at: new Date().toISOString() }],
-          { onConflict: scopeConflict(scope, "stamp_key"), ignoreDuplicates: true }
-        );
-      } else if (!next.error && next.data && !(next.data as { is_past: boolean }).is_past) {
-        await applyScope(
-          supabase.from("stamps_progress").update({ is_active: true }).eq("stamp_key", op.nextKey),
-          scope
-        ).eq("is_past", false);
-      }
-    }
-    return { ok: true };
+    // The server settles it with the other phone's: the earliest time and the
+    // first photo stay, and a reset made since wins.
+    return settleCollect(await supabase.rpc("collect_stamp", {
+      p_stamp_key: op.stampKey,
+      p_collected_at: op.checkedAt,
+      p_latitude: op.place?.latitude ?? null,
+      p_longitude: op.place?.longitude ?? null,
+      p_image_url: storagePathFromValue(op.imageUrl) ?? op.imageUrl ?? null, // object path, not a signed URL
+      p_next_key: op.nextKey ?? null,
+    }));
   },
 
   drop: async (op) => {

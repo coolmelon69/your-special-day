@@ -54,7 +54,7 @@ export const NumbersSlide = ({ stats, copy }: SlideProps) => (
         label={copy.numbers.statLabels.stamps}
       />
       <StatBlock value={stats.photosTaken} label={copy.numbers.statLabels.photos} />
-      <StatBlock value={stats.couponsRedeemed} label={copy.numbers.statLabels.coupons} />
+      <StatBlock value={stats.couponsRedeemed ?? "–"} label={copy.numbers.statLabels.coupons} />
       <StatBlock value={stats.distanceKm.toFixed(1)} unit="km" label={copy.numbers.statLabels.distance} />
     </div>
   </Frame>

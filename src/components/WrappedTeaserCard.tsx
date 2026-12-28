@@ -3,10 +3,14 @@ import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Play, Heart } from 'lucide-react';
 import { Eyebrow, DisplayHeading } from '@/components/editorial';
+import { useCustomWrappedSlides } from '@/hooks/useCustomWrappedSlides';
+import { useWrappedStats } from '@/hooks/useWrappedStats';
+import { chapterCount } from '@/utils/wrappedChapters';
 
 const WrappedTeaserCard = () => {
   const navigate = useNavigate();
   const [imageError, setImageError] = useState(false);
+  const chapters = chapterCount(useWrappedStats().galleryPhotos.length > 0, useCustomWrappedSlides().length);
 
   return (
     <motion.section
@@ -34,7 +38,7 @@ const WrappedTeaserCard = () => {
               <span className="dot-accent">.</span>
             </DisplayHeading>
             <p className="text-lg text-muted-foreground max-w-[44ch] mt-5">
-              Eleven little chapters about us: the turning point, the day it got official, the days
+              Little chapters about us: the turning point, the day it got official, the days
               we've counted and a promise or two.
             </p>
 
@@ -43,7 +47,7 @@ const WrappedTeaserCard = () => {
                 <Play className="w-4 h-4 fill-white" /> Play your Wrapped
               </span>
               <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-                11 chapters · ~1 min
+                {chapters} chapters · ~1 min
               </span>
             </div>
           </div>

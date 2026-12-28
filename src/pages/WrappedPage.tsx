@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { useNavigate } from "react-router-dom";
-import { useWrappedStats } from "@/hooks/useWrappedStats";
+import { useSpentCouponCount, useWrappedStats } from "@/hooks/useWrappedStats";
 import StoryShell, { type Slide } from "@/components/wrapped/StoryShell";
 import RouteMapSlide from "@/components/wrapped/RouteMapSlide";
 import ReceiptSlide from "@/components/wrapped/ReceiptSlide";
@@ -23,7 +23,7 @@ const GALLERY_DURATION_MS = 12000;
 
 const WrappedPage = () => {
   const navigate = useNavigate();
-  const stats = useWrappedStats();
+  const stats = useWrappedStats(useSpentCouponCount());
   const customSlides = useCustomWrappedSlides();
   const copy = useWrappedTemplateCopy();
 

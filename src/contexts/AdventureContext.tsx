@@ -3,7 +3,7 @@ import { initialItinerary, type ItineraryItem, type Photo } from "@/components/T
 import * as photoStorage from "@/utils/photoStorage";
 import { getAllCustomStamps, getAllCustomCoupons, getAdminSettings, saveCustomStampsToIndexedDB, saveCustomCouponsToIndexedDB } from "@/utils/adminStorage";
 import type { CustomStamp, CustomCoupon } from "@/types/admin";
-import { syncStampsProgress, loadStampsProgressResult, loadCustomStampsResult, loadCustomCouponsResult, loadCheckpointPhotosResult, subscribeToStampsProgress, deleteCheckpointPhoto } from "@/utils/supabaseSync";
+import { saveStampPhoto, loadStampsProgressResult, loadCustomStampsResult, loadCustomCouponsResult, loadCheckpointPhotosResult, subscribeToStampsProgress, deleteCheckpointPhoto } from "@/utils/supabaseSync";
 import { getCurrentUser, onAuthStateChange } from "@/utils/auth";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { deletePhotoFromStorage } from "@/utils/photoUpload";
@@ -46,6 +46,7 @@ import {
   claimDropOrQueue,
   refreshDropOffers,
   opId,
+  placeOf,
   type OfflineStatus,
 } from "@/utils/offlineSync";
 
@@ -107,7 +108,6 @@ export type ClaimedDrop = { drop: Drop | null; note: string | null };
 interface AdventureContextType {
   itineraryState: ItineraryItem[];
   setItineraryState: React.Dispatch<React.SetStateAction<ItineraryItem[]>>;
-  resetProgress: () => void;
   photos: Photo[];
   addPhoto: (checkpointId: string, photoData: Omit<Photo, "id" | "timestamp">) => Promise<void>;
   upsertPhoto: (photo: Photo) => Promise<void>;
@@ -708,8 +708,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
 
       /* Weak signal mode: a newly collected stop is saved on this phone first
          and sent on its own (with the next stop it makes active), so it is
-         never lost offline. Every other change (a reset stop, an edited photo
-         or time) is written directly, and only the stops that changed. */
+         never lost offline. A new photo on a stop is saved by itself. Resets
+         are the admin page's, and it writes those. */
       const before = new Map(baseline.map((item) => [activeCheckpointKey(item), item] as const));
       const queued: ItineraryItem[] = [];
       const queuedNextKeys = new Set<string>();
@@ -729,6 +729,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
             checkedAt: item.checkedAt || new Date().toISOString(),
             ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
             ...(nextKey ? { nextKey } : {}),
+            place: placeOf(key),
             at: Date.now(),
             attempts: 0,
           });
@@ -752,20 +753,14 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       }
 
       try {
-        if (direct.length > 0) {
-          console.log(`Syncing ${direct.length} changed stamp(s) to Supabase`);
-          const success = await syncStampsProgress(direct);
-          if (success) {
-            // Only the written stops join the baseline.
-            initialItineraryStateRef.current = markSynced(
-              initialItineraryStateRef.current,
-              direct,
-              activeCheckpointKey
-            );
-          } else {
-            console.warn("Stamps sync returned false - kept as pending, will retry on next change");
-          }
+        // A photo that didn't save stays out of the baseline and is tried again
+        // on the next change.
+        const saved: ItineraryItem[] = [];
+        for (const item of direct) {
+          const newPhoto = item.imageUrl && item.imageUrl !== before.get(activeCheckpointKey(item))?.imageUrl;
+          if (!newPhoto || (await saveStampPhoto(item))) saved.push(item);
         }
+        initialItineraryStateRef.current = markSynced(initialItineraryStateRef.current, saved, activeCheckpointKey);
         if (queued.length > 0) await flushOfflineQueue(user.id);
       } catch (error) {
         console.error("Error syncing stamps to Supabase:", error);
@@ -1122,72 +1117,6 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     });
   }, [user]); // Only depend on user, not refreshCoupons to avoid multiple calls
 
-  // Reset progress function - memoized to prevent infinite loops
-  const resetProgress = useCallback(async () => {
-    if (window.confirm("Are you sure you want to reset all progress? This cannot be undone.")) {
-      try {
-        if (typeof window !== "undefined" && window.localStorage) {
-          localStorage.removeItem(itineraryStorageKey());
-        }
-        
-        // Load settings to get disabled default stamps (used by the fallback below)
-        let disabledTitles: string[] = [];
-        try {
-          const settings = await getAdminSettings();
-          disabledTitles = settings.disabledDefaultStamps || [];
-        } catch (settingsError) {
-          console.warn("Could not load admin settings for reset, using defaults:", settingsError);
-        }
-        
-        // Reset the live plan's journey (its stops, in its order) to uncollected
-        getAllCustomStamps().then(async (allCustomStamps) => {
-          const journey = await resolveLiveJourney(allCustomStamps);
-          const resetItinerary: ItineraryItem[] = journey.map((item, index) => ({
-            ...item,
-            isActive: index === 0,
-            isPast: false,
-          }));
-          
-          setItineraryState(resetItinerary);
-          
-          // Sync reset state to Supabase
-          if (user) {
-            try {
-              await syncStampsProgress(resetItinerary);
-            } catch (error) {
-              console.error("Error syncing reset to Supabase:", error);
-              // Non-blocking
-            }
-          }
-        }).catch(() => {
-          // If error loading custom stamps, just reset defaults (filtered by disabled stamps)
-          const resetDefaults = initialItinerary
-            .filter((stamp) => !disabledTitles.includes(stamp.title))
-            .map((item, index) => ({
-              ...item,
-              isActive: index === 0,
-              isPast: false,
-            }));
-          setItineraryState(resetDefaults);
-          
-          // Sync reset state to Supabase
-          if (user) {
-            syncStampsProgress(resetDefaults).catch((error) => {
-              console.error("Error syncing reset to Supabase:", error);
-            });
-          }
-        });
-        
-        // Optionally clear photos too
-        photoStorage.clearAllPhotos().then(() => {
-          refreshPhotos();
-        }).catch(console.error);
-      } catch (error) {
-        console.error("Error resetting progress:", error);
-      }
-    }
-  }, [refreshPhotos]);
-
   // Reload stamps from cloud (useful when user logs in)
   const reloadStampsFromCloud = useCallback(async () => {
     if (!user) {
@@ -1507,7 +1436,6 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       value={{
         itineraryState,
         setItineraryState,
-        resetProgress,
         photos,
         addPhoto,
         upsertPhoto,

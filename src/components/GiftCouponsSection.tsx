@@ -172,7 +172,7 @@ interface GiftCouponsSectionProps {
 }
 
 const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
-  const { coupons: contextCoupons, refreshCoupons, user, profile } = useAdventure();
+  const { coupons: contextCoupons, refreshCoupons, refreshProfile, user, profile } = useAdventure();
   const [redeemedCoupons, setRedeemedCoupons] = useState<number[]>([]);
   const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -348,11 +348,7 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
       // Redeem by the coupon's own id (custom coupons are strings) so the
       // database can look up its price; the ticket only knows the number.
       const source = contextCoupons.find((c) => convertCouponId(c.id) === id);
-      const result = await redeemCoupon(
-        source ? { id: source.id, priceCoins: source.priceCoins } : { id },
-        coupons.length,
-        achievementData
-      );
+      const result = await redeemCoupon({ id: source?.id ?? id });
 
       if (result.status !== "redeemed" && result.status !== "already") {
         setRedeemError(redeemStopMessage(result.status));
@@ -362,6 +358,8 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
       setRedeemedCoupons(result.data.redeemedCouponIds);
       setAchievementData(result.data);
       prevUnlockedRef.current = result.data.achievementsUnlocked;
+      // The coins left, read again without keeping the ticket waiting.
+      if (source?.priceCoins) void refreshProfile();
 
       return true;
     } finally {

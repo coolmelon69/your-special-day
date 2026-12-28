@@ -39,7 +39,7 @@ localStorage the moment it happens:
 | op | what it holds | dedupe rule |
 |---|---|---|
 | `photo` | photo id, checkpoint id, stamp key (the image itself stays in IndexedDB) | one per photo id |
-| `stamp` | final stamp key (plan already baked in), `checkedAt`, optional `imageUrl`, time of the action | one per stamp key, earliest `checkedAt` kept |
+| `stamp` | final stamp key (plan already baked in), `checkedAt`, optional `imageUrl`, where the phone was, time of the action | one per stamp key, earliest `checkedAt` kept |
 | `drop` | source, plus the slug and rarity shown (given ahead by the server) | first one wins, never re-rolled |
 | `reward` | coin reason, e.g. `stamp:<key>`, `photo:<key>` | one per reason (server is already idempotent per reason) |
 
@@ -61,7 +61,8 @@ redemption and admin edits stay online-only and say so when offline.
 
 ### Partner conflicts (same couple, two phones)
 
-A stamp op reads the server row first, then:
+Since Dec 28 2026 the database decides this in one step (`collect_stamp`,
+sql/server-stamps/), and checks the place the phone sends with the stamp:
 
 - No row: write it.
 - Both collected: keep the earliest `checked_at`; keep an existing

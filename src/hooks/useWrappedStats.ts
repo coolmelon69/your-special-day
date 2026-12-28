@@ -1,5 +1,9 @@
 import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useAdventure } from "@/contexts/AdventureContext";
+import { useAccountQueries } from "@/hooks/useSignedInUser";
+import { convertCouponId } from "@/utils/couponRedemption";
+import { loadSpentCouponIds } from "@/utils/supabaseSync";
 import { computeWrappedStats } from "@/utils/wrappedStats";
 import type { WrappedStats } from "@/types/wrapped";
 
@@ -11,11 +15,24 @@ import type { WrappedStats } from "@/types/wrapped";
  * ItineraryItem and Photo satisfy StampLike and PhotoLike structurally, so
  * they pass through without a cast.
  */
-export const useWrappedStats = (redeemedCount = 0): WrappedStats => {
+export const useWrappedStats = (redeemedCount: number | null = 0): WrappedStats => {
   const { itineraryState, photos } = useAdventure();
 
   return useMemo(
     () => computeWrappedStats(itineraryState, photos, redeemedCount),
     [itineraryState, photos, redeemedCount],
   );
+};
+
+/**
+ * How many coupons in the book are spent, as the coupon page counts them.
+ * Null while it isn't known, so a failed read never reads as "none".
+ */
+export const useSpentCouponCount = (): number | null => {
+  const { coupons } = useAdventure();
+  const { known, id: userId } = useAccountQueries("spent-coupons");
+  const spent = useQuery({ queryKey: ["spent-coupons", userId], queryFn: loadSpentCouponIds, enabled: !!userId });
+
+  if (known && !userId) return 0;
+  return spent.data ? coupons.filter((c) => spent.data.includes(convertCouponId(c.id))).length : null;
 };

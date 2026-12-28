@@ -185,7 +185,7 @@ export const formatDuration = (minutes: number): string => {
 export const computeWrappedStats = (
   items: StampLike[],
   photos: PhotoLike[],
-  redeemedCount: number,
+  redeemedCount: number | null,
 ): WrappedStats => {
   const collected = collectedStamps(items);
 

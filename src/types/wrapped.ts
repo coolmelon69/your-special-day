@@ -71,6 +71,7 @@ export interface WrappedStats {
   topMoment: TopMoment | null;
   /** Every photo of the day, oldest first, thinned for the gallery slide. */
   galleryPhotos: string[];
-  couponsRedeemed: number;
+  /** Null when it couldn't be read. */
+  couponsRedeemed: number | null;
   receiptItems: ReceiptItem[];
 }
