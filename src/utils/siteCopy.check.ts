@@ -830,7 +830,7 @@ const CASES: Record<string, CopyCase[]> = {
   ],
   "Admin panel": [
     {
-      file: "src/components/admin/SiteSettings.tsx",
+      file: "src/pages/SiteLockPage.tsx",
       before: "When off, the site is public for everyone — the /cafes pages stay public either way.",
       after: "Visitors need a password to see the site. The cafe pages stay public either way.",
     },
