@@ -9,7 +9,7 @@ export const useCrystalBall = (): boolean => {
   useEffect(() => {
     let cancelled = false;
     loadGlobalAdminSettings().then((site) => {
-      if (!cancelled) setShows(crystalBallShows(site?.crystalBallEnabled ?? null, localStorage));
+      if (!cancelled) setShows(crystalBallShows(site?.crystalBallEnabled ?? null, () => localStorage));
     });
     return () => {
       cancelled = true;

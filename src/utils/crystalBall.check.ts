@@ -17,11 +17,18 @@ const app = walk("src").filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".check.t
 const code = (f: string) => (existsSync(f) ? readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, "") : "");
 const using = (what: RegExp) => app.filter((f) => what.test(code(f)));
 
-const phone = () => {
+/** A phone's storage, handed over as a function because just reaching for it can throw. */
+const phone = (full = false) => {
   const kept = new Map<string, string>();
-  return { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
+  const storage = {
+    getItem: (k: string) => kept.get(k) ?? null,
+    setItem: (k: string, v: string) => { if (storage.full) throw new Error("full"); kept.set(k, v); },
+    removeItem: (k: string) => void kept.delete(k),
+    full,
+  };
+  return Object.assign(() => storage, { fill: () => { storage.full = true; } });
 };
-const blocked = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
+const boom = () => { throw new Error("blocked"); };
 const rule = async () => (await import("./crystalBall.ts")).crystalBallShows;
 
 const cases: Array<[string, () => Promise<void> | void]> = [
@@ -43,12 +50,22 @@ const cases: Array<[string, () => Promise<void> | void]> = [
   }],
   ["a phone that won't keep anything still follows the switch", async () => {
     const shows = await rule();
-    assert.equal(shows(true, blocked), true);
-    assert.equal(shows(false, blocked), false);
-    assert.equal(shows(null, blocked), false);
+    for (const blocked of [boom, () => ({ getItem: boom, setItem: boom, removeItem: boom })]) {
+      assert.equal(shows(true, blocked), true);
+      assert.equal(shows(false, blocked), false);
+      assert.equal(shows(null, blocked), false);
+    }
+  }],
+  ["a full phone that can't save \"off\" doesn't keep the old \"on\"", async () => {
+    const shows = await rule();
+    const p = phone();
+    shows(true, p);
+    p.fill();
+    assert.equal(shows(false, p), false);
+    assert.equal(shows(null, p), false);
   }],
   ["junk left in the phone's storage isn't taken for on", async () => {
-    assert.equal((await rule())(null, { getItem: () => "{oops", setItem: () => {} }), false);
+    assert.equal((await rule())(null, () => ({ getItem: () => "{oops", setItem: () => {}, removeItem: () => {} })), false);
   }],
 
   ["the home page is the only place that draws it, and it asks the switch first", () => {
