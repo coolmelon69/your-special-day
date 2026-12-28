@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { activeCheckpointKey, getActivePlanId } from "@/utils/activePlan";
 import { grantCoins as grantCoinsToTarget, loadCouple } from "@/utils/couples";
 import * as photoStorage from "@/utils/photoStorage";
+import { deviceStore } from "@/utils/guestProgress";
+import { forgetLastStops } from "@/utils/lastStops";
 import { resetAllStamps, resetCoupons } from "@/utils/supabaseSync";
 
 const ACHIEVEMENT_STORAGE_KEY = "coupon-achievements";
@@ -89,6 +91,7 @@ const PartnerSettings = () => {
         // Non-blocking
       }
 
+      forgetLastStops(deviceStore());
       // Reload the page to refresh all state
       window.location.reload();
     } catch (error) {

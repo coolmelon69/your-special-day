@@ -1,10 +1,9 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
 import { initialItinerary, type ItineraryItem, type Photo } from "@/components/TimelineSection";
 import * as photoStorage from "@/utils/photoStorage";
-import { getAllCustomStamps, getAllCustomCoupons, getAdminSettings, saveCustomStampsToIndexedDB, saveCustomCouponsToIndexedDB } from "@/utils/adminStorage";
-import type { CustomStamp, CustomCoupon } from "@/types/admin";
+import { getAllCustomCoupons, getAdminSettings, readAdminSettings, saveCustomStampsToIndexedDB, saveCustomCouponsToIndexedDB } from "@/utils/adminStorage";
 import { saveStampPhoto, loadStampsProgressResult, loadCustomStampsResult, loadCustomCouponsResult, loadCheckpointPhotosResult, subscribeToStampsProgress, deleteCheckpointPhoto } from "@/utils/supabaseSync";
-import { getCurrentUser, onAuthStateChange } from "@/utils/auth";
+import { accountOnDevice, checkCurrentUser, onAuthStateChange } from "@/utils/auth";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { deletePhotoFromStorage } from "@/utils/photoUpload";
 import { loadProfileResult, createProfile, saveProfile, buySku, buyItem, redeemItem, type BuyItemResult, type Profile } from "@/utils/profile";
@@ -24,8 +23,9 @@ import { loadCoupleSettings } from "@/utils/supabaseSync";
 import { loadClaimedGifts, giftToCoupon } from "@/utils/mysteryGifts";
 import TrainerOnboarding from "@/components/TrainerOnboarding";
 import LinkPartner from "@/components/LinkPartner";
-import { buildJourney, pickActivePlan, withLegacyPlan, baseKeyForPlan, LEGACY_PLAN_ID, type DatePlan } from "@/utils/datePlans";
-import { loadDatePlans } from "@/utils/datePlansSync";
+import { buildJourney, pickActivePlan, planProgressKey, withLegacyPlan, baseKeyForPlan, type DatePlan } from "@/utils/datePlans";
+import { forgetDatePlans, loadDatePlansResult } from "@/utils/datePlansSync";
+import { forgetLastStops, readLastStops, saveLastStops, stopsStatusOf, type StopsStatus } from "@/utils/lastStops";
 import { getActivePlanId, setActivePlanId, activeCheckpointKey } from "@/utils/activePlan";
 import { getSignedPhotoUrl, storagePathFromValue } from "@/utils/signedPhoto";
 import { supabase as supabaseClient } from "@/utils/supabaseClient";
@@ -51,63 +51,50 @@ import {
   type OfflineStatus,
 } from "@/utils/offlineSync";
 
-// localStorage key for saving progress
-const STORAGE_KEY = "birthday-adventure-progress";
-
-// Each date plan keeps its own local copy; the original plan keeps the old key.
-const itineraryStorageKey = (): string => {
-  const planId = getActivePlanId();
-  return planId === LEGACY_PLAN_ID ? STORAGE_KEY : `${STORAGE_KEY}:${planId}`;
-};
-
-/** Listener the provider registers so it can show which plan is live. */
-let onLivePlanResolved: ((plan: DatePlan) => void) | null = null;
+type LiveStops = { plan: DatePlan; stops: ItineraryItem[] };
 
 /**
- * The one place the journey is assembled: pick the live date plan, point the
- * checkpoint keys at it, and build its stops in its order. Every load path
- * (first load, realtime reload, cloud reload, reset) goes through here.
+ * Read the live date plan with its stops and their stamps. Every load goes
+ * through here (first load, realtime, coming back to the stamps page, reset).
+ *
+ * Null when any part couldn't be read: a list put together from guesses is how
+ * stops a couple has hidden came back on a weak signal.
  */
-const resolveLiveJourney = async (customStamps: CustomStamp[]): Promise<ItineraryItem[]> => {
-  let settings: { stampOrder?: string[]; disabledDefaultStamps?: string[] } = {};
-  try {
-    settings = await getAdminSettings();
-  } catch (settingsError) {
-    console.warn("Could not load admin settings, using defaults:", settingsError);
-  }
-  const { plans: saved, liveId } = await loadDatePlans();
-  const plans = withLegacyPlan(saved, settings);
-  const plan = pickActivePlan(plans, liveId) ?? plans[0];
-  setActivePlanId(plan.id);
-  onLivePlanResolved?.(plan);
-  return buildJourney({ defaults: initialItinerary, customStamps, plan }) as ItineraryItem[];
+const readLiveStops = async (): Promise<LiveStops | null> => {
+  const [custom, admin, saved] = await Promise.all([loadCustomStampsResult(), readAdminSettings(), loadDatePlansResult()]);
+  if (!custom.ok || !admin.ok || !saved.ok) return null;
+  // The admin's list opens on this copy. A browser with no database does without.
+  await saveCustomStampsToIndexedDB(custom.data).catch(() => undefined);
+
+  const plans = withLegacyPlan(saved.data.plans, admin.settings);
+  const plan = pickActivePlan(plans, saved.data.liveId) ?? plans[0];
+  /* An admin has pulled the hidden ones. Dropped before anything downstream
+     sees them, so a hidden stamp is absent from the order, the map and the
+     check-in, not merely greyed out. Deleting stays a separate, harsher
+     button in the panel. */
+  const customStamps = custom.data.filter((stamp) => !stamp.hidden);
+  const journey = buildJourney({ defaults: initialItinerary, customStamps, plan }) as ItineraryItem[];
+  const loaded = await loadStampsProgressResult(journey, (stop) => planProgressKey(plan, stop));
+  return loaded.ok ? { plan, stops: loaded.data } : null;
 };
+
+/** How long a page says "loading" before it says the stops aren't coming. */
+const STOPS_PATIENCE_MS = 15000;
+const NO_STOPS: ItineraryItem[] = [];
 
 /** Only the live plan's photos; other plans keep theirs for when they're live again. */
 const photosForLivePlan = (all: Photo[]): Photo[] =>
   all.filter((photo) => baseKeyForPlan({ id: getActivePlanId() }, photo.checkpointId) !== null);
 
-const saveItineraryToStorage = (itinerary: ItineraryItem[]): void => {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) {
-      return;
-    }
-    
-    localStorage.setItem(itineraryStorageKey(), JSON.stringify(itinerary));
-  } catch (error) {
-    console.error("Error saving itinerary to localStorage:", error);
-    // Handle quota exceeded error gracefully
-    if (error instanceof DOMException && error.name === "QuotaExceededError") {
-      console.warn("localStorage quota exceeded, progress not saved");
-    }
-  }
-};
-
 /** What the reveal shows: an item, or a line saying why there is none. */
 export type ClaimedDrop = { drop: Drop | null; note: string | null };
 
 interface AdventureContextType {
+  /** The stops, empty until `stopsStatus` is "ready": never a stand-in list. */
   itineraryState: ItineraryItem[];
+  /** "failed" means they couldn't be read and this phone has no last copy. */
+  stopsStatus: StopsStatus;
+  retryStops: () => void;
   setItineraryState: React.Dispatch<React.SetStateAction<ItineraryItem[]>>;
   photos: Photo[];
   addPhoto: (checkpointId: string, photoData: Omit<Photo, "id" | "timestamp">) => Promise<void>;
@@ -189,25 +176,37 @@ type CouponType = {
 };
 
 export const AdventureProvider = ({ children }: { children: ReactNode }) => {
-  // Always start with the fresh initial itinerary. An account's stamps come from
-  // Supabase; a signed-out person's come from this phone (guestProgress.ts) once
-  // we know nobody is signed in.
-  const [itineraryState, setItineraryState] = useState<ItineraryItem[]>(initialItinerary);
+  // A reload opens on whoever this phone has saved as signed in, with the last
+  // stops it showed them. The sign-in check and the fresh plan follow.
+  const [opening] = useState(() => {
+    const account = accountOnDevice();
+    const last = account ? readLastStops<ItineraryItem, DatePlan>(deviceStore(), account.id) : null;
+    if (!account || !last) return { account, last: null };
+    setActivePlanId(last.plan.id);
+    return { account, last: { plan: last.plan, stops: applyPendingStamps(last.stops, loadQueue(account.id), activeCheckpointKey) } };
+  });
+
+  // The raw list. Pages get it only once it belongs to whoever is looking
+  // (`stopsStatus`): an account's stamps come from Supabase, a signed-out
+  // person's from this phone (guestProgress.ts).
+  const [itineraryState, setItineraryState] = useState<ItineraryItem[]>(opening.last?.stops ?? initialItinerary);
+  const itineraryRef = useRef(itineraryState);
+  itineraryRef.current = itineraryState;
+  /** The account `itineraryState` was read for. The ref is the same, for code between renders. */
+  const [stopsFor, setStopsFor] = useState<string | null>(opening.last ? opening.account.id : null);
+  const stopsForRef = useRef(stopsFor);
+  const [stopsFailedFor, setStopsFailedFor] = useState<string | null>(null);
+  const [stopsRetry, setStopsRetry] = useState(0);
   
   // Photos state
   const [photos, setPhotos] = useState<Photo[]>([]);
 
-  // Which saved date plan is live. Set by resolveLiveJourney on every load.
-  const [livePlan, setLivePlan] = useState<DatePlan | null>(null);
-  useEffect(() => {
-    onLivePlanResolved = setLivePlan;
-    return () => {
-      onLivePlanResolved = null;
-    };
-  }, []);
+  // Which saved date plan is live. Set with its stops, by showLiveStops.
+  const [livePlan, setLivePlan] = useState<DatePlan | null>(opening.last?.plan ?? null);
+  const livePlanRef = useRef(livePlan);
   
-  // Coupons state - initialize with defaults
-  const [coupons, setCoupons] = useState<CouponType[]>(() => [
+  // Coupons state - initialize with defaults, or empty until an account's own are read
+  const [coupons, setCoupons] = useState<CouponType[]>(() => opening.account ? [] : [
     {
       id: 1,
       title: "Free Zoo Negara Entry",
@@ -238,9 +237,11 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   ]);
 
   // User auth state
-  const [user, setUser] = useState<SupabaseUser | null>(null);
-  /** False until we've heard whether anyone is signed in: `user` is null before that too. */
+  const [user, setUser] = useState<SupabaseUser | null>(opening.account);
+  /** False until we've heard whether anyone is signed in. Before that `user` is only what this phone remembers. */
   const [authChecked, setAuthChecked] = useState(false);
+  /** The server couldn't be asked who this is. */
+  const [authUnknown, setAuthUnknown] = useState(false);
   /** The list on screen is this phone's signed-out one, so it may be saved as that. */
   const [guestStopsShown, setGuestStopsShown] = useState(false);
   // Who is signed in right now, for a load that finishes after they've left.
@@ -314,12 +315,10 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     };
   }, [user?.id]);
 
-  // Track if initial load from Supabase has completed to prevent infinite loops
-  const hasLoadedFromSupabase = useRef(false);
   // Track the initial state to detect if changes are from user actions vs initial load
   // ("initial" is historical: this is the baseline, the list as last written
   // to or read from the cloud. Stops that differ from it are waiting to sync.)
-  const initialItineraryStateRef = useRef<ItineraryItem[]>(initialItinerary);
+  const initialItineraryStateRef = useRef<ItineraryItem[]>(itineraryState);
 
   /**
    * Take in a fresh progress list from the cloud without dropping this
@@ -328,76 +327,76 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   const applyRemoteProgress = useCallback((remote: ItineraryItem[]) => {
     const baseline = initialItineraryStateRef.current;
     initialItineraryStateRef.current = [...remote];
-    setItineraryState((local) => {
-      const merged = mergeRemoteProgress(remote, local, baseline, activeCheckpointKey);
-      const defaultPortion = merged.slice(0, initialItinerary.length);
-      if (defaultPortion.length === initialItinerary.length) {
-        saveItineraryToStorage(defaultPortion);
-      }
-      return merged;
-    });
+    setItineraryState((local) => mergeRemoteProgress(remote, local, baseline, activeCheckpointKey));
   }, []);
 
-  // Initialize user auth state and listen for changes
+  /** Someone signed in, out, or as someone else. The same account again changes nothing. */
+  const changeUser = useCallback((next: SupabaseUser | null) => {
+    const previousId = signedInAsRef.current;
+    const nextId = next?.id ?? null;
+    if (!next) forgetLastStops(deviceStore()); // also one left by a sign-out this page didn't see
+    if (previousId !== nextId) {
+      signedInAsRef.current = nextId;
+
+      // Safety reset: ensure no per-user data bleeds across accounts
+      forgetLastStops(deviceStore());
+      forgetDatePlans();
+      // Clear per-user caches (fire-and-forget)
+      saveCustomStampsToIndexedDB([]).catch((err) =>
+        console.warn("Failed to clear custom stamps cache on user change:", err)
+      );
+      saveCustomCouponsToIndexedDB([]).catch((err) =>
+        console.warn("Failed to clear custom coupons cache on user change:", err)
+      );
+      photoStorage.clearAllPhotos().catch((err) =>
+        console.warn("Failed to clear photos cache on user change:", err)
+      );
+
+      // Reset in-memory state immediately (prevents old user UI flash)
+      stopsForRef.current = null;
+      setStopsFor(null);
+      setStopsFailedFor(null);
+      setActivePlanId(null);
+      livePlanRef.current = null;
+      setLivePlan(null);
+      setPhotos([]);
+      setCoupons([]);
+      setGuestStopsShown(false);
+      setItineraryState(initialItinerary);
+      initialItineraryStateRef.current = [...initialItinerary];
+    }
+    // The hourly token refresh reports the same account as a new object.
+    // Keeping the old object stops every [user] effect from reloading
+    // (and dropping check-ins that haven't synced yet).
+    setUser((previousUser) => nextAuthUser(previousUser, next));
+    setAuthChecked(true);
+  }, []);
+
+  // Listen for who is signed in
+  useEffect(
+    () =>
+      onAuthStateChange((authUser) => {
+        // Nobody, yet the sign-in is still saved here: it ran out and couldn't
+        // be renewed, which is no signal and not a sign-out.
+        if (!authUser && accountOnDevice()) setAuthUnknown(true);
+        else changeUser(authUser);
+      }),
+    [changeUser]
+  );
+
+  // Ask the server too: it knows about a sign-in that was cancelled.
   useEffect(() => {
-    // Get initial user. Same account, same object (see authUser.ts).
-    getCurrentUser().then((initialUser) => {
-      setUser((previousUser) => nextAuthUser(previousUser, initialUser));
-      setAuthChecked(true);
+    let cancelled = false;
+    setAuthUnknown(false);
+    checkCurrentUser().then((seen) => {
+      if (cancelled) return;
+      if (seen.known) changeUser(seen.user);
+      else setAuthUnknown(true);
     });
-
-    // Subscribe to auth changes
-    const unsubscribe = onAuthStateChange((authUser) => {
-      setUser((previousUser) => {
-        const previousUserId = previousUser?.id ?? null;
-        const nextUserId = authUser?.id ?? null;
-        const userChanged = previousUserId !== nextUserId;
-
-        // The hourly token refresh reports the same account as a new object.
-        // Keeping the old object stops every [user] effect from reloading
-        // (and dropping check-ins that haven't synced yet).
-        if (!userChanged) return nextAuthUser(previousUser, authUser);
-
-        // A different account (or sign-in / sign-out): load afresh.
-        hasLoadedFromSupabase.current = false;
-
-        // Safety reset: ensure no per-user data bleeds across accounts
-        if (userChanged) {
-          // Clear per-user caches (fire-and-forget)
-          saveCustomStampsToIndexedDB([]).catch((err) =>
-            console.warn("Failed to clear custom stamps cache on user change:", err)
-          );
-          saveCustomCouponsToIndexedDB([]).catch((err) =>
-            console.warn("Failed to clear custom coupons cache on user change:", err)
-          );
-          photoStorage.clearAllPhotos().catch((err) =>
-            console.warn("Failed to clear photos cache on user change:", err)
-          );
-
-          // Reset in-memory state immediately (prevents old user UI flash)
-          setPhotos([]);
-          setCoupons([]);
-          setGuestStopsShown(false);
-          setItineraryState(initialItinerary);
-          initialItineraryStateRef.current = [...initialItinerary];
-        }
-        
-        // If user logged out, reset to defaults (fresh initial itinerary)
-        if (previousUser && !authUser) {
-          console.log("User logged out - resetting to defaults");
-          setItineraryState(initialItinerary);
-          // Coupons will be refreshed automatically via the useEffect that depends on user
-        }
-        
-        return authUser;
-      });
-      setAuthChecked(true);
-    });
-
     return () => {
-      unsubscribe();
+      cancelled = true;
     };
-  }, []);
+  }, [changeUser, coupleRetry]);
 
   // Nobody signed in: put this phone's signed-out stamps back on the journey.
   useEffect(() => {
@@ -414,7 +413,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // Presence of a `profiles` row (not localStorage) gates first-login onboarding,
   // so this works correctly across devices/browsers for the same account.
   useEffect(() => {
-    if (!user) {
+    if (!user || !authChecked) {
       setProfile(null);
       setProfileChecked(false);
       return;
@@ -446,12 +445,12 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       cancelled = true;
     };
-  }, [user, profileRetry]);
+  }, [user, authChecked, profileRetry]);
 
   // Whose date this is. "Couldn't read it" is never taken as "no partner": that
   // would open the admin page to a partner with a weak signal.
   useEffect(() => {
-    if (!user) {
+    if (!user || !authChecked) {
       setCouple(null);
       setCoupleCheckedFor(null);
       setCoupleFailedFor(null);
@@ -476,7 +475,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       cancelled = true;
     };
-  }, [user, coupleRetry, profileRetry]);
+  }, [user, authChecked, coupleRetry, profileRetry]);
 
   // With no partner yet, look again whenever they come back to the page: they
   // may have joined someone on their phone, or their partner may have used the
@@ -497,7 +496,10 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       setCouple(read.couple);
       setCoupleCheckedFor(user.id);
       // They joined someone else's date: everything on this page was their own.
-      if (coupleKnown && read.couple?.partnerId === user.id) window.location.reload();
+      if (coupleKnown && read.couple?.partnerId === user.id) {
+        forgetLastStops(deviceStore());
+        window.location.reload();
+      }
     };
     window.addEventListener("focus", lookAgain);
     document.addEventListener("visibilitychange", lookAgain);
@@ -520,134 +522,155 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // see src/utils/coupleScope.ts for the single predicate both the client and
   // the RLS policies follow.
 
-  // Load custom stamps, merge with defaults, then sync from Supabase
-  // Only run once when user becomes available, not on every user change
-  useEffect(() => {
-    // Skip if already loaded or no user
-    if (hasLoadedFromSupabase.current || !user) {
-      console.log("Load effect skipped - hasLoaded:", hasLoadedFromSupabase.current, "user:", !!user);
-      return;
-    }
-
-    console.log("Load effect running - loading from Supabase");
-
-    const loadCustomStamps = async () => {
-      try {
-        
-        // Load custom stamps ONLY if user is authenticated
-        // When logged out, show only default stamps
-        let customStamps: any[] = [];
-        if (user) {
-          try {
-            if (!hasLoadedFromSupabase.current) {
-              // Load from Supabase and sync to IndexedDB (even if empty to clear stale cache)
-              const stampsResult = await loadCustomStampsResult();
-              if (stampsResult.ok) {
-                await saveCustomStampsToIndexedDB(stampsResult.data);
-                customStamps = stampsResult.data;
-              } else {
-                // Supabase error/unavailable -> fallback to IndexedDB
-                customStamps = await getAllCustomStamps();
-              }
-            } else {
-              // Load from IndexedDB
-              customStamps = await getAllCustomStamps();
-            }
-          } catch (customError) {
-            console.warn("Could not load custom stamps:", customError);
-            // Try to load from IndexedDB as fallback
-            try {
-              customStamps = await getAllCustomStamps();
-            } catch (fallbackError) {
-              console.warn("Could not load custom stamps from IndexedDB:", fallbackError);
-            }
-          }
-        } else {
-          // User not logged in - don't load custom stamps
-          console.log("User not logged in - showing default stamps only");
-        }
-
-        /* An admin has pulled these. Dropped before anything downstream sees
-           them, so a hidden stamp is absent from the order, the map and the
-           check-in, not merely greyed out. Deleting stays a separate, harsher
-           button in the panel. */
-        customStamps = customStamps.filter((stamp) => !stamp.hidden);
-        // Build the live date plan's journey: its stops, its order, its exclusions.
-        const mergedItinerary = await resolveLiveJourney(customStamps);
-
-        // Load from Supabase and merge (Supabase takes precedence - last-write-wins)
-        // Only load if user is authenticated
-        if (user) {
-          // User is authenticated - load from Supabase
-          if (!hasLoadedFromSupabase.current) {
-            try {
-              console.log("Loading stamps progress from Supabase for user:", user.email);
-              // Weak signal: when progress can't be read, show the plan with
-              // whatever is still waiting on this phone rather than nothing.
-              const loaded = await loadStampsProgressResult(mergedItinerary);
-              if (!stillSignedInAs(user.id)) return;
-              const supabaseItinerary = applyPendingStamps<ItineraryItem>(
-                loaded.ok ? loaded.data : mergedItinerary,
-                loadQueue(user.id),
-                activeCheckpointKey
-              );
-              console.log("Loaded stamps from Supabase, applying state. Found", supabaseItinerary.length, "stamps");
-              
-              // Set flag BEFORE setting state to prevent other effects from interfering
-              hasLoadedFromSupabase.current = true;
-              
-              // Update the initial state ref to the loaded state BEFORE setting state
-              // This ensures sync effect knows this is the baseline
-              initialItineraryStateRef.current = [...supabaseItinerary];
-              
-              // Use functional update to ensure we're setting the correct state
-              setItineraryState(() => {
-                console.log("Setting state from Supabase load");
-                return supabaseItinerary;
-              });
-            } catch (error) {
-              console.error("Error loading from Supabase, using local data:", error);
-              if (!stillSignedInAs(user.id)) return;
-              // Only set flag on error too, so we don't retry endlessly
-              hasLoadedFromSupabase.current = true;
-              initialItineraryStateRef.current = [...mergedItinerary];
-              setItineraryState(mergedItinerary);
-            }
-          } else {
-            // Already loaded from Supabase - DO NOT update state
-            // This prevents overwriting user changes
-            console.log("Already loaded from Supabase - skipping to preserve user changes");
-          }
-        } else {
-          // No user yet - don't set state (keep initial state)
-          // When user becomes available, we'll load from Supabase
-          console.log("No user yet, keeping initial state");
-        }
-      } catch (error) {
-        console.error("Error loading custom stamps:", error);
-        if (!stillSignedInAs(user.id)) return;
-        // On error, try to load settings and use fresh defaults (respecting disabled stamps)
-        try {
-          const settings = await getAdminSettings();
-          const disabledTitles = settings.disabledDefaultStamps || [];
-          const fallbackItinerary = initialItinerary.filter(
-            (stamp) => !disabledTitles.includes(stamp.title)
-          );
-          setItineraryState(fallbackItinerary.length > 0 ? fallbackItinerary : []);
-        } catch (fallbackError) {
-          console.error("Error in fallback, using empty array:", fallbackError);
-          // Last resort - empty array (respects admin decision to hide all)
-          setItineraryState([]);
-        }
-      }
-    };
-
-    loadCustomStamps();
-  }, [user, stillSignedInAs]); // Only run when user changes from null to a user (initial load)
-
   // Debounce timer for Supabase sync
   const syncTimerRef = useRef<NodeJS.Timeout | null>(null);
-  
+
+  /** Keep a copy of the stops for the next page load: what the cloud or the queue has, nothing unsaved. */
+  const keepLastStops = useCallback((userId: string) => {
+    if (stopsForRef.current !== userId || !livePlanRef.current) return;
+    saveLastStops(deviceStore(), userId, { plan: livePlanRef.current, stops: initialItineraryStateRef.current });
+  }, []);
+
+  /**
+   * Put stops collected since the last sync in the offline queue, which keeps
+   * them on this phone until they're sent. Returns what else changed.
+   */
+  const queueNewStamps = useCallback((userId: string, stops: ItineraryItem[]) => {
+    const baseline = initialItineraryStateRef.current;
+    const changes = changedStops(baseline, stops, activeCheckpointKey);
+    const before = new Map(baseline.map((item) => [activeCheckpointKey(item), item] as const));
+    const queued: ItineraryItem[] = [];
+    const queuedNextKeys = new Set<string>();
+    const uncollected: string[] = [];
+    for (const item of changes) {
+      const key = activeCheckpointKey(item);
+      const was = before.get(key);
+      if (item.isPast && !was?.isPast) {
+        const index = stops.findIndex((stop) => activeCheckpointKey(stop) === key);
+        const next = index >= 0 ? stops[index + 1] : undefined;
+        const nextKey = next && next.isActive && !next.isPast ? activeCheckpointKey(next) : undefined;
+        if (nextKey) queuedNextKeys.add(nextKey);
+        queueOp(userId, {
+          id: opId("stamp", key),
+          kind: "stamp",
+          stampKey: key,
+          checkedAt: item.checkedAt || new Date().toISOString(),
+          ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
+          ...(nextKey ? { nextKey } : {}),
+          place: placeOf(key),
+          at: Date.now(),
+          attempts: 0,
+        });
+        queued.push(item);
+      } else if (!item.isPast && was?.isPast) {
+        uncollected.push(key);
+      }
+    }
+    // The next stop made active by a queued stamp goes with that stamp.
+    for (const item of changes) {
+      if (!item.isPast && queuedNextKeys.has(activeCheckpointKey(item))) queued.push(item);
+    }
+    const queuedKeys = new Set(queued.map(activeCheckpointKey));
+
+    // A reset stop must not come back from the queue.
+    if (uncollected.length > 0) dropQueuedStamps(userId, uncollected);
+    // Queued stops are now the queue's job, so they join the baseline.
+    if (queued.length > 0) {
+      initialItineraryStateRef.current = markSynced(baseline, queued, activeCheckpointKey);
+      keepLastStops(userId);
+    }
+    return { queued, before, direct: changes.filter((item) => !queuedKeys.has(activeCheckpointKey(item))) };
+  }, [keepLastStops]);
+
+  /** Put a freshly read plan on screen, over the last copy or an earlier read. */
+  const showLiveStops = useCallback((userId: string, { plan, stops }: LiveStops) => {
+    // A sync waiting to run was worked out against the old list. The new list
+    // sets it off again if anything is still unsaved.
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    const shown = stopsForRef.current === userId;
+    const samePlan = getActivePlanId() === plan.id;
+    // Check-ins made on the plan that was up belong to that plan.
+    if (shown && !samePlan) queueNewStamps(userId, itineraryRef.current);
+
+    setActivePlanId(plan.id);
+    livePlanRef.current = plan;
+    setLivePlan(plan);
+    const fresh = applyPendingStamps<ItineraryItem>(stops, loadQueue(userId), activeCheckpointKey);
+    if (shown && samePlan) {
+      applyRemoteProgress(fresh);
+    } else {
+      initialItineraryStateRef.current = [...fresh];
+      setItineraryState(fresh);
+    }
+    stopsForRef.current = userId;
+    setStopsFor(userId);
+    setStopsFailedFor(null);
+    keepLastStops(userId);
+  }, [applyRemoteProgress, keepLastStops, queueNewStamps]);
+
+  const readRun = useRef(0);
+  const shownRun = useRef(0);
+  /**
+   * Read the plan and show it. A failed read (weak signal) keeps what's on
+   * screen, and an older read never lands over a newer one. Resolves whether
+   * the stops on screen are now fresh.
+   */
+  const refreshStops = useCallback(async (userId: string): Promise<boolean> => {
+    const run = ++readRun.current;
+    const live = await readLiveStops().catch((error) => {
+      console.error("Error loading the stops:", error);
+      return null;
+    });
+    if (!live || !stillSignedInAs(userId)) return false;
+    if (run > shownRun.current) {
+      shownRun.current = run;
+      showLiveStops(userId, live);
+    }
+    return true;
+  }, [showLiveStops, stillSignedInAs]);
+
+  const tryStopsAgain = useRef<() => void>(() => undefined);
+  // The first load for this account: a few tries, then again whenever the
+  // signal or the person comes back.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    let trying = false;
+    let done = false;
+    setStopsFailedFor(null);
+    const load = async () => {
+      if (trying || done) return;
+      trying = true;
+      for (let attempt = 0; attempt < 3 && !cancelled && !done; attempt++) {
+        if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+        if (!cancelled) done = await refreshStops(user.id);
+      }
+      trying = false;
+      if (!cancelled && !done) setStopsFailedFor(user.id);
+    };
+    tryStopsAgain.current = () => void load();
+    const patience = setTimeout(() => {
+      if (!done) setStopsFailedFor(user.id);
+    }, STOPS_PATIENCE_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    void load();
+    window.addEventListener("online", load);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      clearTimeout(patience);
+      window.removeEventListener("online", load);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [user, stopsRetry, refreshStops]);
+
+  // A sign-in that had run out was renewed: what failed before can work now.
+  useEffect(() => {
+    if (authChecked) tryStopsAgain.current();
+  }, [authChecked]);
+
   // Realtime subscription cleanup ref
   const unsubscribeStampsRef = useRef<(() => void) | null>(null);
 
@@ -667,50 +690,9 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     // Scope the realtime filter the same way the read/write paths in
     // supabaseSync.ts do: couple-wide once linked (a partner's write may
     // carry their own user_id, not ours), user-scoped while solo.
-    const unsubscribe = subscribeToStampsProgress({ coupleId: couple?.id ?? null, userId: user.id }, async () => {
+    const unsubscribe = subscribeToStampsProgress({ coupleId: couple?.id ?? null, userId: user.id }, () => {
       console.log("Realtime stamps update received, reloading...");
-      
-      try {
-        // Reload stamps similar to how we do in the initial load
-        // Load custom stamps
-        let customStamps: any[] = [];
-        try {
-          const stampsResult = await loadCustomStampsResult();
-          if (stampsResult.ok) {
-            await saveCustomStampsToIndexedDB(stampsResult.data);
-            customStamps = stampsResult.data;
-          } else {
-            customStamps = await getAllCustomStamps();
-          }
-        } catch (customError) {
-          console.warn("Could not load custom stamps:", customError);
-          try {
-            customStamps = await getAllCustomStamps();
-          } catch (fallbackError) {
-            console.warn("Could not load custom stamps from IndexedDB:", fallbackError);
-          }
-        }
-
-        /* An admin has pulled these. Dropped before anything downstream sees
-           them, so a hidden stamp is absent from the order, the map and the
-           check-in, not merely greyed out. Deleting stays a separate, harsher
-           button in the panel. */
-        customStamps = customStamps.filter((stamp) => !stamp.hidden);
-        // Same plan-aware journey as the initial load (this path used to drop the admin order).
-        const mergedItinerary = await resolveLiveJourney(customStamps);
-
-        // Load progress from Supabase. A failed read (weak signal) keeps what's on
-        // screen; stamps waiting on this phone stay shown, and check-ins this phone
-        // hasn't written yet are kept (they're written on the next sync).
-        const loaded = await loadStampsProgressResult(mergedItinerary);
-        if (!loaded.ok) return;
-        if (!stillSignedInAs(user.id)) return;
-        applyRemoteProgress(
-          applyPendingStamps<ItineraryItem>(loaded.data, loadQueue(user.id), activeCheckpointKey)
-        );
-      } catch (error) {
-        console.error("Error reloading stamps from realtime update:", error);
-      }
+      void refreshStops(user.id);
     });
 
     unsubscribeStampsRef.current = unsubscribe;
@@ -725,26 +707,19 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     // `couple?.id` is included so linking re-establishes the subscription on
     // the couple-scoped filter instead of staying pinned to the pre-link
     // user-scoped one until a hard refresh.
-  }, [user, couple?.id, applyRemoteProgress, stillSignedInAs]);
+  }, [user, couple?.id, refreshStops]);
 
-  // Save to localStorage and sync to Supabase whenever itineraryState changes.
+  // Sync to Supabase whenever itineraryState changes (signed out: save on this phone).
   //
   // Only the stops that changed since the last sync (or cloud load) are
   // written. Writing the whole list let a phone with a stale list un-check
   // stops the partner had checked in the meantime.
   useEffect(() => {
-    // Only save the default stamps portion (first N items matching initialItinerary length)
-    const defaultPortion = itineraryState.slice(0, initialItinerary.length);
-    if (defaultPortion.length === initialItinerary.length) {
-      // Always save to localStorage (immediate, always succeeds)
-      saveItineraryToStorage(defaultPortion);
-    }
-
     if (shouldSaveGuestProgress({ signedIn: !!user, guestStopsShown })) saveGuestProgress(deviceStore(), itineraryState);
 
-    // Only sync once signed in and the first cloud load has set the baseline,
-    // so the starting list is never written over the cloud's.
-    if (!user || !hasLoadedFromSupabase.current) {
+    // Only sync a list that is this account's, so the starting list is never
+    // written over the cloud's.
+    if (!user || stopsFor !== user.id) {
       return;
     }
 
@@ -758,58 +733,13 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     }
 
     syncTimerRef.current = setTimeout(async () => {
-      // Work out the changes when the timer fires: a cloud reload may have
-      // moved the baseline during the wait.
-      const stateToSync = [...itineraryState];
-      const baseline = initialItineraryStateRef.current;
-      const changes = changedStops(baseline, stateToSync, activeCheckpointKey);
-      if (changes.length === 0) return;
-
       /* Weak signal mode: a newly collected stop is saved on this phone first
          and sent on its own (with the next stop it makes active), so it is
          never lost offline. A new photo on a stop is saved by itself. Resets
-         are the admin page's, and it writes those. */
-      const before = new Map(baseline.map((item) => [activeCheckpointKey(item), item] as const));
-      const queued: ItineraryItem[] = [];
-      const queuedNextKeys = new Set<string>();
-      const uncollected: string[] = [];
-      for (const item of changes) {
-        const key = activeCheckpointKey(item);
-        const was = before.get(key);
-        if (item.isPast && !was?.isPast) {
-          const index = stateToSync.findIndex((stop) => activeCheckpointKey(stop) === key);
-          const next = index >= 0 ? stateToSync[index + 1] : undefined;
-          const nextKey = next && next.isActive && !next.isPast ? activeCheckpointKey(next) : undefined;
-          if (nextKey) queuedNextKeys.add(nextKey);
-          queueOp(user.id, {
-            id: opId("stamp", key),
-            kind: "stamp",
-            stampKey: key,
-            checkedAt: item.checkedAt || new Date().toISOString(),
-            ...(item.imageUrl ? { imageUrl: item.imageUrl } : {}),
-            ...(nextKey ? { nextKey } : {}),
-            place: placeOf(key),
-            at: Date.now(),
-            attempts: 0,
-          });
-          queued.push(item);
-        } else if (!item.isPast && was?.isPast) {
-          uncollected.push(key);
-        }
-      }
-      // The next stop made active by a queued stamp goes with that stamp.
-      for (const item of changes) {
-        if (!item.isPast && queuedNextKeys.has(activeCheckpointKey(item))) queued.push(item);
-      }
-      const queuedKeys = new Set(queued.map(activeCheckpointKey));
-      const direct = changes.filter((item) => !queuedKeys.has(activeCheckpointKey(item)));
-
-      // A reset stop must not come back from the queue.
-      if (uncollected.length > 0) dropQueuedStamps(user.id, uncollected);
-      // Queued stops are now the queue's job, so they join the baseline.
-      if (queued.length > 0) {
-        initialItineraryStateRef.current = markSynced(initialItineraryStateRef.current, queued, activeCheckpointKey);
-      }
+         are the admin page's, and it writes those.
+         Worked out when the timer fires: a cloud reload may have moved the
+         baseline during the wait. */
+      const { queued, before, direct } = queueNewStamps(user.id, itineraryState);
 
       try {
         // A photo that didn't save stays out of the baseline and is tried again
@@ -833,7 +763,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         clearTimeout(syncTimerRef.current);
       }
     };
-  }, [itineraryState, user, guestStopsShown]);
+  }, [itineraryState, user, stopsFor, guestStopsShown, queueNewStamps]);
 
   // Refresh photos from IndexedDB - memoized to prevent infinite loops
   const refreshPhotos = useCallback(async () => {
@@ -1183,47 +1113,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
 
-    try {
-      // Load custom stamps from Supabase (overwrite local when user logs in)
-      let customStamps: any[] = [];
-      try {
-        const stampsResult = await loadCustomStampsResult();
-        if (stampsResult.ok) {
-          await saveCustomStampsToIndexedDB(stampsResult.data);
-          customStamps = stampsResult.data;
-        } else {
-          customStamps = await getAllCustomStamps();
-        }
-      } catch (customError) {
-        console.warn("Could not load custom stamps from Supabase:", customError);
-        try {
-          customStamps = await getAllCustomStamps();
-        } catch (fallbackError) {
-          console.warn("Could not load custom stamps from IndexedDB:", fallbackError);
-        }
-      }
-
-      /* An admin has pulled these. Dropped before anything downstream sees
-         them, so a hidden stamp is absent from the order, the map and the
-         check-in, not merely greyed out. Deleting stays a separate, harsher
-         button in the panel. */
-      customStamps = customStamps.filter((stamp) => !stamp.hidden);
-      // Build the live date plan's journey (shared with every other load path).
-      const mergedItinerary = await resolveLiveJourney(customStamps);
-
-      // Load progress from Supabase. A failed read (weak signal) keeps what's on
-      // screen; stamps waiting on this phone stay shown, and check-ins this phone
-      // hasn't written yet are kept (they're written on the next sync).
-      const loaded = await loadStampsProgressResult(mergedItinerary);
-      if (!loaded.ok) return;
-      if (!stillSignedInAs(user.id)) return;
-      applyRemoteProgress(
-        applyPendingStamps<ItineraryItem>(loaded.data, loadQueue(user.id), activeCheckpointKey)
-      );
-    } catch (error) {
-      console.error("Error reloading stamps from cloud:", error);
-    }
-  }, [user, applyRemoteProgress, stillSignedInAs]);
+    await refreshStops(user.id);
+  }, [user, refreshStops]);
 
   // Submit handler for first-login trainer onboarding
   const handleOnboardingSubmit = useCallback(async (data: { displayName: string; birthday: string; trainerName: string; avatarId: string; teamId: string }) => {
@@ -1361,7 +1252,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
 
   // Ask ahead what each stop holds, whenever the journey changes, so a stop
   // collected with no signal still has its item to show.
-  const journeyKeys = itineraryState === initialItinerary ? "" : itineraryState.map(activeCheckpointKey).join("\n");
+  const journeyKeys = user && stopsFor === user.id ? itineraryState.map(activeCheckpointKey).join("\n") : "";
   useEffect(() => {
     if (user && journeyKeys) void refreshDropOffers(user.id);
   }, [user, journeyKeys]);
@@ -1412,6 +1303,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // Upgrade path if the reload ever feels heavy: extract the mount effect's
   // body into a `loadEverything()` and call that instead.
   const refreshCouple = useCallback(async (): Promise<void> => {
+    forgetLastStops(deviceStore()); // those were the pre-link ones
     window.location.reload();
   }, []);
 
@@ -1487,13 +1379,25 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     !!user &&
     profileChecked &&
     profileGate({ ok: true, profile }) === "onboarding";
+  const stopsStatus = stopsStatusOf({ userId: user?.id ?? null, stopsFor, failedFor: stopsFailedFor, guestStopsShown });
   // The profile couldn't be read: offer a retry instead of first-time setup.
-  const profileUnavailable = trainerCardEnabled === true && !!user && profileLoadFailed && !profile;
+  // Not over the stops, though: with no signal those are what they came for.
+  const profileUnavailable = trainerCardEnabled === true && !!user && profileLoadFailed && !profile && stopsStatus !== "ready";
+
+  // The signal is back: read the profile that wouldn't load.
+  useEffect(() => {
+    if (!profileLoadFailed) return;
+    const again = () => setProfileRetry((n) => n + 1);
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [profileLoadFailed]);
 
   return (
     <AdventureContext.Provider
       value={{
-        itineraryState,
+        itineraryState: stopsStatus === "ready" ? itineraryState : NO_STOPS,
+        stopsStatus,
+        retryStops: () => setStopsRetry((n) => n + 1),
         setItineraryState,
         photos,
         addPhoto,
@@ -1512,7 +1416,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         couple,
         adminAccount: {
           checked: authChecked && (!user || coupleCheckedFor === user.id),
-          failed: coupleFailed,
+          failed: coupleFailed || (authUnknown && !authChecked),
           userId: user?.id ?? null,
           coupleOwnerId: couple?.ownerId ?? null,
         },
@@ -1546,7 +1450,10 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
           <button
             type="button"
             className="min-h-11 rounded-full bg-primary px-6 py-2 text-primary-foreground"
-            onClick={() => setProfileRetry((n) => n + 1)}
+            onClick={() => {
+              setProfileRetry((n) => n + 1);
+              setStopsRetry((n) => n + 1);
+            }}
           >
             Try again
           </button>

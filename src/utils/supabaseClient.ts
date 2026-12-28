@@ -20,6 +20,9 @@ export const supabase = supabaseUrl && supabaseAnonKey
     })
   : null;
 
+/** Where Supabase keeps the sign-in in this browser (its own default name). */
+export const authStorageKey = supabaseUrl ? `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token` : "";
+
 // Ensure anonymous user is authenticated
 export const ensureAnonymousUser = async (): Promise<string | null> => {
   if (!supabase) {

@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Camera, Image as ImageIcon, AlertCircle, X, Trash2, ArrowLeft, Upload } from 'lucide-react';
 import { saveCameraPhoto, getUndevelopedPhotosCount, getAllCameraPhotos, deleteCameraPhoto, markCameraPhotoDeveloped, type CameraPhoto } from '@/utils/adminStorage';
 import { useAdventure } from '@/contexts/AdventureContext';
+import StopsNotReady from '@/components/StopsNotReady';
 import { checkpointKey } from '@/utils/memoryBookGenerator';
 import { uploadPhotoToStorage } from '@/utils/photoUpload';
 import { syncCheckpointPhoto } from '@/utils/supabaseSync';
@@ -22,7 +23,7 @@ import {
 import { isVideoFrameReady, isBlankCapture } from '@/utils/cameraCapture';
 
 const CameraPage = () => {
-  const { itineraryState, upsertPhoto, user, queuePhotoUpload, flushOffline } = useAdventure();
+  const { itineraryState, stopsStatus, upsertPhoto, user, queuePhotoUpload, flushOffline } = useAdventure();
   const [undevelopedCount, setUndevelopedCount] = useState(0);
   const [isCapturing, setIsCapturing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -305,6 +306,7 @@ const CameraPage = () => {
           <div className="bg-zinc-900 rounded-lg p-6 max-w-sm w-full border border-zinc-700">
             <h3 className="text-lg font-bold mb-4">Choose Checkpoint</h3>
             <div className="max-h-60 overflow-y-auto mb-6 space-y-2">
+              {stopsStatus !== 'ready' && <StopsNotReady className="py-6" />}
               {itineraryState.map((item) => (
                 <button
                   key={item.title}

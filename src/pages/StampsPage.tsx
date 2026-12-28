@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useLocation } from "react-router-dom";
 import StampCollectionSection from "@/components/StampCollectionSection";
+import StopsNotReady from "@/components/StopsNotReady";
 import Footer from "@/components/Footer";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { sprites, type ItineraryItem, checkLocation, type Photo as PhotoType } from "@/components/TimelineSection";
@@ -34,7 +35,7 @@ import DayRemindersSwitch from "@/components/DayRemindersSwitch";
 
 const StampsPage = () => {
   const location = useLocation();
-  const { itineraryState, setItineraryState, addPhoto, upsertPhoto, getPhotosByCheckpoint, deletePhoto, reloadStampsFromCloud, user, claimDrop, claimReward, flushOffline, queuePhotoUpload } = useAdventure();
+  const { itineraryState, stopsStatus, setItineraryState, addPhoto, upsertPhoto, getPhotosByCheckpoint, deletePhoto, reloadStampsFromCloud, user, claimDrop, claimReward, flushOffline, queuePhotoUpload } = useAdventure();
   const [isLoadingStamps, setIsLoadingStamps] = useState(false);
   const hasLoadedOnMountRef = useRef(false);
   const [selectedEvent, setSelectedEvent] = useState<ItineraryItem | null>(null);
@@ -47,6 +48,8 @@ const StampsPage = () => {
   const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
   const [pendingReveal, setPendingReveal] = useState<{
     eventIndex: number;
+    /** The stop itself: the list can change under an open reveal, and its place with it. */
+    stopKey: string;
     /** "coins" is a stamp with no location: no item is coming, so the coins are
      *  the whole reveal. See `handleMarkAsDone`. */
     variant: "drop" | "coins";
@@ -110,13 +113,16 @@ const StampsPage = () => {
     }
   }, [selectedEvent, getPhotosByCheckpoint]);
 
-  const commitCheckpointDone = async (eventIndex: number) => {
-    const item = itineraryState[eventIndex];
+  const commitCheckpointDone = async (stopKey: string) => {
+    const item = itineraryState.find((stop) => activeCheckpointKey(stop) === stopKey);
+    if (!item) return; // taken out of the plan since
     const now = new Date().toISOString();
     const updatedItem: ItineraryItem = { ...item, isPast: true, isActive: false, checkedAt: now };
 
     setItineraryState(prev => {
       const updated = [...prev];
+      const eventIndex = prev.findIndex((stop) => activeCheckpointKey(stop) === stopKey);
+      if (eventIndex < 0) return prev;
       const wasActive = prev[eventIndex].isActive;
       updated[eventIndex] = updatedItem;
       if (wasActive) {
@@ -152,7 +158,7 @@ const StampsPage = () => {
     // committed when she dismisses it, exactly as on the drop path.
     if (!item.location) {
       setLocationError(null);
-      setPendingReveal({ eventIndex, variant: "coins", item: null, drop: null, note: null, coins: 0 });
+      setPendingReveal({ eventIndex, stopKey: activeCheckpointKey(item), variant: "coins", item: null, drop: null, note: null, coins: 0 });
       claimReward(stampReason(activeCheckpointKey(item))).then((paid) => {
         setPendingReveal((prev) =>
           prev && prev.eventIndex === eventIndex ? { ...prev, coins: paid } : prev,
@@ -185,7 +191,7 @@ const StampsPage = () => {
       // Location check passed — open the PokéStop reveal instead of committing immediately.
       setIsCheckingLocation(false);
       setLocationError(null);
-      setPendingReveal({ eventIndex, variant: "drop", item: null, drop: null, note: null, coins: 0 });
+      setPendingReveal({ eventIndex, stopKey: activeCheckpointKey(item), variant: "drop", item: null, drop: null, note: null, coins: 0 });
 
       // The server picks the item; the last checkpoint always drops a rare.
       const isFinale = eventIndex === itineraryState.length - 1;
@@ -332,7 +338,8 @@ const StampsPage = () => {
     window.open(url, "_blank");
   };
 
-  // Derived progress for the editorial hero
+  // Derived progress for the editorial hero, once the stops are the right ones
+  const stopsReady = stopsStatus === "ready";
   const completedStamps = itineraryState.filter((i) => i.isPast).length;
   const totalStamps = itineraryState.length;
   const nextStop = itineraryState.find((i) => !i.isPast);
@@ -377,18 +384,20 @@ const StampsPage = () => {
                 dotGrid="tl"
                 aspectClassName="aspect-square"
                 annotate={
-                  <>
-                    {totalStamps} stops,
-                    <br />
-                    all in
-                    <br />
-                    one day.
-                  </>
+                  stopsReady && (
+                    <>
+                      {totalStamps} stops,
+                      <br />
+                      all in
+                      <br />
+                      one day.
+                    </>
+                  )
                 }
                 caption="Your special day"
               >
                 {/* floating keepsake card — live progress */}
-                <div className="absolute right-3 -bottom-6 w-[15rem] bg-card border border-border rounded-2xl p-[18px] shadow-romantic hidden lg:block">
+                {stopsReady && <div className="absolute right-3 -bottom-6 w-[15rem] bg-card border border-border rounded-2xl p-[18px] shadow-romantic hidden lg:block">
                   <Eyebrow className="mb-2.5">Today</Eyebrow>
                   <div className="flex items-baseline justify-between">
                     <span className="font-serif font-bold text-rose text-[40px] leading-none">
@@ -404,14 +413,14 @@ const StampsPage = () => {
                       Next: {nextStop.title}, {nextStop.time}
                     </p>
                   )}
-                </div>
+                </div>}
               </EditorialFigure>
             </motion.div>
           </div>
         </section>
 
         {/* Progress stats */}
-        <section className="py-12 md:py-16 border-t border-border">
+        {stopsReady && <section className="py-12 md:py-16 border-t border-border">
           <div className="container px-6">
             <Eyebrow className="mb-10">By the day <span className="no">· so far</span></Eyebrow>
             <div className="grid sm:grid-cols-3 gap-10">
@@ -430,10 +439,12 @@ const StampsPage = () => {
               />
             </div>
           </div>
-        </section>
+        </section>}
 
         {/* Loading State */}
-        {isLoadingStamps ? (
+        {!stopsReady ? (
+          <StopsNotReady className="min-h-[400px] border-t border-border" />
+        ) : isLoadingStamps ? (
           <div className="min-h-[400px] flex items-center justify-center bg-background">
             <motion.div
               className="text-center"
@@ -769,7 +780,7 @@ const StampsPage = () => {
         {pendingReveal && (
           <PokeStopRevealModal
             isOpen={!!pendingReveal}
-            checkpointTitle={itineraryState[pendingReveal.eventIndex]?.title ?? ""}
+            checkpointTitle={itineraryState.find((stop) => activeCheckpointKey(stop) === pendingReveal.stopKey)?.title ?? ""}
             xpAwarded={XP_WEIGHTS.stamp + (pendingReveal.drop?.rarity === "rare" ? XP_WEIGHTS.rareItem : 0)}
             item={pendingReveal.item}
             rarity={pendingReveal.drop?.rarity ?? null}
@@ -777,7 +788,7 @@ const StampsPage = () => {
             coinsAwarded={pendingReveal.coins}
             variant={pendingReveal.variant}
             onContinue={() => {
-              commitCheckpointDone(pendingReveal.eventIndex);
+              commitCheckpointDone(pendingReveal.stopKey);
               setPendingReveal(null);
               setSelectedEvent(null);
             }}

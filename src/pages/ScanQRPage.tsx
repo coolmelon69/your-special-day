@@ -18,12 +18,14 @@ const ScanQRPage = () => {
      flag would still read `false` on every frame after the first hit. */
   const busyRef = useRef(false);
   const navigate = useNavigate();
-  const { coupons, user, refreshCoupons, itineraryState } = useAdventure();
+  const { coupons, user, refreshCoupons, itineraryState, stopsStatus } = useAdventure();
   /* Refs for the same reason as busyRef: the scan callback is captured once. */
   const couponsRef = useRef(coupons);
   couponsRef.current = coupons;
   const completedStampsRef = useRef(0);
   completedStampsRef.current = itineraryState.filter((item) => item.isPast).length;
+  const stopsReadyRef = useRef(false);
+  stopsReadyRef.current = stopsStatus === "ready";
 
   /** Show the problem, then hand the camera back so they can try again. */
   const rejectScan = useCallback((title: string, description: string) => {
@@ -94,6 +96,12 @@ const ScanQRPage = () => {
 
       if (!user) {
         rejectScan("Not signed in", "Sign in on this device before redeeming a coupon.");
+        return;
+      }
+
+      // Without the stops every coupon looks locked.
+      if (!stopsReadyRef.current) {
+        rejectScan("Your stops haven't loaded yet", "Check your connection, then scan it again.");
         return;
       }
 

@@ -152,13 +152,15 @@ const cases: Array<[string, () => Promise<void> | void]> = [
     assert.match(code, /shouldSaveGuestProgress\(\{ signedIn: !!user, guestStopsShown \}\)\)[\s{]*saveGuestProgress\(/);
   }],
   ["changing account stops the signed-out saving at once", () => {
-    const handler = code.slice(code.indexOf("if (userChanged) {"), code.indexOf("return authUser;"));
+    const handler = code.slice(code.indexOf("const changeUser ="), code.indexOf("setUser((previousUser)"));
     assert.match(handler, /setGuestStopsShown\(false\)/);
   }],
   ["an account's list that arrives after signing out is dropped", () => {
-    // First load, live update and reload each check whose list it is before showing it.
-    const checks = [...code.matchAll(/if \(!stillSignedInAs\(user\.id\)\) return;/g)].length;
-    assert.ok(checks >= 3, `found ${checks} checks, expected at least 3`);
+    // First load, live update and reload all read through refreshStops, which
+    // checks whose list it is before showing it.
+    assert.match(code, /if \(!live \|\| !stillSignedInAs\(userId\)\) return false;[\s\S]{0,200}showLiveStops\(userId, live\)/);
+    assert.equal([...code.matchAll(/await readLiveStops\(\)/g)].length, 1);
+    assert.equal([...code.matchAll(/showLiveStops\(userId, live\)/g)].length, 1);
   }],
 ];
 

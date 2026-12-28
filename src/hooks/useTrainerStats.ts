@@ -8,11 +8,11 @@ import { collectedStampXp, computeTrainerStats } from "@/utils/trainerCard";
  * The signed-in trainer's XP and level. Shared by the trainer card and the
  * couple's shop page, so a price can't be locked on one and open on the other.
  *
- * `ready` is false until the badge data and the couple's own ranks are in:
+ * `ready` is false until the badge data, the stops and the couple's own ranks are in:
  * before that the level can read wrong.
  */
 export const useTrainerStats = () => {
-  const { profile, itineraryState, trainerConfig, trainerConfigReady } = useAdventure();
+  const { profile, itineraryState, stopsStatus, trainerConfig, trainerConfigReady } = useAdventure();
   const categories = useCafeCategories();
   const places = useAllCafePlaces();
 
@@ -35,5 +35,5 @@ export const useTrainerStats = () => {
     collectedStampXp(collectedStamps, trainerConfig),
   );
 
-  return { achievements, stats, ready: !!categories.data && !!places.data && trainerConfigReady };
+  return { achievements, stats, ready: !!categories.data && !!places.data && trainerConfigReady && stopsStatus !== "loading" };
 };

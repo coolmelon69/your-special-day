@@ -66,11 +66,20 @@ const writeCache = (state: DatePlansState) => {
   }
 };
 
-/** Load every saved plan for this scope and which one is live. */
-export const loadDatePlans = async (): Promise<DatePlansState> => {
-  if (!isSupabaseAvailable() || !supabase) return readCache();
+/** The saved plans go with the account: the next person on this phone starts without them. */
+export const forgetDatePlans = (): void => {
+  try {
+    localStorage.removeItem(CACHE_KEY);
+  } catch {
+    // no storage, no copy
+  }
+};
+
+/** Read every saved plan for this scope and which one is live. Not ok when they couldn't be read. */
+export const loadDatePlansResult = async (): Promise<{ ok: true; data: DatePlansState } | { ok: false }> => {
+  if (!isSupabaseAvailable() || !supabase) return { ok: false };
   const scope = await currentScope();
-  if (!scope) return readCache();
+  if (!scope) return { ok: false };
 
   try {
     const { data, error } = await applyScope(supabase.from("date_plans").select("*"), scope).order(
@@ -79,8 +88,8 @@ export const loadDatePlans = async (): Promise<DatePlansState> => {
     );
     if (error) {
       // Most often: the table hasn't been created yet.
-      console.warn("Could not load date plans (using local copy):", error.message);
-      return readCache();
+      console.warn("Could not load date plans:", error.message);
+      return { ok: false };
     }
     const rows = (data ?? []) as DatePlanRow[];
     const state: DatePlansState = {
@@ -88,11 +97,17 @@ export const loadDatePlans = async (): Promise<DatePlansState> => {
       liveId: rows.find((r) => r.is_live)?.id ?? LEGACY_PLAN_ID,
     };
     writeCache(state);
-    return state;
+    return { ok: true, data: state };
   } catch (error) {
-    console.warn("Error loading date plans (using local copy):", error);
-    return readCache();
+    console.warn("Error loading date plans:", error);
+    return { ok: false };
   }
+};
+
+/** The same, or this device's copy when they can't be read. */
+export const loadDatePlans = async (): Promise<DatePlansState> => {
+  const read = await loadDatePlansResult();
+  return read.ok ? read.data : readCache();
 };
 
 /** Save one plan (insert or update). Keeps the local copy in step. */

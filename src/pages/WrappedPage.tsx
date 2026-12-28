@@ -15,6 +15,8 @@ import {
   TimeSlide,
   TopMomentSlide,
 } from "@/components/wrapped/slides";
+import StopsNotReady from "@/components/StopsNotReady";
+import { useAdventure } from "@/contexts/AdventureContext";
 import { useCustomWrappedSlides } from "@/hooks/useCustomWrappedSlides";
 import { useWrappedTemplateCopy } from "@/hooks/useWrappedTemplateCopy";
 
@@ -23,6 +25,7 @@ const GALLERY_DURATION_MS = 12000;
 
 const WrappedPage = () => {
   const navigate = useNavigate();
+  const { stopsStatus } = useAdventure();
   const stats = useWrappedStats(useSpentCouponCount());
   const customSlides = useCustomWrappedSlides();
   const copy = useWrappedTemplateCopy();
@@ -75,12 +78,19 @@ const WrappedPage = () => {
       <Helmet>
         <title>Your 2025 Wrapped - Your Special Day</title>
       </Helmet>
-      <StoryShell
-        key={runKey}
-        slides={slides}
-        audioSrc="/music/beside_you.mp3"
-        onClose={() => navigate("/")}
-      />
+      {/* The story starts playing by itself, so it waits for its numbers. */}
+      {stopsStatus === "ready" ? (
+        <StoryShell
+          key={runKey}
+          slides={slides}
+          audioSrc="/music/beside_you.mp3"
+          onClose={() => navigate("/")}
+        />
+      ) : (
+        <main className="grid min-h-screen place-items-center bg-background">
+          <StopsNotReady />
+        </main>
+      )}
     </>
   );
 };

@@ -433,14 +433,12 @@ const DEFAULT_SETTINGS: AdminSettings = {
   siteLockEnabled: true,
 };
 
-export const getAdminSettings = async (): Promise<AdminSettings> => {
+/** This device's copy. The starting settings when there is none, or no database in this browser. */
+const readLocalSettings = async (): Promise<AdminSettings> => {
   try {
-    // Load from IndexedDB first (fast, local) - don't wait for Supabase
     const database = await getDB();
-    const transaction = database.transaction([STORES.SETTINGS], "readonly");
-    const store = transaction.objectStore(STORES.SETTINGS);
-    
-    const localSettings = await new Promise<AdminSettings>((resolve, reject) => {
+    const store = database.transaction([STORES.SETTINGS], "readonly").objectStore(STORES.SETTINGS);
+    return await new Promise<AdminSettings>((resolve, reject) => {
       const request = store.get("settings");
       request.onsuccess = () => {
         const settings = request.result;
@@ -463,6 +461,20 @@ export const getAdminSettings = async (): Promise<AdminSettings> => {
       };
       request.onerror = () => reject(new Error("Failed to get admin settings"));
     });
+  } catch (error) {
+    console.warn("No settings saved on this device:", error);
+    return DEFAULT_SETTINGS;
+  }
+};
+
+/**
+ * The settings, and whether what this couple hides was really read. When it
+ * wasn't, `settings` is this device's guess, which can bring back stops they hid.
+ */
+export const readAdminSettings = async (): Promise<{ settings: AdminSettings; ok: boolean }> => {
+  try {
+    // This device first (fast), then the couple's own over it.
+    const localSettings = await readLocalSettings();
 
     // The site lock is the whole site's; the rest of these are the couple's own.
     const [site, couple] = await Promise.all([loadGlobalAdminSettings(), loadCoupleSettings()]);
@@ -517,12 +529,15 @@ export const getAdminSettings = async (): Promise<AdminSettings> => {
       });
     }
 
-    return mergedSettings;
+    const ok = couple.ok && (site !== null || couple.row?.disabled_default_stamps != null);
+    return { settings: mergedSettings, ok };
   } catch (error) {
     console.error("Error getting admin settings:", error);
-    return DEFAULT_SETTINGS;
+    return { settings: DEFAULT_SETTINGS, ok: false };
   }
 };
+
+export const getAdminSettings = async (): Promise<AdminSettings> => (await readAdminSettings()).settings;
 
 /** The built-in stops and coupons this couple hides, straight from the database. Null if it can't be read. */
 export const loadHiddenDefaults = async (): Promise<HiddenDefaults | null> => {

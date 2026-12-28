@@ -319,7 +319,9 @@ export const saveStampPhoto = async (stop: ItineraryItem): Promise<boolean> => {
  * @param baseItinerary - The base itinerary to merge with
  */
 export const loadStampsProgressResult = async (
-  baseItinerary: ItineraryItem[]
+  baseItinerary: ItineraryItem[],
+  /** The stamp key of a stop, for a plan that isn't on screen yet. */
+  keyOf: (stop: ItineraryItem) => string = activeCheckpointKey
 ): Promise<LoadResult<ItineraryItem[]>> => {
   if (!isSupabaseAvailable() || !supabase) {
     return { ok: true, data: baseItinerary };
@@ -378,7 +380,7 @@ export const loadStampsProgressResult = async (
     // Use Supabase data if it exists (last-write-wins based on updated_at)
     const mergedItinerary = baseItinerary.map((item) => {
       // Keyed by the live date plan, so another plan's progress never leaks in.
-      const stampKey = activeCheckpointKey(item);
+      const stampKey = keyOf(item);
       const supabaseData = supabaseStampsMap.get(stampKey);
 
       if (supabaseData) {

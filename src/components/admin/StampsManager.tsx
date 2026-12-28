@@ -8,6 +8,7 @@ import ItemList, { actionItems, type ListItem } from "@/components/admin/kit/Ite
 import { BigSwitch, Empty, Field, Fold, ListTools, Loading } from "@/components/admin/kit/Parts";
 import { toastUndo } from "@/components/admin/kit/toastUndo";
 import { inputCls, labelCls, plainBtn } from "@/components/admin/kit/styles";
+import { cn } from "@/lib/utils";
 import { rowActions, sameDraft, type RowActionId } from "@/utils/adminItems";
 import { countLine } from "@/utils/adminSections";
 import type { CustomStamp } from "@/types/admin";
@@ -138,6 +139,8 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
   /** "custom:<id>" stops this plan leaves out (only for plans other than the original). */
   const [excludedStops, setExcludedStops] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  /** Their own stops couldn't be read, and this device has none saved: the list would be missing them. */
+  const [loadFailed, setLoadFailed] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [form, setForm] = useState<StopForm>(EMPTY_FORM);
@@ -190,7 +193,9 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
         setStampOrder(plan.stopOrder);
         setExcludedStops(plan.excludedStops ?? []);
       }
-      setIsLoading(false);
+      // With nothing saved here yet, wait for the cloud rather than show a list
+      // without their own stops in it.
+      if (loadedStamps.length > 0) setIsLoading(false);
       
       // Background sync from Supabase (non-blocking)
       // This will update the UI if there's newer data, but won't block initial render
@@ -201,9 +206,10 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
           if (stale()) return;
           if (stampsResult.ok) {
             // Supabase is authoritative (even if empty) -> clear stale cache
-            await saveCustomStampsToIndexedDB(stampsResult.data);
+            await saveCustomStampsToIndexedDB(stampsResult.data).catch(() => undefined);
             setStamps(stampsResult.data);
           }
+          setLoadFailed(!stampsResult.ok && loadedStamps.length === 0);
           
           // Also refresh what this couple hides
           const saved = isLegacyPlan ? await loadHiddenDefaults() : null;
@@ -215,6 +221,7 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
           console.warn("Background sync failed (using local data):", syncError);
         }
       }
+      if (!stale()) setIsLoading(false);
     } catch (error) {
       console.error("Error loading stamps data:", error);
       setIsLoading(false);
@@ -548,6 +555,23 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
   };
 
   if (isLoading) return <Loading />;
+  if (loadFailed) {
+    return (
+      <div role="alert" className="py-10 text-center">
+        <p className="text-[15px] text-muted-foreground">We couldn't load your stops. Check your connection, then try again.</p>
+        <button
+          type="button"
+          className={cn(plainBtn, "mt-4")}
+          onClick={() => {
+            setIsLoading(true);
+            void loadData();
+          }}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
 
   const hiddenCount = orderedItems.filter(isItemHidden).length;
   const usualXp = trainerConfig.weights.stamp;

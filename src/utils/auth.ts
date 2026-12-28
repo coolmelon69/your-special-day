@@ -1,6 +1,8 @@
 // Authentication utilities using Supabase Auth
 
-import { supabase, isSupabaseAvailable } from "./supabaseClient";
+import { authStorageKey, supabase, isSupabaseAvailable } from "./supabaseClient";
+import { savedAccount } from "./authUser";
+import { deviceStore } from "./guestProgress";
 import type { User, Session, AuthError } from "@supabase/supabase-js";
 
 export interface SignUpResult {
@@ -126,6 +128,28 @@ export const getCurrentUser = async (): Promise<User | null> => {
   } catch (error) {
     console.error("Error getting current user:", error);
     return null;
+  }
+};
+
+/** Who this browser has saved as signed in, before anyone has been asked. */
+export const accountOnDevice = (): User | null =>
+  isSupabaseAvailable() ? savedAccount<User>(deviceStore(), authStorageKey) : null;
+
+/**
+ * Who is signed in, telling "nobody" apart from "couldn't ask". With no signal
+ * the server can't be asked, and that must not sign anyone out.
+ */
+export const checkCurrentUser = async (): Promise<{ known: true; user: User | null } | { known: false }> => {
+  if (!isSupabaseAvailable() || !supabase) return { known: true, user: null };
+  try {
+    const { data, error } = await supabase.auth.getUser();
+    if (data.user) return { known: true, user: data.user };
+    const status = error?.status;
+    const refused = error?.name === "AuthSessionMissingError" || (!!status && status >= 400 && status < 500 && status !== 408 && status !== 429);
+    return !error || refused ? { known: true, user: null } : { known: false };
+  } catch (error) {
+    console.error("Error checking who is signed in:", error);
+    return { known: false };
   }
 };
 

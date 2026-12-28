@@ -54,7 +54,7 @@ const formatDate = (date: Date) =>
   date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 const TrainerCardPage = () => {
-  const { profile, itineraryState, trainerCardEnabled, trainerConfig, trainerConfigReady, updateProfile, purchase, purchaseItem, redeemBagItem, claimReward, user, isLinked, refreshCouple } = useAdventure();
+  const { profile, itineraryState, stopsStatus, trainerCardEnabled, trainerConfig, trainerConfigReady, updateProfile, purchase, purchaseItem, redeemBagItem, claimReward, user, isLinked, refreshCouple } = useAdventure();
   const places = useAllCafePlaces();
   const [isSavingPhoto, setIsSavingPhoto] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -166,16 +166,18 @@ const TrainerCardPage = () => {
     const stamped = itineraryState.filter((i) => i.isPast);
     const latest = stamped[stamped.length - 1] ?? null;
     const next = itineraryState.find((i) => !i.isPast) ?? null;
+    // A dash, not "none yet", until the stops are the right ones.
+    const unknown = stopsStatus === "ready" ? null : "—";
     const joinedAt = profile?.createdAt ? new Date(profile.createdAt) : null;
     return {
       joined: joinedAt ? formatDate(joinedAt) : null,
       dayCount: joinedAt
         ? Math.max(1, Math.floor((Date.now() - joinedAt.getTime()) / 86_400_000) + 1)
         : null,
-      latestStamp: latest ? `${latest.title} · ${latest.time}` : null,
-      nextStop: next ? `${next.title} · ${next.time}` : null,
+      latestStamp: latest ? `${latest.title} · ${latest.time}` : unknown,
+      nextStop: next ? `${next.title} · ${next.time}` : unknown,
     };
-  }, [itineraryState, profile?.createdAt]);
+  }, [itineraryState, stopsStatus, profile?.createdAt]);
 
   /**
    * Pay for every level tier reached, from tier 2 up.

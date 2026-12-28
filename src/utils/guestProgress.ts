@@ -23,7 +23,7 @@ type GuestStop = {
   isPast: boolean;
   checkedAt?: string | null;
 };
-type GuestStore = Pick<Storage, "getItem" | "setItem">;
+type GuestStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /** This browser's storage, or null where even asking for it throws. */
 export const deviceStore = (): GuestStore | null => {

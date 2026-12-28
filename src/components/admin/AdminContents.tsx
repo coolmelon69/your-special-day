@@ -7,6 +7,7 @@ import { ADMIN_ICONS } from "@/components/admin/adminIcons";
 import { GroupLabel, SectionHead } from "@/components/admin/kit/Parts";
 import { plainBtn, quietBtn, sheetCls } from "@/components/admin/kit/styles";
 import { sprites } from "@/components/TimelineSection";
+import StopsNotReady from "@/components/StopsNotReady";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { useShopOpen } from "@/hooks/useShopOpen";
 import { cn } from "@/lib/utils";
@@ -43,9 +44,9 @@ const loadLines = (add: (lines: Lines) => void) => {
 
 /** The first page of the admin: the plan she sees now, and every section with one line about it. */
 const AdminContents = ({ onOpen, onLogout }: { onOpen: (id: AdminSectionId) => void; onLogout: () => void }) => {
-  const { itineraryState } = useAdventure();
+  const { itineraryState, stopsStatus, livePlan } = useAdventure();
   const shopOpen = useShopOpen();
-  const [plan, setPlan] = useState<DatePlan | null>(null);
+  const [plan, setPlan] = useState<DatePlan | null>(livePlan);
   const [lines, setLines] = useState<Lines>({});
   /** Site owners also get a way to the site lock, which isn't part of the couple's panel. */
   const [siteOwner, setSiteOwner] = useState(false);
@@ -84,7 +85,7 @@ const AdminContents = ({ onOpen, onLogout }: { onOpen: (id: AdminSectionId) => v
             <p className="text-sm">
               <LiveMark />
             </p>
-            <p className="mt-0.5 break-words font-serif text-2xl font-bold leading-tight text-foreground">{plan?.name ?? "Your date"}</p>
+            <p className="mt-0.5 break-words font-serif text-2xl font-bold leading-tight text-foreground">{plan?.name ?? "\u00a0"}</p>
             <p className="text-[15px] text-muted-foreground">{plan ? formatPlanDate(plan.date) : "\u00a0"}</p>
           </div>
           <button type="button" className={cn(plainBtn, "shrink-0")} onClick={() => onOpen("plans")}>
@@ -92,6 +93,7 @@ const AdminContents = ({ onOpen, onLogout }: { onOpen: (id: AdminSectionId) => v
             Edit stops
           </button>
         </div>
+        {stopsStatus !== "ready" && <StopsNotReady className="py-8" />}
         {itineraryState.length > 0 && (
           <ol aria-label="Stops in this plan" className={cn("mt-4 flex", many && "-mx-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:-mx-5 md:px-5")}>
             {itineraryState.map((stop, i) => {

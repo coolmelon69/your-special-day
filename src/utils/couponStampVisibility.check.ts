@@ -53,11 +53,10 @@ assert.equal(
 
 // --- nothing hidden reaches her side of the app ------------------------------
 
-// One filter per place custom stamps enter the context: the initial load, the
-// logged-out/local path, the cloud reload, and the reset.
+// Every load reads the custom stamps in one place, readLiveStops.
 assert.equal(
   (context.match(/\.filter\(\(stamp\) => !stamp\.hidden\)/g) ?? []).length,
-  4,
+  1,
   "every custom-stamp load in AdventureContext must drop hidden rows before merging",
 );
 assert.match(

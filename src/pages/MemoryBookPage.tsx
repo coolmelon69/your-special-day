@@ -3,6 +3,7 @@ import { Fragment, useEffect, useState } from "react";
 import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
 import { Download, BookOpen, Trash2, X, Calendar, MapPin, Images, Printer, ChevronLeft, ChevronRight } from "lucide-react";
 import { useAdventure } from "@/contexts/AdventureContext";
+import StopsNotReady from "@/components/StopsNotReady";
 import {
   generateMemoryBookPages,
   generateMemoryBookHTML,
@@ -67,7 +68,7 @@ function convertCouponId(id: number | string): number {
 }
 
 const MemoryBookPage = () => {
-  const { getAllPhotos, itineraryState, deletePhoto, refreshPhotos, reloadPhotosFromCloud, user, coupons, upsertPhoto } = useAdventure();
+  const { getAllPhotos, itineraryState, stopsStatus, deletePhoto, refreshPhotos, reloadPhotosFromCloud, user, coupons, upsertPhoto } = useAdventure();
   const location = useLocation();
   const [pages, setPages] = useState<MemoryBookPage[]>([]);
   const [undevelopedPhotos, setUndevelopedPhotos] = useState<Photo[]>([]);
@@ -111,11 +112,12 @@ const MemoryBookPage = () => {
   };
 
   useEffect(() => {
-    if (location.pathname === "/memory-book") {
+    // Photos are filed under the stops, so without those every one looks unfiled.
+    if (location.pathname === "/memory-book" && stopsStatus === "ready") {
       loadMemoryBook();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, itineraryState, user]);
+  }, [location.pathname, itineraryState, stopsStatus, user]);
 
   const handleDeletePhoto = async (photoId: string, closeModalAfterDelete = false) => {
     if (!window.confirm("Are you sure you want to delete this photo? This cannot be undone.")) {
@@ -236,7 +238,15 @@ const MemoryBookPage = () => {
     });
   };
 
-  if (isLoading) {
+  if (stopsStatus === "failed") {
+    return (
+      <main className="grid min-h-screen place-items-center bg-background">
+        <StopsNotReady />
+      </main>
+    );
+  }
+
+  if (isLoading || stopsStatus === "loading") {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <motion.div

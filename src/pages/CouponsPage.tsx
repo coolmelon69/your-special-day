@@ -1,10 +1,11 @@
 import { Helmet } from "react-helmet-async";
 import GiftCouponsSection from "@/components/GiftCouponsSection";
+import StopsNotReady from "@/components/StopsNotReady";
 import Footer from "@/components/Footer";
 import { useAdventure } from "@/contexts/AdventureContext";
 
 const CouponsPage = () => {
-  const { itineraryState } = useAdventure();
+  const { itineraryState, stopsStatus } = useAdventure();
 
   return (
     <>
@@ -14,7 +15,12 @@ const CouponsPage = () => {
       </Helmet>
       
       <main className="overflow-x-hidden pt-16 md:pt-20">
-        <GiftCouponsSection itineraryState={itineraryState} />
+        {/* What's unlocked is counted from the stops, so a coupon isn't called locked before they're in. */}
+        {stopsStatus === "ready" ? (
+          <GiftCouponsSection itineraryState={itineraryState} />
+        ) : (
+          <StopsNotReady className="min-h-[70vh]" />
+        )}
 
         <Footer />
       </main>

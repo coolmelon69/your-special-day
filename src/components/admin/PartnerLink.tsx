@@ -12,6 +12,8 @@ import {
   unlinkCouple,
   type Couple,
 } from "@/utils/couples";
+import { deviceStore } from "@/utils/guestProgress";
+import { forgetLastStops } from "@/utils/lastStops";
 import { cn } from "@/lib/utils";
 
 type LoadState = "loading" | "ready" | "error";
@@ -99,6 +101,7 @@ const PartnerLink = () => {
       // Reload rather than refresh(): unlinking flips the scope of every
       // shared read back to solo, exactly like linking does in reverse, and
       // the rest of the app is still holding couple-scoped data.
+      forgetLastStops(deviceStore());
       window.location.reload();
     } catch (error) {
       console.error("Error unlinking couple:", error);

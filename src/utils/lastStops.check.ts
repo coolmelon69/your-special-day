@@ -30,7 +30,7 @@ const stops = [
   const p = phone();
   assert.equal(readLastStops(p, "ana"), null, "a phone that never showed any");
   saveLastStops(p, "ana", { plan, stops });
-  const back = readLastStops(p, "ana");
+  const back = readLastStops<(typeof stops)[number], typeof plan>(p, "ana");
   assert.deepEqual(back?.plan, plan);
   assert.deepEqual(back?.stops.map((s) => [s.title, s.isPast, s.isActive]), [["Our Bakery", true, false], ["Our Lake", false, true]]);
   assert.doesNotMatch([...p.kept.values()].join(), /token=/, "photo links open without a sign-in, so they aren't kept");
