@@ -162,14 +162,6 @@ export const deletePhoto = async (photoId: string): Promise<void> => {
 export const waitingPhotos = async (ownerId: string): Promise<Photo[]> =>
   (await getAllPhotos(ownerId)).filter((photo) => ownerOf(photo) === ownerId && notInCloudYet(photo));
 
-/** What everyone but `ownerId` still has to send from this phone. */
-export const othersWaitingPhotos = (ownerId: string | null): Promise<Photo[]> =>
-  inStore<Photo[]>("readonly", (store, done) => {
-    const request = store.getAll();
-    request.onsuccess = () =>
-      done((request.result as Photo[]).filter((photo) => ownerOf(photo) && ownerOf(photo) !== ownerId && notInCloudYet(photo)));
-  });
-
 const deleteWhere = (gone: (photo: Photo) => boolean, change?: (photo: Photo) => Photo): Promise<void> =>
   inStore("readwrite", (store) => {
     const request = store.openCursor();
@@ -183,6 +175,22 @@ const deleteWhere = (gone: (photo: Photo) => boolean, change?: (photo: Photo) =>
       cursor.continue();
     };
   });
+
+/**
+ * Empty the phone's photos except what other people still have to send, which
+ * is only here. In place, so there is no moment when theirs is gone. False
+ * when nobody else has any.
+ */
+export const keepOnlyOthersWaiting = async (ownerId: string): Promise<boolean> => {
+  let kept = false;
+  await deleteWhere((photo) => {
+    const owner = ownerOf(photo);
+    const theirs = !!owner && owner !== ownerId && notInCloudYet(photo);
+    kept ||= theirs;
+    return !theirs;
+  });
+  return kept;
+};
 
 /** Empty this person's photos from the phone, the waiting ones too. */
 export const clearPhotosOf = (viewerId: string | null): Promise<void> => deleteWhere(visibleTo(viewerId));

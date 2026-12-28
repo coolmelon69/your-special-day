@@ -55,14 +55,15 @@ export const deleteMyAccount = async (deps: AccountDeletionDeps, request: Delete
   return { ok: true };
 };
 
-/** Forget everything the site saved in this browser, the sign-in included. */
+/** Forget everything the site saved in this browser, the sign-in included. `keep`: databases already emptied. */
 export const clearThisDevice = async (
   local: Pick<Storage, "clear">,
   databases: Pick<IDBFactory, "deleteDatabase">,
+  keep: string[] = [],
 ): Promise<void> => {
   local.clear();
   await Promise.all(
-    DEVICE_DATABASES.map(
+    DEVICE_DATABASES.filter((name) => !keep.includes(name)).map(
       (name) =>
         new Promise<void>((resolve) => {
           const request = databases.deleteDatabase(name);
@@ -92,17 +93,18 @@ export const browserDeps = async (): Promise<AccountDeletionDeps> => {
     },
     clearDevice: async () => {
       // Someone else who uses this phone may have photos that are only here: waiting
-      // to be sent, or not developed yet.
-      const { othersWaitingPhotos, upsertPhotos } = await import("./photoStorage.ts");
-      const { othersCameraPhotos, restoreCameraPhotos } = await import("./adminStorage.ts");
+      // to be sent, or not developed yet. Then everything but those is emptied, and
+      // the database itself stays.
+      const { keepOnlyOthersWaiting } = await import("./photoStorage.ts");
+      const { keepOnlyOthersRolls } = await import("./adminStorage.ts");
       const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
       const me = data.session?.user.id;
-      const theirs = me ? await othersWaitingPhotos(me).catch(() => []) : [];
-      const theirRolls = me ? await othersCameraPhotos(me).catch(() => []) : [];
+      const [photos, settings] = DEVICE_DATABASES;
+      const keep: string[] = [];
+      if (me && (await keepOnlyOthersWaiting(me).catch(() => false))) keep.push(photos);
+      if (me && (await keepOnlyOthersRolls(me).catch(() => false))) keep.push(settings);
       await supabase?.auth.signOut({ scope: "local" }).catch(() => undefined);
-      await clearThisDevice(window.localStorage, window.indexedDB);
-      await upsertPhotos(theirs);
-      await restoreCameraPhotos(theirRolls);
+      await clearThisDevice(window.localStorage, window.indexedDB, keep);
     },
   };
 };

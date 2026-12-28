@@ -109,6 +109,17 @@ const getDB = async (): Promise<IDBDatabase> => {
   return db;
 };
 
+/** Phones close the connection behind a page that has been away for a while: then open it again. */
+const openTransaction = async (stores: string[], mode: IDBTransactionMode): Promise<IDBTransaction> => {
+  try {
+    return (await getDB()).transaction(stores, mode);
+  } catch (error) {
+    if (!db) throw error;
+    db = null;
+    return (await getDB()).transaction(stores, mode);
+  }
+};
+
 // ========== Custom Stamps ==========
 
 /**
@@ -645,8 +656,7 @@ const inRollOf = (viewerId: string | null) => (photo: CameraPhoto) => !photo.own
 
 export const saveCameraPhoto = async (photoDataUrl: string, ownerId: string | null): Promise<string> => {
   try {
-    const database = await getDB();
-    const transaction = database.transaction([STORES.PHOTOS], "readwrite");
+    const transaction = await openTransaction([STORES.PHOTOS], "readwrite");
     const store = transaction.objectStore(STORES.PHOTOS);
     
     const newPhoto: CameraPhoto = {
@@ -671,8 +681,7 @@ export const saveCameraPhoto = async (photoDataUrl: string, ownerId: string | nu
 
 export const getAllCameraPhotos = async (viewerId: string | null): Promise<CameraPhoto[]> => {
   try {
-    const database = await getDB();
-    const transaction = database.transaction([STORES.PHOTOS], "readonly");
+    const transaction = await openTransaction([STORES.PHOTOS], "readonly");
     const store = transaction.objectStore(STORES.PHOTOS);
     return new Promise<CameraPhoto[]>((resolve, reject) => {
       const request = store.getAll();
@@ -688,31 +697,40 @@ export const getAllCameraPhotos = async (viewerId: string | null): Promise<Camer
   }
 };
 
-/** The rolls of everyone but `ownerId`, to put back after that account is deleted from this phone. */
-export const othersCameraPhotos = async (ownerId: string): Promise<CameraPhoto[]> => {
-  const store = (await getDB()).transaction([STORES.PHOTOS], "readonly").objectStore(STORES.PHOTOS);
-  return new Promise<CameraPhoto[]>((resolve, reject) => {
-    const request = store.getAll();
-    request.onsuccess = () => resolve((request.result as CameraPhoto[]).filter((p) => p.ownerId && p.ownerId !== ownerId));
-    request.onerror = () => reject(new Error("Failed to read the camera rolls"));
-  });
-};
-
-export const restoreCameraPhotos = async (photos: CameraPhoto[]): Promise<void> => {
-  if (photos.length === 0) return;
-  const transaction = (await getDB()).transaction([STORES.PHOTOS], "readwrite");
-  const store = transaction.objectStore(STORES.PHOTOS);
-  photos.forEach((photo) => store.put(photo));
+/**
+ * Empty this device's saved settings and camera rolls except other people's
+ * undeveloped film, which is only here. Done in one go and in place, so there
+ * is no moment when theirs is gone. False when nobody else has any.
+ */
+export const keepOnlyOthersRolls = async (ownerId: string): Promise<boolean> => {
+  const transaction = await openTransaction(Object.values(STORES), "readwrite");
+  let kept = false;
+  for (const name of Object.values(STORES)) {
+    const store = transaction.objectStore(name);
+    if (name !== STORES.PHOTOS) {
+      store.clear();
+      continue;
+    }
+    const request = store.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      const { ownerId: whose } = cursor.value as CameraPhoto;
+      if (whose && whose !== ownerId) kept = true;
+      else cursor.delete();
+      cursor.continue();
+    };
+  }
   await new Promise<void>((resolve, reject) => {
     transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(new Error("Failed to keep the camera rolls"));
+    transaction.onabort = () => reject(new Error("Failed to clear this device's saved settings"));
   });
+  return kept;
 };
 
 export const deleteCameraPhoto = async (photoId: string): Promise<void> => {
   try {
-    const database = await getDB();
-    const transaction = database.transaction([STORES.PHOTOS], "readwrite");
+    const transaction = await openTransaction([STORES.PHOTOS], "readwrite");
     const store = transaction.objectStore(STORES.PHOTOS);
     return new Promise<void>((resolve, reject) => {
       const request = store.delete(photoId);
@@ -728,8 +746,7 @@ export const deleteCameraPhoto = async (photoId: string): Promise<void> => {
 /** Stamp a roll frame as developed once it has been promoted into the Memory Book. */
 export const markCameraPhotoDeveloped = async (photoId: string): Promise<void> => {
   try {
-    const database = await getDB();
-    const transaction = database.transaction([STORES.PHOTOS], "readwrite");
+    const transaction = await openTransaction([STORES.PHOTOS], "readwrite");
     const store = transaction.objectStore(STORES.PHOTOS);
     return new Promise<void>((resolve, reject) => {
       const request = store.get(photoId);
@@ -749,8 +766,7 @@ export const markCameraPhotoDeveloped = async (photoId: string): Promise<void> =
 
 export const getUndevelopedPhotosCount = async (viewerId: string | null): Promise<number> => {
   try {
-    const database = await getDB();
-    const transaction = database.transaction([STORES.PHOTOS], "readonly");
+    const transaction = await openTransaction([STORES.PHOTOS], "readonly");
     const store = transaction.objectStore(STORES.PHOTOS);
 
     return new Promise<number>((resolve, reject) => {

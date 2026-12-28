@@ -92,13 +92,14 @@ export const currentScope = async (): Promise<Scope | null> => {
  * Upsert a single checkpoint photo metadata row to Supabase.
  * The file itself should already be uploaded to Supabase Storage; we store the public URL here.
  */
-export const syncCheckpointPhoto = async (photo: Photo): Promise<boolean> => {
+export const syncCheckpointPhoto = async (photo: Photo, ownerId: string): Promise<boolean> => {
   if (!isSupabaseAvailable() || !supabase) {
     return false;
   }
 
   const scope = await currentScope();
-  if (!scope) {
+  // Someone else may have signed in since they pressed the button.
+  if (!scope || scope.userId !== ownerId) {
     console.warn("User must be authenticated to sync checkpoint photo");
     return false;
   }
