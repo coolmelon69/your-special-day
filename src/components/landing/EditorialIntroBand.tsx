@@ -2,9 +2,9 @@ import { Eyebrow, StatBlock } from "@/components/editorial";
 import Reveal from "./Reveal";
 
 const STATS = [
-  { value: "06", label: "Interactive keepsake chapters" },
-  { value: "2 phones", label: "Synced live in real time" },
-  { value: "No install", label: "Opens straight in the browser" },
+  { value: "06", label: "Chapters for the day" },
+  { value: "2 phones", label: "Both stay in sync" },
+  { value: "No install", label: "Opens in the browser" },
 ] as const;
 
 const EditorialIntroBand = () => (
@@ -14,8 +14,8 @@ const EditorialIntroBand = () => (
         <Eyebrow>The Idea</Eyebrow>
       </div>
       <p className="mt-[22px] font-serif text-[27px] font-medium leading-[1.26] tracking-[-0.02em] text-foreground md:text-[36px] md:leading-[1.24]">
-        Dates shouldn't disappear into a camera roll. Plan the stops, hide the surprises, and leave behind a{" "}
-        <em className="italic text-rose">living issue</em> of the day you spent together.
+        Photos from a date day tend to sit in a camera roll and get forgotten. Plan the stops, hide a few surprises, and keep the day in{" "}
+        <em className="italic text-rose">one place</em> you can open later.
       </p>
       <div className="mt-8 grid grid-cols-1 gap-5 border-t border-[#d9d0e4] pt-6 md:mt-12 md:grid-cols-3 md:gap-6 md:pt-9">
         {STATS.map((stat, index) => (

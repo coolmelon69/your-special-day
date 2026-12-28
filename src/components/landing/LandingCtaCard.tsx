@@ -23,18 +23,18 @@ const LandingCtaCard = ({ appUrl = LIVE_APP_URL, cafesUrl = CAFES_URL }: Landing
             className="pointer-events-none absolute bottom-2.5 right-2.5 h-[42px] w-[58px] bg-[radial-gradient(rgba(144,83,198,0.2)_1.5px,transparent_1.5px)] opacity-45 [background-size:11px_11px] md:bottom-5 md:right-5 md:h-[84px] md:w-[104px] md:opacity-100"
           />
           <div className="relative z-[2] flex justify-center">
-            <Eyebrow>Ready for Your Issue?</Eyebrow>
+            <Eyebrow>Ready to plan a day?</Eyebrow>
           </div>
           <DisplayHeading
             as="h2"
             id="cta-heading"
             className="relative z-[2] mt-[18px] font-medium leading-[1.05] tracking-[-0.025em] text-[34px] lg:text-5xl"
           >
-            Make their next day <em>unforgettable</em>
+            Plan their next day <em>together</em>
             <span className="dot-accent">.</span>
           </DisplayHeading>
           <p className="relative z-[2] mx-auto mt-[18px] max-w-[520px] text-[16.5px] leading-[1.65] text-[#5b5266]">
-            Open the live interactive app or explore the demo to start crafting a Special Day for the two of you.
+            Open the app to start the day, or look through the cafés guide if you still need a place to go.
           </p>
           <div className="relative z-[2] mt-[34px] flex flex-col items-stretch justify-center gap-3.5 sm:flex-row sm:flex-wrap sm:items-center">
             <PrimaryCta href={appUrl} className="w-full sm:w-auto">

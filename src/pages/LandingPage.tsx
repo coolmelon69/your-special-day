@@ -31,11 +31,11 @@ const FEATURES = [
       </>
     ),
     description:
-      "Map out the day's stops — from morning kopi to golden hour. GPS verification unlocks each checkpoint stamp and captures photo proof on the spot.",
+      "Add the stops for the day, from morning kopi to golden hour. When you arrive, GPS confirms you're there, you get the stamp, and you can take a photo.",
     tags: [
       { label: "GPS Verified", variant: "accent" as const },
       { label: "Live Progress", variant: "tag" as const },
-      { label: "Photo Evidence", variant: "tag" as const },
+      { label: "Photo at Stop", variant: "tag" as const },
     ],
     visual: <ItineraryVisual />,
     stageClassName: "bg-[linear-gradient(160deg,#ffffff_0%,#f5effa_100%)]",
@@ -50,7 +50,7 @@ const FEATURES = [
       </>
     ),
     description:
-      "Every photo develops like a disposable film frame — complete with burned orange date imprints, frame numbers, and handwritten notes pinned into your shared Memory Book.",
+      "Each photo looks like a disposable film frame, with an orange date stamp and a frame number. Add a handwritten note and it goes into your shared Memory Book.",
     tags: [
       { label: "Frame 01–06", variant: "accent" as const },
       { label: "Date Imprint", variant: "rose" as const },
@@ -70,7 +70,7 @@ const FEATURES = [
       </>
     ),
     description:
-      "Hide redeemable gift vouchers and mystery reveals behind stamp milestones. Scan a QR code or tear the stub when it's time to claim coffee, dinner, or a secret gift.",
+      "Hide gift coupons and mystery reveals behind stamp milestones. When it's time, scan the QR code or tear the stub to claim coffee, dinner, or a secret gift.",
     tags: [
       { label: "Ticket Vouchers", variant: "rose" as const },
       { label: "QR Redeem", variant: "accent" as const },
@@ -89,7 +89,7 @@ const FEATURES = [
       </>
     ),
     description:
-      "Write little reflections, drop illustrated postcards, and get a gentle nudge whenever your partner leaves a new entry — synced live between the two of you.",
+      "Leave a short entry or an illustrated postcard. You'll see it when your partner writes something, and both phones stay in sync.",
     tags: [
       { label: "Postcards", variant: "accent" as const },
       { label: "Unread Nudges", variant: "rose" as const },
@@ -104,12 +104,12 @@ const FEATURES = [
     eyebrow: "Your Day, Wrapped",
     title: (
       <>
-        Replay the whole story, <em>wrapped</em>
+        Play the day back in <em>Wrapped</em>
         <span className="dot-accent">.</span>
       </>
     ),
     description:
-      "Turns your route, timestamps, photos, and redeemed coupons into an 8-chapter animated recap — complete with a receipt of your day and a shareable card.",
+      "Your route, timestamps, photos, and redeemed coupons become an 8-chapter recap, with a receipt of the day and a card you can share.",
     tags: [
       { label: "8 Chapters · ~1 Min", variant: "accent" as const },
       { label: "Route Map", variant: "tag" as const },
@@ -128,7 +128,7 @@ const FEATURES = [
       </>
     ),
     description:
-      "Keep a living couple's guide to the cafés, matcha spots, and late-night eats you've tried together — organized by category, ranked Nº 01 and up, with achievements.",
+      "Keep a ranked list of the cafés, matcha spots, and late-night places you've tried together. Sort them by category, from Nº 01 down, and collect achievements.",
     tags: [
       { label: "Ranked Lists", variant: "accent" as const },
       { label: "Categories", variant: "tag" as const },
@@ -152,23 +152,23 @@ const LandingPage = () => {
   return (
     <>
       <Helmet>
-        <title>Your Special Day — Interactive Date-Day Companion</title>
+        <title>Your Special Day: Plan a Date Day Together</title>
         <meta
           name="description"
-          content="Your Special Day is an interactive date-day companion for couples — GPS stamp check-ins, 35mm film memories, surprise gift coupons, a shared diary, and a Wrapped recap."
+          content="Plan a date day with your partner. Check in with GPS stamps, take 35mm-style photos, hide gift coupons, share a diary, and replay the day in Wrapped."
         />
         <meta name="theme-color" content="#f7f5fa" />
-        <meta property="og:title" content="Your Special Day — Interactive Date-Day Companion" />
+        <meta property="og:title" content="Your Special Day: Plan a Date Day Together" />
         <meta
           property="og:description"
-          content="Turn a date day into a keepsake. Plan the stops, hide the surprises, and leave behind a living issue of the day you spent together."
+          content="Plan the stops with your partner, hide a few surprises, and keep the day in one place you can open again later."
         />
         <meta property="og:type" content="website" />
         <meta name="twitter:card" content="summary" />
-        <meta name="twitter:title" content="Your Special Day — Interactive Date-Day Companion" />
+        <meta name="twitter:title" content="Your Special Day: Plan a Date Day Together" />
         <meta
           name="twitter:description"
-          content="Turn a date day into a keepsake. Plan the stops, hide the surprises, and leave behind a living issue of the day you spent together."
+          content="Plan the stops with your partner, hide a few surprises, and keep the day in one place you can open again later."
         />
       </Helmet>
 
@@ -192,11 +192,11 @@ const LandingPage = () => {
                   id="features-heading"
                   className="mt-[18px] font-medium leading-[1.05] tracking-[-0.025em] text-[34px] lg:text-5xl"
                 >
-                  Six chapters crafted for <em>one</em> unforgettable day
+                  Six chapters for the day you spend <em>together</em>
                   <span className="dot-accent">.</span>
                 </DisplayHeading>
                 <p className="mt-4 text-[15px] leading-[1.65] text-[#5b5266] md:text-[16.5px]">
-                  Every screen feels like a printed keepsake — built for real-world dates on mobile and synced quietly in the background.
+                  You use it on your phones while you're out. Both of you see the same stamps, photos, and notes as the day goes on.
                 </p>
               </Reveal>
 

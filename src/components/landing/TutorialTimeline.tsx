@@ -10,7 +10,7 @@ const STEPS = [
     num: "01",
     kicker: "Step 01 · Plan",
     title: "Set up the date plan & surprise coupons",
-    copy: "Add your stops, times, and locations in the admin panel, then tuck surprise gift coupons and mystery rewards behind stamp milestones.",
+    copy: "Add your stops, times, and places in the admin panel. Then hide gift coupons and mystery rewards behind stamp milestones.",
     visual: (
       <>
         <div className="mb-2 flex items-center justify-between rounded-[10px] border border-border bg-background px-[11px] py-2">
@@ -40,7 +40,7 @@ const STEPS = [
     num: "02",
     kicker: "Step 02 · Pair",
     title: "Link your partner",
-    copy: "Share your private link so your partner unlocks their personal issue. Once paired, every stamp, photo, and diary note syncs live between both phones.",
+    copy: "Send your partner the private link so they can open the day with you. After you pair, stamps, photos, and diary notes stay in sync on both phones.",
     visual: (
       <div className="flex flex-col items-center gap-3.5 py-1.5">
         <div className="flex items-center gap-3.5">
@@ -64,7 +64,7 @@ const STEPS = [
     num: "03",
     kicker: "Step 03 · Explore",
     title: "Check in at each stop for stamps & 35mm photos",
-    copy: "Arrive at a checkpoint, tap to verify your location with GPS, collect the rubber stamp, and snap a 35mm film frame with the date burned right in.",
+    copy: "When you get to a stop, tap to check in with GPS. You get the stamp, then take a 35mm-style photo with the date printed on it.",
     visual: (
       <div className="flex items-center justify-between gap-2.5 sm:gap-3.5">
         <div className="w-[126px] shrink-0 -rotate-[2.5deg] rounded-[3px] border border-[#d9d0e4] bg-[#fdfcfa] p-1.5 pb-[9px] shadow-[0_8px_18px_-10px_rgba(54,38,80,0.3)] sm:w-[152px]">
@@ -86,13 +86,13 @@ const STEPS = [
     num: "04",
     kicker: "Step 04 · Unlock",
     title: "Redeem surprise coupons & mystery gifts",
-    copy: "As your stamps add up, locked vouchers open up. Tear a perforated coupon stub or scan a QR code together to claim treats and reveal mystery gifts.",
+    copy: "When you've got enough stamps, a locked coupon opens. Tear the stub or scan the QR code together to claim the treat or reveal the gift.",
     visual: (
       <div className="relative grid grid-cols-[1fr_48px] rounded-xl border border-[#e3d9ea] bg-[#fdfcfa]">
         <div className="relative border-r-[1.5px] border-dashed border-[#dfd4e8] px-3.5 py-3">
           <div className="font-mono text-[8px] font-medium uppercase tracking-[0.1em] text-rose">QR Redeem · Unlocked</div>
           <div className="mt-1 font-serif text-[18px] font-semibold leading-[1.08] text-foreground">Spontaneous Gelato</div>
-          <div className="mt-[5px] text-[10px] text-muted-foreground">Tap stub or scan QR to claim</div>
+          <div className="mt-[5px] text-[10px] text-muted-foreground">Tear the stub or scan the QR</div>
         </div>
         <div className="flex items-center justify-center rounded-r-[11px] bg-[linear-gradient(180deg,#faf5fd_0%,#fdf8fb_100%)] font-mono text-[7.5px] uppercase tracking-[0.14em] text-primary [writing-mode:vertical-rl] rotate-180">
           ADMIT TWO
@@ -103,8 +103,8 @@ const STEPS = [
   {
     num: "05",
     kicker: "Step 05 · Relive",
-    title: "Relive the entire day in Wrapped",
-    copy: "When the day winds down, play your 8-chapter Wrapped recap — complete with your route map, timestamps, contact sheet, and a printed receipt of the day.",
+    title: "Look back on the day in Wrapped",
+    copy: "When you're done for the day, play the 8-chapter Wrapped recap. It includes your route map, timestamps, photos, and a receipt of the day.",
     visual: (
       <>
         <div className="flex items-center justify-center gap-2.5 pb-2 pt-1">
@@ -155,11 +155,11 @@ const TutorialTimeline = () => {
             id="tutorial-heading"
             className="mt-[18px] font-medium leading-[1.05] tracking-[-0.025em] text-[34px] lg:text-5xl"
           >
-            From first plan to final <em>Wrapped</em>, here's how it works
+            From the first plan through to <em>Wrapped</em>
             <span className="dot-accent">.</span>
           </DisplayHeading>
           <p className="mt-4 text-[15px] leading-[1.65] text-[#5b5266] md:text-[16.5px]">
-            One person sets the stage behind the scenes, then both of you experience the day together — live on your phones.
+            One of you sets up the stops and the surprises. Then you both go through the day on your phones, and it stays in sync.
           </p>
         </Reveal>
 
