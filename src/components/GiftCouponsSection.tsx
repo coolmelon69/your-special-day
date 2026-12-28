@@ -266,11 +266,9 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
   }, [user]);
 
   // What's spent comes from the database only, and the book waits for it: a
-  // spent coupon must never look like one still to spend. Read again whenever
-  // the coupons are, since the partner may have spent one meanwhile.
-  const couponsFailed = couponsStatus === "failed";
-  const couponsInRef = useRef(false);
-  couponsInRef.current = couponsStatus === "ready";
+  // spent coupon must never look like one still to spend. Read last, once the
+  // coupons are in, since the partner may have spent one meanwhile.
+  const couponsIn = couponsStatus === "ready";
   useEffect(() => {
     setSpentFailed(false);
     if (!user) {
@@ -278,8 +276,10 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
       setSpentFor(null);
       return;
     }
-    // A book that is about to open waits for the new answer.
-    if (!couponsInRef.current) setSpentFor(null);
+    if (!couponsIn) {
+      setSpentFor(null);
+      return;
+    }
 
     let cancelled = false;
     const readSpent = async () => {
@@ -307,12 +307,12 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
     return () => {
       cancelled = true;
     };
-  }, [user, spentTry, couponsFailed, showAchievements]);
+  }, [user, spentTry, couponsIn, showAchievements]);
 
   const readStatus: StopsStatus =
     !user ? "ready"
-    : couponsFailed || (spentFailed && spentFor !== user.id) ? "failed"
-    : couponsStatus === "ready" && spentFor === user.id ? "ready"
+    : couponsStatus === "failed" || (spentFailed && spentFor !== user.id) ? "failed"
+    : couponsIn && spentFor === user.id ? "ready"
     : "loading";
 
   // A connection that never answers ends in the message too.

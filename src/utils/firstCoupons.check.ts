@@ -21,7 +21,7 @@ const cases: Array<[string, () => void]> = [
   ["the built-in coupons never stand in for a signed-in person's own", () =>
     assert.match(page, /const coupons: Coupon\[\] = user \|\| contextCoupons\.length > 0/)],
   ["the book waits for its coupons and for what's spent", () => {
-    assert.match(page, /couponsStatus === "ready" && spentFor === user\.id \? "ready"/);
+    assert.match(page, /couponsIn && spentFor === user\.id \? "ready"/);
     assert.match(page, /if \(bookStatus !== "ready"\) \{\s*return <NotReady/);
   }],
   ["\"couldn't read what's spent\" is never taken for \"nothing spent\"", () => {
