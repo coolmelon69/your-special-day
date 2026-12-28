@@ -3,21 +3,32 @@ import { useAdventure } from "@/contexts/AdventureContext";
 import { cn } from "@/lib/utils";
 import { clearFailed } from "@/utils/offlineSync";
 
+/** What became of the photos that couldn't be sent, in plain words. */
+const photoTrouble = (refused: number, missing: number): string | null => {
+  if (refused > 0) {
+    return refused === 1
+      ? "A photo couldn't be sent. It's still on this phone. Tap to try again."
+      : `${refused} photos couldn't be sent. They're still on this phone. Tap to try again.`;
+  }
+  if (missing === 0) return null;
+  return missing === 1 ? "A photo was lost from this phone before it could be sent" : `${missing} photos were lost from this phone before they could be sent`;
+};
+
 /**
  * Weak signal mode: a small note while stamps, photos, drops or coins are
  * saved on this phone and still waiting to sync. Hidden when all is synced.
  */
 const OfflineSyncPill = ({ className }: { className?: string }) => {
-  const { offlineStatus, flushOffline } = useAdventure();
+  const { offlineStatus, flushOffline, user } = useAdventure();
   if (offlineStatus.label === "all-synced") return null;
 
-  const { label, pending } = offlineStatus;
+  const { label, pending, refusedPhotos = 0, missingPhotos = 0 } = offlineStatus;
   const items = `${pending} ${pending === 1 ? "item" : "items"}`;
   const text =
     label === "syncing"
       ? `Syncing ${items}…`
       : label === "needs-attention"
-        ? "Something couldn't sync"
+        ? photoTrouble(refusedPhotos, missingPhotos) ?? "Something couldn't sync"
         : `Saved on this phone, ${items} waiting`;
   const Icon = label === "syncing" ? Loader2 : label === "needs-attention" ? AlertTriangle : CloudOff;
 
@@ -25,7 +36,7 @@ const OfflineSyncPill = ({ className }: { className?: string }) => {
     <button
       type="button"
       onClick={() => {
-        if (label === "needs-attention") clearFailed();
+        if (label === "needs-attention") clearFailed(user?.id ?? null);
         void flushOffline();
       }}
       role="status"

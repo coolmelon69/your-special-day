@@ -197,6 +197,8 @@ export type Photo = {
   /** True once the cloud row is known to exist; false when the upload worked
    *  but the row failed. A cloud reload keeps a photo the cloud hasn't seen. */
   cloudSynced?: boolean;
+  /** The account this copy was saved for, on a phone more than one may use. */
+  ownerId?: string;
 };
 
 // Export types for use in other components

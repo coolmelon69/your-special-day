@@ -1,35 +1,45 @@
+/**
+ * The photos kept on this phone (IndexedDB).
+ *
+ * Every photo saved while signed in carries `ownerId`, the account it was
+ * saved for, and is only ever read back for that account. Most of what is here
+ * is a copy of the cloud and can go at any time. A photo the cloud doesn't
+ * have yet can't: this is the only place it exists, so it stays through
+ * reloads and sign-outs until offlineSync.ts has sent it.
+ */
 import type { Photo } from "@/components/TimelineSection";
+import { notInCloudYet } from "./photoMerge.ts";
 
 const DB_NAME = "adventure-photos-db";
 const DB_VERSION = 1;
 const STORE_NAME = "photos";
 
+export const PHONE_FULL = "Storage quota exceeded. Please delete some photos.";
+
 let db: IDBDatabase | null = null;
 
-// Initialize IndexedDB
-const initDB = (): Promise<IDBDatabase> => {
-  return new Promise((resolve, reject) => {
+const openDB = (): Promise<IDBDatabase> =>
+  new Promise((resolve, reject) => {
     if (typeof window === "undefined" || !window.indexedDB) {
       reject(new Error("IndexedDB is not supported"));
       return;
     }
-
-    if (db) {
-      resolve(db);
-      return;
-    }
-
     const request = indexedDB.open(DB_NAME, DB_VERSION);
-
-    request.onerror = () => {
-      reject(new Error("Failed to open IndexedDB"));
-    };
-
+    request.onerror = () => reject(new Error("Failed to open IndexedDB"));
     request.onsuccess = () => {
-      db = request.result;
-      resolve(db);
+      const opened = request.result;
+      // Phones close it behind a page that has been away for a while, and
+      // deleting an account asks for it to be closed. Either way: open it again.
+      opened.onclose = () => {
+        if (db === opened) db = null;
+      };
+      opened.onversionchange = () => {
+        opened.close();
+        if (db === opened) db = null;
+      };
+      db = opened;
+      resolve(opened);
     };
-
     request.onupgradeneeded = (event) => {
       const database = (event.target as IDBOpenDBRequest).result;
       if (!database.objectStoreNames.contains(STORE_NAME)) {
@@ -39,108 +49,78 @@ const initDB = (): Promise<IDBDatabase> => {
       }
     };
   });
-};
 
-// Get database instance
-const getDB = async (): Promise<IDBDatabase> => {
-  if (!db) {
-    db = await initDB();
+const begin = async (mode: IDBTransactionMode): Promise<IDBTransaction> => {
+  try {
+    return (db ?? (await openDB())).transaction([STORE_NAME], mode);
+  } catch (error) {
+    if (!db) throw error;
+    db = null; // closed without telling us
+    return (await openDB()).transaction([STORE_NAME], mode);
   }
-  return db;
 };
 
-// Add a photo
+/**
+ * Run `work` in one transaction and wait until it is really saved. A write to a
+ * full phone reports success first and is thrown away a moment later, so only
+ * the end of the transaction counts.
+ */
+const inStore = async <T = void>(
+  mode: IDBTransactionMode,
+  work: (store: IDBObjectStore, done: (value: T) => void) => void,
+): Promise<T> => {
+  const transaction = await begin(mode);
+  return new Promise<T>((resolve, reject) => {
+    let value: T;
+    transaction.oncomplete = () => resolve(value);
+    transaction.onerror = transaction.onabort = () => {
+      const { error } = transaction;
+      reject(error?.name === "QuotaExceededError" ? new Error(PHONE_FULL) : new Error(error?.message || "The photo store didn't save"));
+    };
+    work(transaction.objectStore(STORE_NAME), (v) => {
+      value = v;
+    });
+  });
+};
+
+/** Photos with no owner were saved signed out, or by an older version of the site. */
+const visibleTo = (viewerId: string | null) => (photo: Photo) => !photo.ownerId || photo.ownerId === viewerId;
+
+const newestFirst = (photos: Photo[]) => photos.sort((a, b) => b.timestamp - a.timestamp);
+
 export const addPhoto = async (photo: Photo): Promise<void> => {
-  try {
-    const database = await getDB();
-    const transaction = database.transaction([STORE_NAME], "readwrite");
-    const store = transaction.objectStore(STORE_NAME);
-    await new Promise<void>((resolve, reject) => {
-      const request = store.add(photo);
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(new Error("Failed to add photo"));
-    });
-  } catch (error) {
-    console.error("Error adding photo:", error);
-    if (error instanceof DOMException && error.name === "QuotaExceededError") {
-      throw new Error("Storage quota exceeded. Please delete some photos.");
-    }
-    throw error;
-  }
+  await inStore("readwrite", (store) => void store.add(photo));
 };
 
-// Upsert (insert or replace) a photo by ID
-// Use this for cloud sync merges to avoid duplicate key errors.
+/** Insert or replace. Rejects if the phone couldn't keep it. */
 export const upsertPhoto = async (photo: Photo): Promise<void> => {
-  try {
-    const database = await getDB();
-    const transaction = database.transaction([STORE_NAME], "readwrite");
-    const store = transaction.objectStore(STORE_NAME);
-    await new Promise<void>((resolve, reject) => {
-      const request = store.put(photo);
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(new Error("Failed to upsert photo"));
-    });
-  } catch (error) {
-    console.error("Error upserting photo:", error);
-    if (error instanceof DOMException && error.name === "QuotaExceededError") {
-      throw new Error("Storage quota exceeded. Please delete some photos.");
-    }
-    throw error;
-  }
+  await inStore("readwrite", (store) => void store.put(photo));
 };
 
-// Upsert multiple photos in a single transaction (best for bulk cloud merges)
 export const upsertPhotos = async (photos: Photo[]): Promise<void> => {
   if (photos.length === 0) return;
-
-  try {
-    const database = await getDB();
-    const transaction = database.transaction([STORE_NAME], "readwrite");
-    const store = transaction.objectStore(STORE_NAME);
-
-    await new Promise<void>((resolve, reject) => {
-      let completed = 0;
-      let failed = false;
-
-      const onDone = () => {
-        completed += 1;
-        if (!failed && completed >= photos.length) {
-          resolve();
-        }
-      };
-
-      for (const photo of photos) {
-        const request = store.put(photo);
-        request.onsuccess = () => onDone();
-        request.onerror = () => {
-          failed = true;
-          reject(new Error("Failed to upsert photos"));
-        };
-      }
-    });
-  } catch (error) {
-    console.error("Error upserting photos:", error);
-    if (error instanceof DOMException && error.name === "QuotaExceededError") {
-      throw new Error("Storage quota exceeded. Please delete some photos.");
-    }
-    throw error;
-  }
+  await inStore("readwrite", (store) => photos.forEach((photo) => store.put(photo)));
 };
 
-// Get all photos
-export const getAllPhotos = async (): Promise<Photo[]> => {
+/** Change some fields of a photo as it is now. Null when it isn't here any more. */
+export const updatePhoto = (photoId: string, change: Partial<Photo>): Promise<Photo | null> =>
+  inStore<Photo | null>("readwrite", (store, done) => {
+    done(null);
+    const request = store.get(photoId);
+    request.onsuccess = () => {
+      if (!request.result) return;
+      const next = { ...(request.result as Photo), ...change };
+      store.put(next);
+      done(next);
+    };
+  });
+
+/** This person's photos on this phone, newest first. */
+export const getAllPhotos = async (viewerId: string | null): Promise<Photo[]> => {
   try {
-    const database = await getDB();
-    const transaction = database.transaction([STORE_NAME], "readonly");
-    const store = transaction.objectStore(STORE_NAME);
-    return new Promise<Photo[]>((resolve, reject) => {
+    return await inStore<Photo[]>("readonly", (store, done) => {
       const request = store.getAll();
-      request.onsuccess = () => {
-        const photos = request.result.sort((a, b) => b.timestamp - a.timestamp);
-        resolve(photos);
-      };
-      request.onerror = () => reject(new Error("Failed to get photos"));
+      request.onsuccess = () => done(newestFirst((request.result as Photo[]).filter(visibleTo(viewerId))));
     });
   } catch (error) {
     console.error("Error getting photos:", error);
@@ -148,91 +128,62 @@ export const getAllPhotos = async (): Promise<Photo[]> => {
   }
 };
 
-// Get photos by checkpoint
-export const getPhotosByCheckpoint = async (checkpointId: string): Promise<Photo[]> => {
-  try {
-    const database = await getDB();
-    const transaction = database.transaction([STORE_NAME], "readonly");
-    const store = transaction.objectStore(STORE_NAME);
-    const index = store.index("checkpointId");
-    return new Promise<Photo[]>((resolve, reject) => {
-      const request = index.getAll(checkpointId);
-      request.onsuccess = () => {
-        const photos = request.result.sort((a, b) => b.timestamp - a.timestamp);
-        resolve(photos);
-      };
-      request.onerror = () => reject(new Error("Failed to get photos by checkpoint"));
-    });
-  } catch (error) {
-    console.error("Error getting photos by checkpoint:", error);
-    return [];
-  }
-};
+export const getPhotosByCheckpoint = async (checkpointId: string, viewerId: string | null): Promise<Photo[]> =>
+  (await getAllPhotos(viewerId)).filter((photo) => photo.checkpointId === checkpointId);
 
-// Get a single photo by ID
-export const getPhoto = async (photoId: string): Promise<Photo | null> => {
-  try {
-    const database = await getDB();
-    const transaction = database.transaction([STORE_NAME], "readonly");
-    const store = transaction.objectStore(STORE_NAME);
-    return new Promise<Photo | null>((resolve, reject) => {
-      const request = store.get(photoId);
-      request.onsuccess = () => resolve(request.result || null);
-      request.onerror = () => reject(new Error("Failed to get photo"));
-    });
-  } catch (error) {
+/** The photo, or null when it isn't on this phone. Rejects when the phone couldn't look. */
+export const readPhoto = (photoId: string): Promise<Photo | null> =>
+  inStore<Photo | null>("readonly", (store, done) => {
+    const request = store.get(photoId);
+    request.onsuccess = () => done(request.result ?? null);
+  });
+
+export const getPhoto = (photoId: string): Promise<Photo | null> =>
+  readPhoto(photoId).catch((error) => {
     console.error("Error getting photo:", error);
     return null;
-  }
-};
+  });
 
-// Delete a photo
 export const deletePhoto = async (photoId: string): Promise<void> => {
-  try {
-    const database = await getDB();
-    const transaction = database.transaction([STORE_NAME], "readwrite");
-    const store = transaction.objectStore(STORE_NAME);
-    await new Promise<void>((resolve, reject) => {
-      const request = store.delete(photoId);
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(new Error("Failed to delete photo"));
-    });
-  } catch (error) {
-    console.error("Error deleting photo:", error);
-    throw error;
-  }
+  await inStore("readwrite", (store) => void store.delete(photoId));
 };
 
-// Clear all photos
-export const clearAllPhotos = async (): Promise<void> => {
-  try {
-    const database = await getDB();
-    const transaction = database.transaction([STORE_NAME], "readwrite");
-    const store = transaction.objectStore(STORE_NAME);
-    await new Promise<void>((resolve, reject) => {
-      const request = store.clear();
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(new Error("Failed to clear photos"));
-    });
-  } catch (error) {
-    console.error("Error clearing photos:", error);
-    throw error;
-  }
-};
+/** What `ownerId` still has to send from this phone. */
+export const waitingPhotos = async (ownerId: string): Promise<Photo[]> =>
+  (await getAllPhotos(ownerId)).filter((photo) => photo.ownerId === ownerId && notInCloudYet(photo));
 
-// Get storage usage estimate
-export const getStorageEstimate = async (): Promise<{ usage: number; quota: number } | null> => {
-  if (navigator.storage && navigator.storage.estimate) {
-    try {
-      const estimate = await navigator.storage.estimate();
-      return {
-        usage: estimate.usage || 0,
-        quota: estimate.quota || 0,
-      };
-    } catch (error) {
-      console.error("Error getting storage estimate:", error);
-    }
-  }
-  return null;
-};
+/** What everyone but `ownerId` still has to send from this phone. */
+export const othersWaitingPhotos = (ownerId: string | null): Promise<Photo[]> =>
+  inStore<Photo[]>("readonly", (store, done) => {
+    const request = store.getAll();
+    request.onsuccess = () =>
+      done((request.result as Photo[]).filter((photo) => photo.ownerId && photo.ownerId !== ownerId && notInCloudYet(photo)));
+  });
 
+const deleteWhere = (gone: (photo: Photo) => boolean, change?: (photo: Photo) => Photo): Promise<void> =>
+  inStore("readwrite", (store) => {
+    const request = store.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      const was = cursor.value as Photo;
+      const photo = change ? change(was) : was;
+      if (gone(photo)) cursor.delete();
+      else if (photo !== was) cursor.update(photo);
+      cursor.continue();
+    };
+  });
+
+/** Empty this person's photos from the phone, the waiting ones too. */
+export const clearPhotosOf = (viewerId: string | null): Promise<void> => deleteWhere(visibleTo(viewerId));
+
+/**
+ * Someone else is using this phone now: drop the copies of what the cloud has.
+ * Photos still waiting to be sent stay, hidden, for the account they belong to.
+ * `queuedFor` says whose the waiting photos of older versions are.
+ */
+export const forgetOthersPhotos = (nextId: string | null, queuedFor: Map<string, string>): Promise<void> =>
+  deleteWhere(
+    (photo) => !photo.ownerId || (photo.ownerId !== nextId && !notInCloudYet(photo)),
+    (photo) => (!photo.ownerId && queuedFor.has(photo.id) ? { ...photo, ownerId: queuedFor.get(photo.id) } : photo),
+  );

@@ -91,8 +91,13 @@ export const browserDeps = async (): Promise<AccountDeletionDeps> => {
       return { ok: false, error: typeof body?.error === "string" ? body.error : "not_finished" };
     },
     clearDevice: async () => {
+      // Someone else who uses this phone may have photos here that aren't in the cloud yet.
+      const { othersWaitingPhotos, upsertPhotos } = await import("./photoStorage.ts");
+      const { data } = (await supabase?.auth.getSession()) ?? { data: { session: null } };
+      const theirs = data.session ? await othersWaitingPhotos(data.session.user.id).catch(() => []) : [];
       await supabase?.auth.signOut({ scope: "local" }).catch(() => undefined);
       await clearThisDevice(window.localStorage, window.indexedDB);
+      await upsertPhotos(theirs);
     },
   };
 };

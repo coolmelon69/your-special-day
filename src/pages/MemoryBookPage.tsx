@@ -12,6 +12,7 @@ import {
 } from "@/utils/memoryBookGenerator";
 import type { MemoryBookPage } from "@/utils/memoryBookGenerator";
 import type { Photo } from "@/components/TimelineSection";
+import OfflineSyncPill from "@/components/OfflineSyncPill";
 import { useLocation } from "react-router-dom";
 import { loadCouponAchievements, syncCheckpointPhoto } from "@/utils/supabaseSync";
 import { Eyebrow, KineticHeading, EditorialFigure } from "@/components/editorial";
@@ -298,6 +299,7 @@ const MemoryBookPage = () => {
       </Helmet>
 
       <main className="min-h-screen bg-background pt-20 pb-24">
+        <OfflineSyncPill />
         <div className="container px-6 py-12 md:py-20">
 
           {/* Page header */}

@@ -30,7 +30,7 @@ import { getActivePlanId, setActivePlanId, activeCheckpointKey } from "@/utils/a
 import { getSignedPhotoUrl, storagePathFromValue } from "@/utils/signedPhoto";
 import { supabase as supabaseClient } from "@/utils/supabaseClient";
 import { changedStops, markSynced, mergeRemoteProgress } from "@/utils/progressSync";
-import { mergeCloudPhotos, photosToRetry } from "@/utils/photoMerge";
+import { mergeCloudPhotos, notInCloudYet, photosToRetry } from "@/utils/photoMerge";
 import type { PhotosState } from "@/utils/galleryView";
 import { markUpNext } from "@/utils/upNext";
 import { nextProfile, profileGate, type ProfileRead } from "@/utils/profileLoad";
@@ -41,6 +41,8 @@ import { applyPendingStamps, keepUnsyncedPhotos, pendingPhotoIds } from "@/utils
 import {
   loadQueue,
   queueOp,
+  dropQueuedPhoto,
+  queuedPhotoOwners,
   dropQueuedStamps,
   flushOfflineQueue,
   sentSoFar,
@@ -155,7 +157,7 @@ interface AdventureContextType {
   /** Try to send what's waiting now. Resolves how many items are still waiting. */
   flushOffline: () => Promise<number>;
   /** Queue a photo whose upload failed, so it uploads once the signal comes back. */
-  queuePhotoUpload: (photo: Photo, stampKey: string) => void;
+  keepPhoto: (photo: Photo, stampKey: string) => Promise<{ sent: Promise<string | undefined> }>;
   /** Admin escape hatch: grant coins to the signed-in trainer's balance. False means nothing changed. */
   /** The couple's switch: trainer card onboarding + /trainer-card page. */
   trainerCardEnabled: boolean;
@@ -441,7 +443,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       saveCustomCouponsToIndexedDB([]).catch((err) =>
         console.warn("Failed to clear custom coupons cache on user change:", err)
       );
-      photoStorage.clearAllPhotos().catch((err) =>
+      // Photos that haven't been sent yet stay for the account they belong to.
+      photoStorage.forgetOthersPhotos(nextId, queuedPhotoOwners()).catch((err) =>
         console.warn("Failed to clear photos cache on user change:", err)
       );
 
@@ -808,8 +811,9 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // Refresh photos from IndexedDB - memoized to prevent infinite loops
   const refreshPhotos = useCallback(async () => {
     try {
-      const allPhotos = await photoStorage.getAllPhotos();
-      setPhotos(photosForLivePlan(allPhotos));
+      const viewer = signedInAsRef.current;
+      const allPhotos = await photoStorage.getAllPhotos(viewer);
+      if (signedInAsRef.current === viewer) setPhotos(photosForLivePlan(allPhotos));
     } catch (error) {
       console.error("Error refreshing photos:", error);
     }
@@ -852,6 +856,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         ...photoData,
         id: `photo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
         timestamp: Date.now(),
+        ownerId: user?.id,
       };
       await photoStorage.addPhoto(photo);
       await refreshPhotos();
@@ -865,23 +870,23 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       console.error("Error adding photo:", error);
       throw error;
     }
-  }, [refreshPhotos, claimReward]);
+  }, [refreshPhotos, claimReward, user]);
 
   // Upsert a photo (used for cloud merges and for keeping stable IDs across devices)
   const upsertPhoto = useCallback(async (photo: Photo) => {
     try {
-      await photoStorage.upsertPhoto(photo);
+      await photoStorage.upsertPhoto({ ...photo, ownerId: user?.id });
       await refreshPhotos();
     } catch (error) {
       console.error("Error upserting photo:", error);
       throw error;
     }
-  }, [refreshPhotos]);
+  }, [refreshPhotos, user]);
 
   // Get photos by checkpoint - memoized to prevent infinite loops
   const getPhotosByCheckpoint = useCallback(async (checkpointId: string): Promise<Photo[]> => {
     try {
-      return await photoStorage.getPhotosByCheckpoint(checkpointId);
+      return await photoStorage.getPhotosByCheckpoint(checkpointId, signedInAsRef.current);
     } catch (error) {
       console.error("Error getting photos by checkpoint:", error);
       return [];
@@ -891,7 +896,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // Get all photos - memoized to prevent infinite loops
   const getAllPhotos = useCallback(async (): Promise<Photo[]> => {
     try {
-      return photosForLivePlan(await photoStorage.getAllPhotos());
+      return photosForLivePlan(await photoStorage.getAllPhotos(signedInAsRef.current));
     } catch (error) {
       console.error("Error getting all photos:", error);
       return [];
@@ -904,6 +909,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       // Best-effort: delete cloud metadata + storage object (if logged in)
       const existing = await photoStorage.getPhoto(photoId);
       if (user) {
+        dropQueuedPhoto(user.id, photoId);
         try {
           await deleteCheckpointPhoto(photoId);
         } catch (err) {
@@ -930,25 +936,31 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   const reloadPhotosFromCloud = useCallback(async (): Promise<boolean> => {
     if (!user) return false;
     try {
+      const before = await photoStorage.getAllPhotos(user.id);
       const photosResult = await loadCheckpointPhotosResult();
+      if (!stillSignedInAs(user.id)) return false;
       if (photosResult.ok) {
         // The cloud wins for the photos it has, but a photo it has never seen
         // (its upload or its row failed) stays on this phone instead of being
         // wiped with the cache. See photoMerge.ts.
-        const local = await photoStorage.getAllPhotos();
+        const local = await photoStorage.getAllPhotos(user.id);
         const merged = mergeCloudPhotos(local, photosResult.data);
         // Write first, then remove only what the cloud says is gone, so a
         // failed write can't leave the store empty.
-        await photoStorage.upsertPhotos(merged);
+        const inCloud = new Set(photosResult.data.map((photo) => photo.id));
+        await photoStorage.upsertPhotos(merged.filter((photo) => inCloud.has(photo.id)).map((photo) => ({ ...photo, ownerId: user.id })));
         const keep = new Set(merged.map((photo) => photo.id));
+        // Only what was already sent before the list was asked for: a photo that
+        // went up meanwhile is too new to be on it.
+        const known = new Set(before.filter((photo) => !notInCloudYet(photo)).map((photo) => photo.id));
         for (const photo of local) {
-          if (!keep.has(photo.id)) await photoStorage.deletePhoto(photo.id);
+          if (!keep.has(photo.id) && known.has(photo.id)) await photoStorage.deletePhoto(photo.id);
         }
 
         // Uploaded photos whose cloud row failed: write the row again.
         for (const photo of photosToRetry(merged)) {
           if (await syncCheckpointPhoto(photo)) {
-            await photoStorage.upsertPhoto({ ...photo, cloudSynced: true });
+            await photoStorage.updatePhoto(photo.id, { cloudSynced: true });
           }
         }
       }
@@ -1385,9 +1397,15 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     return pending;
   }, [user, refreshPhotos, refetchProfile]);
 
-  const queuePhotoUpload = useCallback(
-    (photo: Photo, stampKey: string) => {
-      if (!user) return;
+  /**
+   * Save a new photo on this phone first, then send it. Resolves once it is
+   * safe here, and rejects if the phone couldn't keep it. `sent` follows with
+   * its address if it went straight up; if not, it is sent when the signal is back.
+   */
+  const keepPhoto = useCallback(
+    async (photo: Photo, stampKey: string): Promise<{ sent: Promise<string | undefined> }> => {
+      await upsertPhoto(photo);
+      if (!user) return { sent: Promise.resolve(undefined) };
       queueOp(user.id, {
         id: `photo:${photo.id}`,
         kind: "photo",
@@ -1397,8 +1415,17 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         at: Date.now(),
         attempts: 0,
       });
+      const send = async () => {
+        await flushOffline();
+        const now = await photoStorage.getPhoto(photo.id);
+        if (now?.cloudSynced) return stillSignedInAs(user.id) ? now.storageUrl : undefined;
+        // It has to wait here, so ask the browser not to tidy it away when the phone runs low.
+        if (now) await navigator.storage?.persist?.().catch(() => false);
+        return undefined;
+      };
+      return { sent: send() };
     },
-    [user]
+    [user, upsertPhoto, flushOffline, stillSignedInAs]
   );
 
   useEffect(() => {
@@ -1501,7 +1528,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         refreshCouple,
         offlineStatus,
         flushOffline,
-        queuePhotoUpload,
+        keepPhoto,
         trainerCardEnabled: trainerCardEnabled ?? true,
         setTrainerCardEnabled,
         siteLockEnabled: siteLockEnabled ?? true,

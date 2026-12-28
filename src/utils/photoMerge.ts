@@ -25,7 +25,7 @@ export interface SyncPhoto {
 }
 
 /** A local photo the cloud hasn't confirmed: never uploaded, or its row failed. */
-const notInCloudYet = (photo: SyncPhoto): boolean => !photo.storageUrl || photo.cloudSynced === false;
+export const notInCloudYet = (photo: Pick<SyncPhoto, "storageUrl" | "cloudSynced">): boolean => !photo.storageUrl || photo.cloudSynced === false;
 
 export const mergeCloudPhotos = <T extends SyncPhoto>(local: T[], cloud: T[]): T[] => {
   const localById = new Map(local.map((photo) => [photo.id, photo]));

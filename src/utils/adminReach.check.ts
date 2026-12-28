@@ -33,7 +33,7 @@ const USED: Record<string, string> = {
   "@/utils/wrappedTemplate": "applyHeadingTokens applyTokens",
 };
 /** Database functions called by name, and the photo clear inside "Reset all progress". */
-const CALLS = ['rpc("site_lock_is_set")', '"set_site_lock_password"', '"clear_site_lock_password"', "photoStorage.clearAllPhotos()", "/print/gifts?ids="];
+const CALLS = ['rpc("site_lock_is_set")', '"set_site_lock_password"', '"clear_site_lock_password"', "clearPhotosHere(", "/print/gifts?ids="];
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));

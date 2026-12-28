@@ -19,10 +19,8 @@ import { sprites, type ItineraryItem, checkLocation, type Photo as PhotoType } f
 import { playStampSound } from "@/utils/sound";
 import PhotoCaptureModal from "@/components/PhotoCaptureModal";
 import PhotoEditor from "@/components/PhotoEditor";
-import { syncCheckpointPhoto } from "@/utils/supabaseSync";
 import { opId, placeOf, queueOp, rememberPlace } from "@/utils/offlineSync";
 import OfflineSyncPill from "@/components/OfflineSyncPill";
-import { uploadPhotoToStorage } from "@/utils/photoUpload";
 import DistanceIndicator from "@/components/DistanceIndicator";
 import { XP_WEIGHTS } from "@/utils/trainerCard";
 import { fetchItemDetails, type ItemDetails, type Drop } from "@/utils/pokeItems";
@@ -36,7 +34,7 @@ import { useDialogLayer } from "@/hooks/useDialogLayer";
 
 const StampsPage = () => {
   const location = useLocation();
-  const { itineraryState, stopsStatus, setItineraryState, addPhoto, upsertPhoto, getPhotosByCheckpoint, deletePhoto, reloadStampsFromCloud, user, claimDrop, claimReward, flushOffline, queuePhotoUpload } = useAdventure();
+  const { itineraryState, stopsStatus, setItineraryState, getPhotosByCheckpoint, deletePhoto, reloadStampsFromCloud, user, claimDrop, claimReward, flushOffline, keepPhoto } = useAdventure();
   const [isLoadingStamps, setIsLoadingStamps] = useState(false);
   const hasLoadedOnMountRef = useRef(false);
   const [selectedEvent, setSelectedEvent] = useState<ItineraryItem | null>(null);
@@ -245,72 +243,29 @@ const StampsPage = () => {
 
   const handlePhotoSave = async (photoData: Omit<PhotoType, "id" | "timestamp">) => {
     try {
-      // Generate unique photo ID
-      const photoId = `photo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      const stampKey = `${selectedEvent?.time || ""}-${selectedEvent?.title || ""}`;
-      const timestamp = Date.now();
-      
-      // Upload photo to Supabase Storage if user is authenticated
-      let storageUrl: string | undefined = undefined;
-      if (user && photoData.src) {
-        try {
-          console.log("Uploading photo to Supabase Storage...");
-          const uploadedUrl = await uploadPhotoToStorage(photoData.src, stampKey, photoId);
-          if (uploadedUrl) {
-            storageUrl = uploadedUrl;
-            console.log("Photo uploaded successfully:", uploadedUrl);
-          } else {
-            console.warn("Photo upload failed, saving locally only");
-          }
-        } catch (uploadError) {
-          console.error("Error uploading photo:", uploadError);
-          // Continue with local save even if upload fails
-        }
-      }
-
-      // Create a stable Photo object (same id across devices via Supabase metadata)
-      const photoToSave: PhotoType = {
+      if (!selectedEvent) return;
+      const stop = selectedEvent;
+      const photo: PhotoType = {
         ...photoData,
-        id: photoId,
-        timestamp,
-        storageUrl,
-        // Uploaded but no cloud row yet: a cloud reload keeps it and retries the row.
-        cloudSynced: storageUrl ? false : undefined,
+        id: `photo-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+        timestamp: Date.now(),
       };
 
-      // Save locally with stable ID (upsert to avoid collisions)
-      await upsertPhoto(photoToSave);
+      // On this phone first, so a weak signal or a closed page can't lose it.
+      // Sending it carries on after the editor has closed.
+      const { sent } = await keepPhoto(photo, activeCheckpointKey(stop));
 
-      // Weak signal: the upload failed, so queue it to upload once the signal
-      // is back (and keep it safe from the next cloud photo reload).
-      if (user && !storageUrl && selectedEvent) {
-        queuePhotoUpload(photoToSave, activeCheckpointKey(selectedEvent));
-        void flushOffline();
-      }
-
-      // Sync photo metadata to Supabase for cross-device Memory Book
-      if (user && storageUrl) {
-        try {
-          if (await syncCheckpointPhoto(photoToSave)) {
-            await upsertPhoto({ ...photoToSave, cloudSynced: true });
-          }
-        } catch (err) {
-          console.warn("Failed to sync checkpoint photo metadata:", err);
-        }
-      }
-      
       // The first photo becomes the stamp's picture. The journey's own sync
       // saves it, and tries again if that fails.
-      if (selectedEvent && storageUrl && user) {
+      void sent.then((storageUrl) => {
+        if (!storageUrl) return;
         setItineraryState((prev) =>
-          prev.map((stop) =>
-            stop.time === selectedEvent.time && stop.title === selectedEvent.title && !stop.imageUrl
-              ? { ...stop, imageUrl: storageUrl }
-              : stop,
+          prev.map((item) =>
+            activeCheckpointKey(item) === activeCheckpointKey(stop) && !item.imageUrl ? { ...item, imageUrl: storageUrl } : item,
           ),
         );
-      }
-      
+      });
+
       if (selectedEvent) {
         // The photo is saved by now; a failed refresh of the list isn't a
         // failed save, so it mustn't make the editor say it didn't save.
