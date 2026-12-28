@@ -30,6 +30,11 @@ import {
   flushQueue,
   reconcileAfterFlush,
   removeStamps,
+  removePhotos,
+  retryPhotos,
+  photoProblems,
+  queueWaitingPhotos,
+  PHOTO_MISSING,
   type QueueState,
   type QueuedOp,
   type Executors,
@@ -335,6 +340,56 @@ test("after a flush, an op changed during the flush is kept in its new form", ()
   const latest = enqueue(sent, stampOp("a", T0 + 9, { imageUrl: "https://x/new.jpg" } as Partial<QueuedOp>));
   const next = reconcileAfterFlush(sent, emptyQueue(), latest);
   assert.equal((next.ops[0] as Extract<QueuedOp, { kind: "stamp" }>).imageUrl, "https://x/new.jpg");
+});
+
+// ------------------------------------------- photos are never dropped quietly (Dec 28)
+
+const allOk: Executors = {
+  photo: async () => ({ ok: true }),
+  stamp: async () => ({ ok: true }),
+  drop: async () => ({ ok: true }),
+  reward: async () => ({ ok: true }),
+};
+const online = { online: true, flushing: false, failed: 0 };
+
+test("a photo the server refuses stays listed, is not counted as waiting, and lets the rest through", async () => {
+  const q = queueOf(photoOp("p1", "a", T0), photoOp("p2", "a", T0 + 1));
+  const refuseFirst: Executors = {
+    ...allOk,
+    photo: async (op) => (op.photoId === "p1" ? { ok: false, error: { status: 413, message: "too big" } } : { ok: true }),
+  };
+  const { queue, synced, gaveUp } = await flushQueue(q, refuseFirst, T0 + 10);
+  assert.deepEqual([synced, gaveUp.length, queue.ops.length], [1, 0, 1]);
+  assert.deepEqual(photoProblems(queue), { refused: 1, missing: 0 });
+  assert.deepEqual(syncStatus(queue, online), { label: "needs-attention", pending: 0 });
+  const again = await flushQueue(parseQueue(serializeQueue(queue)), allOk, T0 + 1e9);
+  assert.equal(again.synced, 0, "not sent again until they ask");
+});
+
+test("after they tap the message, a refused photo is tried again and a missing one is let go", async () => {
+  const q = queueOf(photoOp("p1", "a", T0), photoOp("p2", "a", T0 + 1));
+  const { queue } = await flushQueue(
+    q,
+    { ...allOk, photo: async (op) => (op.photoId === "p1" ? { ok: false, error: { status: 413 } } : PHOTO_MISSING) },
+    T0 + 10
+  );
+  assert.deepEqual(photoProblems(queue), { refused: 1, missing: 1 });
+  const after = retryPhotos(queue);
+  assert.deepEqual(after.ops.map((o) => o.id), ["photo:p1"]);
+  assert.equal((await flushQueue(after, allOk, T0 + 20)).synced, 1);
+});
+
+test("a waiting photo the list missed is put back on it, once", () => {
+  const photo = { id: "p1", checkpointId: "a", timestamp: T0 };
+  const q = queueWaitingPhotos(emptyQueue(), [photo]);
+  assert.deepEqual(q.ops.map((o) => o.id), ["photo:p1"]);
+  assert.equal(queueWaitingPhotos(q, [photo]), q);
+});
+
+test("deleting a photo takes only that one out of the queue", () => {
+  const q = queueOf(photoOp("p1", "a", T0), photoOp("p2", "a", T0), stampOp("a", T0));
+  assert.deepEqual(removePhotos(q, ["p1"]).ops.map((o) => o.id), ["photo:p2", "stamp:a:" + T0]);
+  assert.deepEqual(removePhotos(q).ops.map((o) => o.kind), ["stamp"]);
 });
 
 Promise.all(pending).then(

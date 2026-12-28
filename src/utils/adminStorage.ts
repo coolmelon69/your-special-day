@@ -643,9 +643,10 @@ export const saveCameraPhoto = async (photoDataUrl: string): Promise<string> => 
     };
 
     return new Promise<string>((resolve, reject) => {
-      const request = store.add(newPhoto);
-      request.onsuccess = () => resolve(newPhoto.id);
-      request.onerror = () => reject(new Error("Failed to add camera photo"));
+      store.add(newPhoto);
+      // A full phone says yes to the write and then drops it, so wait for the end.
+      transaction.oncomplete = () => resolve(newPhoto.id);
+      transaction.onabort = () => reject(new Error("Failed to add camera photo"));
     });
   } catch (error) {
     console.error("Error saving camera photo:", error);

@@ -25,7 +25,7 @@ export interface SyncPhoto {
 }
 
 /** A local photo the cloud hasn't confirmed: never uploaded, or its row failed. */
-const notInCloudYet = (photo: SyncPhoto): boolean => !photo.storageUrl || photo.cloudSynced === false;
+export const notInCloudYet = (photo: Pick<SyncPhoto, "storageUrl" | "cloudSynced">): boolean => !photo.storageUrl || photo.cloudSynced === false;
 
 export const mergeCloudPhotos = <T extends SyncPhoto>(local: T[], cloud: T[]): T[] => {
   const localById = new Map(local.map((photo) => [photo.id, photo]));
@@ -45,10 +45,3 @@ export const mergeCloudPhotos = <T extends SyncPhoto>(local: T[], cloud: T[]): T
   const keptLocal = local.filter((photo) => !cloudIds.has(photo.id) && notInCloudYet(photo));
   return [...fromCloud, ...keptLocal];
 };
-
-/**
- * Photos already in Storage whose cloud row failed: worth writing the row again.
- * A photo that never reached Storage is kept but not uploaded here.
- */
-export const photosToRetry = <T extends SyncPhoto>(photos: T[]): T[] =>
-  photos.filter((photo) => !!photo.storageUrl && photo.cloudSynced === false);

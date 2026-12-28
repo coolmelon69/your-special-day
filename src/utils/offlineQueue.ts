@@ -37,6 +37,11 @@ export interface PhotoOp extends OpBase {
   checkpointId: string;
   /** Plan-aware stamp key, matching a queued StampOp's key. */
   stampKey: string;
+  /**
+   * Why this photo isn't being sent. It stays listed until the person has seen
+   * it: "refused" is still on the phone and can be tried again, "missing" isn't.
+   */
+  problem?: "refused" | "missing";
 }
 
 export interface DropOp extends OpBase {
@@ -132,6 +137,50 @@ export const removeStamps = (queue: QueueState, stampKeys: string[]): QueueState
   const keys = new Set(stampKeys);
   return { ops: queue.ops.filter((op) => !(op.kind === "stamp" && keys.has(op.stampKey))) };
 };
+
+/** Take photos out of the queue, e.g. when they are deleted. No ids: all of them. */
+export const removePhotos = (queue: QueueState, photoIds?: string[]): QueueState => ({
+  ops: queue.ops.filter((op) => op.kind !== "photo" || (photoIds && !photoIds.includes(op.photoId))),
+});
+
+/**
+ * Make sure every photo waiting on the phone is in the queue. The photo store
+ * is what counts: the queue can miss one if the page closed between the two
+ * saves, or the phone had no room for the list.
+ */
+export const queueWaitingPhotos = (
+  queue: QueueState,
+  waiting: Array<{ id: string; checkpointId: string; timestamp: number }>
+): QueueState =>
+  waiting.reduce(
+    (q, photo) =>
+      enqueue(q, {
+        id: `photo:${photo.id}`,
+        kind: "photo",
+        photoId: photo.id,
+        checkpointId: photo.checkpointId,
+        stampKey: photo.checkpointId,
+        at: photo.timestamp,
+        attempts: 0,
+      }),
+    queue
+  );
+
+/** Photos that couldn't be sent, by reason. */
+export const photoProblems = (queue: QueueState): { refused: number; missing: number } => {
+  const count = (problem: PhotoOp["problem"]) => queue.ops.filter((op) => op.kind === "photo" && op.problem === problem).length;
+  return { refused: count("refused"), missing: count("missing") };
+};
+
+/** They've seen the message: try the refused photos again, and let go of the missing ones. */
+export const retryPhotos = (queue: QueueState): QueueState => ({
+  ops: queue.ops.flatMap((op): QueuedOp[] => {
+    if (op.kind !== "photo" || !op.problem) return [op];
+    if (op.problem === "missing") return [];
+    const { problem: _seen, lastTriedAt: _tried, ...again } = op;
+    return [{ ...again, attempts: 0 }];
+  }),
+});
 
 export const serializeQueue = (queue: QueueState): string => JSON.stringify(queue);
 
@@ -237,14 +286,18 @@ export const settleCollect = (reply: {
   return { ok: false, error: { status: 400, message: `stamp refused: ${String(reply.data)}` } };
 };
 
+/** A queued photo whose picture is no longer on the phone. */
+export const PHOTO_MISSING: ExecResult = { ok: false, error: { status: 410, message: "the picture is no longer on this phone" } };
+
 export const nextRetryDelay = (attempts: number): number => Math.min(2000 * 2 ** Math.max(0, attempts), 60000);
 
 export const syncStatus = (
   queue: QueueState,
   state: { online: boolean; flushing: boolean; failed: number }
 ): { label: SyncLabel; pending: number } => {
-  const pending = queue.ops.length;
-  if (state.failed > 0) return { label: "needs-attention", pending };
+  const { refused, missing } = photoProblems(queue);
+  const pending = queue.ops.length - refused - missing;
+  if (state.failed + refused + missing > 0) return { label: "needs-attention", pending };
   if (pending === 0) return { label: "all-synced", pending };
   if (state.flushing && state.online) return { label: "syncing", pending };
   return { label: "saved-on-phone", pending };
@@ -282,7 +335,7 @@ export const flushQueue = async (queue: QueueState, executors: Executors, now: n
 
   for (const planned of flushOrder(queue)) {
     const op = current.get(planned.id);
-    if (!op || isWaiting(op, now)) continue;
+    if (!op || isWaiting(op, now) || (op.kind === "photo" && op.problem)) continue;
 
     const result = await run(op, executors);
     if (result.ok) {
@@ -298,7 +351,13 @@ export const flushQueue = async (queue: QueueState, executors: Executors, now: n
       continue;
     }
 
-    const kind = classifyFailure((result as Extract<ExecResult, { ok: false }>).error);
+    const { error } = result as Extract<ExecResult, { ok: false }>;
+    const kind = classifyFailure(error);
+    if (kind === "give-up" && op.kind === "photo") {
+      // Nobody can take this photo again, so it never just goes.
+      current.set(op.id, { ...op, problem: error.status === 410 ? "missing" : "refused" });
+      continue;
+    }
     if (kind === "give-up") {
       current.delete(op.id);
       gaveUp.push(op);

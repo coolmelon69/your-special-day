@@ -5,9 +5,6 @@ import { saveCameraPhoto, getUndevelopedPhotosCount, getAllCameraPhotos, deleteC
 import { useAdventure } from '@/contexts/AdventureContext';
 import StopsNotReady from '@/components/StopsNotReady';
 import { checkpointKey } from '@/utils/memoryBookGenerator';
-import { uploadPhotoToStorage } from '@/utils/photoUpload';
-import { syncCheckpointPhoto } from '@/utils/supabaseSync';
-import type { Photo } from '@/components/TimelineSection';
 import { toast } from 'sonner';
 import { openCamera, requestBackCamera } from '@/utils/cameraSession';
 import {
@@ -24,7 +21,7 @@ import { isVideoFrameReady, isBlankCapture } from '@/utils/cameraCapture';
 import { useDialogLayer } from '@/hooks/useDialogLayer';
 
 const CameraPage = () => {
-  const { itineraryState, stopsStatus, upsertPhoto, user, queuePhotoUpload, flushOffline } = useAdventure();
+  const { itineraryState, stopsStatus, keepPhoto } = useAdventure();
   const [undevelopedCount, setUndevelopedCount] = useState(0);
   const [isCapturing, setIsCapturing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,36 +103,18 @@ const CameraPage = () => {
     try {
       const toPromote = photos.filter((p) => selectedIds.has(p.id));
       for (const photo of toPromote) {
-        // Signed in, the frame has to reach Storage: the Memory Book clears the local
-        // photo store and refills it from the cloud on every load, so a local-only
-        // promote is wiped before it can ever render on a page.
-        const storageUrl = user
-          ? (await uploadPhotoToStorage(photo.dataUrl, selectedCheckpoint, photo.id)) ?? undefined
-          : undefined;
-
         // Developed on purpose: the stop was already picked here, so there is nothing
-        // left for the Develop Film panel to ask.
-        const filed: Photo = {
-          id: photo.id,
-          checkpointId: selectedCheckpoint,
-          src: photo.dataUrl,
-          storageUrl,
-          timestamp: photo.timestamp,
-          isDeveloped: true,
-          // Uploaded but no cloud row yet: a cloud reload keeps it and retries the row.
-          cloudSynced: storageUrl ? false : undefined,
-        };
-
-        await upsertPhoto(filed);
-        if (user && storageUrl) {
-          if (await syncCheckpointPhoto(filed)) {
-            await upsertPhoto({ ...filed, cloudSynced: true });
-          }
-        } else if (user) {
-          // Weak signal: upload once the connection is back.
-          queuePhotoUpload(filed, selectedCheckpoint);
-          void flushOffline();
-        }
+        // left for the Develop Film panel to ask. Saved on this phone first, then sent.
+        await keepPhoto(
+          {
+            id: photo.id,
+            checkpointId: selectedCheckpoint,
+            src: photo.dataUrl,
+            timestamp: photo.timestamp,
+            isDeveloped: true,
+          },
+          selectedCheckpoint,
+        );
         await markCameraPhotoDeveloped(photo.id);
       }
       toast.success(`Promoted ${toPromote.length} photo(s) to Memory Book`);

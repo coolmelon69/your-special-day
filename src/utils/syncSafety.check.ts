@@ -24,7 +24,7 @@
  */
 import assert from "node:assert/strict";
 import { changedStops, mergeRemoteProgress, markSynced, type ProgressStop } from "./progressSync.ts";
-import { mergeCloudPhotos, photosToRetry, type SyncPhoto } from "./photoMerge.ts";
+import { mergeCloudPhotos, notInCloudYet, type SyncPhoto } from "./photoMerge.ts";
 import { nextProfile, profileGate } from "./profileLoad.ts";
 import { nextAuthUser } from "./authUser.ts";
 
@@ -200,16 +200,14 @@ test("8: a local-only photo keeps its developed flag after the cloud copy wins",
   assert.equal(mergeCloudPhotos(local, cloud)[0].isDeveloped, true);
 });
 
-test("8: only uploaded photos whose cloud row failed are offered for another row write", () => {
-  // A photo that never reached Storage stays on this phone; uploading it
-  // later is a separate choice (TimelineSection photos are local-only by design).
+test("8: a photo that never went up, or whose cloud row failed, still counts as waiting to be sent", () => {
   const local = [
     photo("failed"),
     photo("half", { storageUrl: "https://x/half.jpg", cloudSynced: false }),
     photo("done", { storageUrl: "https://x/done.jpg", cloudSynced: true }),
   ];
   const cloud = [photo("done", { storageUrl: "https://x/done.jpg" })];
-  assert.deepEqual(photosToRetry(mergeCloudPhotos(local, cloud)).map((p) => p.id), ["half"]);
+  assert.deepEqual(mergeCloudPhotos(local, cloud).filter(notInCloudYet).map((p) => p.id), ["failed", "half"]);
 });
 
 // ---------------------------------------------------------------------------

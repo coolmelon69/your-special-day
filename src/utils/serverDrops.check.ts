@@ -96,7 +96,7 @@ test("the phone asks ahead, and keeps each person's offers apart", () => {
   assert.match(read("src/contexts/AdventureContext.tsx"), /refreshDropOffers\(user\.id\)/);
 });
 test("a queued drop goes by its stop, so ones saved by the old site still land", () => {
-  const drop = read("src/utils/offlineSync.ts").match(/ {2}drop: async \(op\) => \{[\s\S]*?\n {2}\},/)?.[0] ?? "";
+  const drop = read("src/utils/offlineSync.ts").match(/ {2}drop: asOwner\(userId, async \(op\) => \{[\s\S]*?\n {2}\}\),/)?.[0] ?? "";
   assert.match(drop, /claim_drop/);
   assert.match(drop, /op\.source/);
   assert.doesNotMatch(drop, /op\.(slug|rarity)/);

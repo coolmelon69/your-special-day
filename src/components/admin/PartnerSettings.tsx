@@ -10,7 +10,7 @@ import { useAdventure } from "@/contexts/AdventureContext";
 import { cn } from "@/lib/utils";
 import { activeCheckpointKey, getActivePlanId } from "@/utils/activePlan";
 import { grantCoins as grantCoinsToTarget, loadCouple } from "@/utils/couples";
-import * as photoStorage from "@/utils/photoStorage";
+import { clearPhotosHere } from "@/utils/offlineSync";
 import { deviceStore } from "@/utils/guestProgress";
 import { forgetLastStops } from "@/utils/lastStops";
 import { resetAllStamps, resetCoupons } from "@/utils/supabaseSync";
@@ -21,7 +21,7 @@ const MAX_GRANT = 500;
 
 /** Admin, Partner and coins: the link, the teams, a coin gift, and starting over. */
 const PartnerSettings = () => {
-  const { itineraryState, refreshPhotos, profile } = useAdventure();
+  const { itineraryState, refreshPhotos, profile, user } = useAdventure();
   const { ask } = useAdminTools();
   const [coinAmount, setCoinAmount] = useState("50");
   const [granting, setGranting] = useState(false);
@@ -84,7 +84,7 @@ const PartnerSettings = () => {
 
       // Clear photos
       try {
-        await photoStorage.clearAllPhotos();
+        await clearPhotosHere(user?.id ?? null);
         await refreshPhotos();
       } catch (error) {
         console.error("Error clearing photos:", error);
