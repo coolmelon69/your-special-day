@@ -1,6 +1,6 @@
 -- The order of a journey's stops, when its owner hasn't chosen one.
 --
--- NOT RUN YET on the real database.
+-- LIVE since Dec 28 2026 (migration stop_order).
 --
 -- The site now shows such stops by time of day (src/utils/stopTime.ts). They
 -- used to be the built-in ones and then the couple's own as they were typed in.
