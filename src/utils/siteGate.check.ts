@@ -28,4 +28,8 @@ assert.equal(siteGateView(null, false), "site", "unlocked or public page never w
 // 4. Safety kept: while loading, a locked visitor never sees the site.
 assert.notEqual(siteGateView(null, true), "site", "a slow load must never expose the site");
 
+assert.equal(siteGateView(true, true, true), "site", "lock-exempt launch request never waits on the toggle");
+assert.equal(siteGateView(null, true, true), "site", "lock-exempt launch request never shows the password screen");
+assert.equal(siteGateView(true, true, false), "lockscreen");
+
 console.log("siteGate.check.ts: all assertions passed");

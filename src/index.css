@@ -1795,3 +1795,13 @@
     font-size: max(16px, 1em) !important;
   }
 }
+
+@media (hover: hover) {
+  .landing-keepsake {
+    transition: translate 300ms ease, filter 300ms ease;
+  }
+  .landing-keepsake:hover {
+    translate: 0 -4px;
+    filter: drop-shadow(0 10px 16px rgba(54, 38, 80, 0.16));
+  }
+}
