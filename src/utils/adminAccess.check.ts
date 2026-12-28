@@ -87,9 +87,9 @@ const cases: Array<[string, () => Promise<void> | void]> = [
     assert.match(context, /isLinked: Boolean\(couple\?\.partnerId\)/);
   }],
   ["before someone types a code in, they are told their own date goes, and how to keep it", () => {
-    assert.match(link, /A date you set up on your own is <strong>deleted<\/strong>/);
+    assert.match(link, /Anything you set up or collected on your own is <strong>deleted<\/strong>/);
     assert.match(link, /send them your code instead/);
-    assert.match(invite, /any date they set up on their own/);
+    assert.match(invite, /anything they set up or collected on their own/);
   }],
 ];
 

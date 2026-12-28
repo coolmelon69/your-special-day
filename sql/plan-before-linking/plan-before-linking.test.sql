@@ -78,6 +78,9 @@ select pg_temp.is('and c''s coupon, slide and cafes came along', (select count(*
 select pg_temp.is('c saves a plan from before, as the site does', pg_temp.touched('c', format(
   'insert into date_plans (id, user_id, couple_id, name, is_live) values (''plan-c'', %L, current_couple_id(), ''plan-c by c'', true) on conflict (couple_id, id) do update set name = excluded.name, user_id = excluded.user_id', pg_temp.id('c')))::text, '1');
 select pg_temp.is('d collects at a stop c planned', pg_temp.collect('d', '1:00PM-C cafe'), 'collected');
+select pg_temp.touched('c', format(
+  'insert into date_plans (id, user_id, couple_id, name) values (''plan-c'', %L, null, ''late'') on conflict (user_id, id) do update set couple_id = excluded.couple_id, name = excluded.name', pg_temp.id('c')));
+select pg_temp.is('a save that set off just before linking can''t pull the plan back out', pg_temp.plans('d'), 'original by c, plan-c by c*');
 select pg_temp.is('d can''t change the plan', pg_temp.touched('d', 'update date_plans set name = ''x'' where couple_id is not null')::text, '0');
 select pg_temp.is('d''s own plans are kept, out of sight', (select string_agg(name, ', ' order by name) from date_plans where user_id = pg_temp.id('d') and couple_id is null), 'original by d, plan-d by d');
 select pg_temp.is('d''s own stops are gone, as before', (select count(*)::text from custom_stamps where user_id = pg_temp.id('d')), '0');

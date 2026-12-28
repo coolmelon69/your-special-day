@@ -129,15 +129,16 @@ end $$;
 
 -- Date plans: a couple's are changed by whoever set it up, and people with no
 -- partner change their own, like stops and coupons. Reading stays as it was,
--- and nobody deletes one: plans are archived.
+-- and nobody deletes one: plans are archived. Someone in a couple can't save one
+-- outside it: a save that set off just before linking would pull the plan out.
 drop policy "date_plans scoped insert" on public.date_plans;
 drop policy "date_plans scoped update" on public.date_plans;
 create policy date_plans_owner_insert on public.date_plans for insert to authenticated with check (
   user_id = (select auth.uid())
-  and (couple_id is null or couple_id in (select c.id from public.couples c where c.owner_id = (select auth.uid())))
+  and case when couple_id is null then (select current_couple_id()) is null else couple_id in (select c.id from public.couples c where c.owner_id = (select auth.uid())) end
 );
 create policy date_plans_owner_update on public.date_plans for update to authenticated
   using (case when couple_id is null then user_id = (select auth.uid()) else couple_id in (select c.id from public.couples c where c.owner_id = (select auth.uid())) end)
-  with check (case when couple_id is null then user_id = (select auth.uid()) else couple_id in (select c.id from public.couples c where c.owner_id = (select auth.uid())) end);
+  with check (case when couple_id is null then user_id = (select auth.uid()) and (select current_couple_id()) is null else couple_id in (select c.id from public.couples c where c.owner_id = (select auth.uid())) end);
 
 notify pgrst, 'reload schema';

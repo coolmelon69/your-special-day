@@ -135,8 +135,8 @@ const PartnerLink = () => {
         <div className="p-4 text-center">
           <p className="font-medium text-foreground">Send this code to your partner</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Whoever types it in joins your date. Your plans, stops, coupons and photos become theirs too, and any date they set up on their own
-            is deleted.
+            Whoever types it in joins your date. Your plans, stops, coupons and photos become theirs too, and anything they set up or
+            collected on their own is deleted.
           </p>
           <p className="my-3 select-all break-words font-mono text-3xl font-bold tracking-[0.2em] text-foreground">{formatInviteCode(couple.inviteCode)}</p>
           <p className="text-sm text-muted-foreground">{formatExpiry(couple.codeExpiresAt)}</p>
