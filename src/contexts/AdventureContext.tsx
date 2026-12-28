@@ -1053,8 +1053,11 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         try {
           const couponsResult = await loadCustomCouponsResult();
           if (couponsResult.ok) {
-            await saveCustomCouponsToIndexedDB(couponsResult.data);
             customCoupons = couponsResult.data;
+            // Only this phone's copy: a private window keeps none, and the book is fine without.
+            await saveCustomCouponsToIndexedDB(couponsResult.data).catch((err) =>
+              console.warn("Failed to keep a copy of the custom coupons:", err)
+            );
             console.log("Using Supabase coupons:", customCoupons.length);
           } else {
             wholeBook = false;
