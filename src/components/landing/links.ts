@@ -1,6 +1,6 @@
-export const LIVE_APP_URL = "https://www.adamdanial.xyz";
-export const CAFES_URL = "https://www.adamdanial.xyz/cafes";
-export const PRIVACY_URL = "https://www.adamdanial.xyz/privacy";
+export const LIVE_APP_URL = "https://special-day-alpha.vercel.app";
+export const CAFES_URL = "https://special-day-alpha.vercel.app/cafes";
+export const PRIVACY_URL = "https://special-day-alpha.vercel.app/privacy";
 
 export const EDITORIAL_EASE = [0.22, 1, 0.36, 1] as const;
 

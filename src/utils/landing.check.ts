@@ -17,13 +17,13 @@ const app = readFileSync("src/App.tsx", "utf8");
 
 assert.match(app, /isLandingRequest/);
 assert.match(app, /LandingPage/);
-assert.match(landing, /https:\/\/www\.adamdanial\.xyz/);
-assert.match(landing, /https:\/\/www\.adamdanial\.xyz\/cafes/);
-assert.match(landing, /https:\/\/www\.adamdanial\.xyz\/privacy/);
+assert.match(landing, /https:\/\/special-day-alpha\.vercel\.app/);
+assert.match(landing, /https:\/\/special-day-alpha\.vercel\.app\/cafes/);
+assert.match(landing, /https:\/\/special-day-alpha\.vercel\.app\/privacy/);
 assert.doesNotMatch(landing, /\bMochi\b/);
 assert.doesNotMatch(landing, /\bMelon\b/);
 assert.doesNotMatch(landing, /pokecoin|Press Start 2P|trainer-card/i);
-assert.doesNotMatch(landing, /special-day-alpha\.vercel\.app/);
+assert.doesNotMatch(landing, /www\.adamdanial\.xyz/);
 assert.match(readFileSync("src/components/landing/LandingMasthead.tsx", "utf8"), /Sheet/);
 assert.match(readFileSync("tests/helpers.ts", "utf8"), /\/launch/);
 

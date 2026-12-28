@@ -24,7 +24,7 @@ export interface PolicySection {
 /** Every service outside the site's own code, and the addresses it's reached at. */
 export const OUTSIDE_SERVICES: ReadonlyArray<{ name: string; hosts: string[] }> = [
   { name: "Supabase", hosts: [] },
-  { name: "Vercel", hosts: ["special-day-alpha.vercel.app", "www.adamdanial.xyz"] },
+  { name: "Vercel", hosts: ["special-day-alpha.vercel.app"] },
   {
     name: "Google",
     hosts: [
