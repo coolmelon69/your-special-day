@@ -54,7 +54,7 @@ const formatDate = (date: Date) =>
   date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 const TrainerCardPage = () => {
-  const { profile, itineraryState, trainerCardEnabled, trainerConfig, updateProfile, purchase, purchaseItem, redeemBagItem, claimReward, user, isLinked, refreshCouple } = useAdventure();
+  const { profile, itineraryState, trainerCardEnabled, trainerConfig, trainerConfigReady, updateProfile, purchase, purchaseItem, redeemBagItem, claimReward, user, isLinked, refreshCouple } = useAdventure();
   const places = useAllCafePlaces();
   const [isSavingPhoto, setIsSavingPhoto] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -188,14 +188,17 @@ const TrainerCardPage = () => {
    * still get paid, and a tier crossed while the tab was closed isn't missed
    * because nothing was watching at the moment it happened.
    *
+   * Waits for the couple's own ranks: a level read off the standard ones could
+   * be higher than theirs, and coins once paid stay paid.
+   *
    * Tier 1 is where every trainer starts. It is never crossed, so it never pays.
    */
   useEffect(() => {
-    if (!user || stats.levelNumber < 2) return;
+    if (!user || !trainerConfigReady || stats.levelNumber < 2) return;
     for (let tier = 2; tier <= stats.levelNumber; tier++) {
       void claimReward(levelReason(tier));
     }
-  }, [user, stats.levelNumber, claimReward]);
+  }, [user, trainerConfigReady, stats.levelNumber, claimReward]);
 
   // Admin turned the feature off — the page shouldn't be reachable by URL either.
   if (!trainerCardEnabled) return <Navigate to="/" replace />;

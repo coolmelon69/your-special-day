@@ -1,10 +1,10 @@
 import { supabase, isSupabaseAvailable } from "./supabaseClient";
-import { getCurrentUser } from "./auth";
+import { getCurrentSession, getCurrentUser } from "./auth";
 import type { ItineraryItem } from "@/components/TimelineSection";
 import type { Photo } from "@/components/TimelineSection";
 import type { CustomStamp, CustomCoupon, AdminSettings } from "@/types/admin";
 import type { CustomWrappedSlide, WrappedTemplateCopy } from "@/types/admin";
-import type { TrainerCardConfig } from "./trainerCard";
+import { coupleSettingsColumns, type CoupleSettings, type CoupleSettingsRow, type HiddenDefaults } from "./coupleSettings";
 import { wrappedCopyRow, wrappedCopyRowId, type WrappedCopySource } from "./wrappedCopyScope";
 import { activeCheckpointKey, getActivePlanId } from "./activePlan";
 import { progressRowsForPlan } from "./datePlans";
@@ -26,8 +26,8 @@ export type LoadResult<T> = { ok: true; data: T } | { ok: false };
 //   - solo:    user_id = auth.uid() AND couple_id IS NULL
 // The helpers below make every query below match one of those shapes exactly
 // — drifting from them doesn't error, it just silently returns nothing.
-// Global tables (global_admin_settings, trainer_card_config,
-// wrapped_template_copy) and personal paths (profiles, record_drop, buy_sku,
+// Global tables (global_admin_settings, wrapped_template_copy), couple_settings
+// (filed under whoever set the couple up) and personal paths (profiles, record_drop, buy_sku,
 // buy_item) are untouched — they stay keyed by user_id / are singleton rows.
 // ---------------------------------------------------------------------------
 
@@ -1461,87 +1461,25 @@ export const loadAdminSettings = async (): Promise<AdminSettings | null> => {
   }
 };
 
-// Global Admin Settings Sync Functions
-// These settings apply to ALL visitors, not per-user
+// The whole site's one row: the site lock, which only a site owner can switch,
+// and the starting lists of hidden built-in stops and coupons.
 
-/**
- * Sync global admin settings to Supabase
- * These settings control visibility of default stamps/coupons for all users
- * @param disabledDefaultStamps - Array of default stamp titles to hide
- * @param disabledDefaultCoupons - Array of default coupon IDs to hide
- */
-export const syncGlobalAdminSettings = async (
-  disabledDefaultStamps: string[],
-  disabledDefaultCoupons: number[],
-  trainerCardEnabled = true,
-  siteLockEnabled = true
-): Promise<boolean> => {
-  if (!isSupabaseAvailable() || !supabase) {
-    return false;
-  }
-
-  // Get current user (admin must be authenticated)
-  const user = await getCurrentUser();
-  if (!user) {
-    console.warn("User must be authenticated to sync global admin settings");
-    return false;
-  }
-
-  try {
-    const { data, error } = await supabase
-      .from("global_admin_settings")
-      .upsert(
-        {
-          id: "global",
-          disabled_default_stamps: disabledDefaultStamps,
-          disabled_default_coupons: disabledDefaultCoupons,
-          trainer_card_enabled: trainerCardEnabled,
-          site_lock_enabled: siteLockEnabled,
-          last_modified: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        {
-          onConflict: "id",
-        }
-      )
-      .select();
-
-    if (error) {
-      if (error.code === "PGRST205") {
-        // Table doesn't exist - global_admin_settings table hasn't been created yet
-        console.warn("global_admin_settings table doesn't exist yet. Settings will be stored locally only. Please run CREATE_GLOBAL_ADMIN_SETTINGS.sql in Supabase.");
-        return false;
-      }
-      console.error("Error syncing global admin settings:", error);
-      console.error("Error details:", {
-        message: error.message,
-        code: error.code,
-        details: error.details,
-        hint: error.hint,
-      });
-      return false;
-    }
-
-    console.log("Global admin settings synced successfully");
-    return true;
-  } catch (error) {
-    console.error("Error in syncGlobalAdminSettings:", error);
-    return false;
-  }
+/** Switch the site lock. Only a site owner's save is accepted; false when it wasn't. */
+export const saveSiteLock = async (locked: boolean): Promise<boolean> => {
+  if (!isSupabaseAvailable() || !supabase) return false;
+  const now = new Date().toISOString();
+  // A refused update raises no error, it just changes no row.
+  const { data, error } = await supabase
+    .from("global_admin_settings")
+    .update({ site_lock_enabled: locked, last_modified: now, updated_at: now })
+    .eq("id", "global")
+    .select("site_lock_enabled");
+  if (error) console.error("Error saving the site lock:", error);
+  return !error && data?.[0]?.site_lock_enabled === locked;
 };
 
-/**
- * Load global admin settings from Supabase
- * This function does NOT require authentication - anyone can read global settings
- * Returns null if table doesn't exist or on error
- */
-export const loadGlobalAdminSettings = async (): Promise<{
-  disabledDefaultStamps: string[];
-  disabledDefaultCoupons: number[];
-  trainerCardEnabled: boolean;
-  siteLockEnabled: boolean;
-  lastModified: number;
-} | null> => {
+/** Load the whole site's row. Anyone can read it, signed in or not. Null if it can't be read. */
+export const loadGlobalAdminSettings = async (): Promise<(HiddenDefaults & { siteLockEnabled: boolean; lastModified: number }) | null> => {
   if (!isSupabaseAvailable() || !supabase) {
     return null;
   }
@@ -1551,38 +1489,66 @@ export const loadGlobalAdminSettings = async (): Promise<{
       .from("global_admin_settings")
       .select("*")
       .eq("id", "global")
-      .single();
+      .maybeSingle();
 
     if (error) {
-      if (error.code === "PGRST116") {
-        // No rows returned - settings haven't been set yet
-        return null;
-      }
-      if (error.code === "PGRST205") {
-        // Table doesn't exist - global_admin_settings table hasn't been created yet
-        console.warn("global_admin_settings table doesn't exist yet. Please run CREATE_GLOBAL_ADMIN_SETTINGS.sql in Supabase.");
-        return null;
-      }
       console.error("Error loading global admin settings:", error);
       return null;
     }
-
-    if (!data) {
-      return null;
-    }
+    if (!data) return null;
 
     return {
       disabledDefaultStamps: data.disabled_default_stamps || [],
       disabledDefaultCoupons: data.disabled_default_coupons || [],
-      // Column may not exist yet (migration not run) — default to enabled.
-      trainerCardEnabled: data.trainer_card_enabled ?? true,
-      // Column may not exist yet (migration not run) — default to locked (safe).
+      // Unknown counts as locked, the safe side.
       siteLockEnabled: data.site_lock_enabled ?? true,
       lastModified: new Date(data.last_modified).getTime(),
     };
   } catch (error) {
     console.error("Error in loadGlobalAdminSettings:", error);
     return null;
+  }
+};
+
+// Each couple's own settings (one row per couple, see coupleSettings.ts)
+
+/**
+ * Read what this couple has chosen. `row` is null when nothing is chosen yet
+ * or nobody is signed in; `ok` is false when it couldn't be read, so a dropped
+ * connection is never taken for "nothing chosen".
+ */
+export const loadCoupleSettings = async (): Promise<{ ok: true; row: CoupleSettingsRow | null } | { ok: false }> => {
+  if (!isSupabaseAvailable() || !supabase) return { ok: false };
+  try {
+    // The saved session, not a round trip: on a weak signal a signed-in couple
+    // must not look signed out.
+    if (!(await getCurrentSession())) return { ok: true, row: null };
+    const { data, error } = await supabase.rpc("my_couple_settings");
+    if (error) {
+      console.error("Error loading the couple's settings:", error);
+      return { ok: false };
+    }
+    return { ok: true, row: (data as CoupleSettingsRow | null) ?? null };
+  } catch (error) {
+    console.error("Error in loadCoupleSettings:", error);
+    return { ok: false };
+  }
+};
+
+/** Save some of this couple's settings. The database takes them only from whoever set the couple up. */
+export const saveCoupleSettings = async (changes: Partial<CoupleSettings>): Promise<boolean> => {
+  if (!isSupabaseAvailable() || !supabase) return false;
+  try {
+    const user = await getCurrentUser();
+    if (!user) return false;
+    const { error } = await supabase
+      .from("couple_settings")
+      .upsert({ owner_id: user.id, ...coupleSettingsColumns(changes), updated_at: new Date().toISOString() }, { onConflict: "owner_id" });
+    if (error) console.error("Error saving the couple's settings:", error);
+    return !error;
+  } catch (error) {
+    console.error("Error in saveCoupleSettings:", error);
+    return false;
   }
 };
 
@@ -1694,88 +1660,6 @@ export const loadWrappedTemplateCopy = async (
   } catch (error) {
     console.error("Error in loadWrappedTemplateCopy:", error);
     return empty;
-  }
-};
-
-// Trainer Card Config Sync Functions (single global row, public read)
-
-/**
- * Save the admin-tuned trainer levelling config (XP weights + rank ladder).
- * Requires an authenticated admin session.
- */
-export const syncTrainerCardConfig = async (config: TrainerCardConfig): Promise<boolean> => {
-  if (!isSupabaseAvailable() || !supabase) {
-    return false;
-  }
-
-  const user = await getCurrentUser();
-  if (!user) {
-    console.warn("User must be authenticated to sync trainer card config");
-    return false;
-  }
-
-  try {
-    const { error } = await supabase
-      .from("trainer_card_config")
-      .upsert(
-        {
-          id: "global",
-          content: config,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "id" }
-      )
-      .select();
-
-    if (error) {
-      if (error.code === "PGRST205") {
-        console.warn("trainer_card_config table doesn't exist yet. Please run sql/2026-08-07-trainer-card-config.sql in Supabase.");
-        return false;
-      }
-      console.error("Error syncing trainer card config:", error);
-      return false;
-    }
-
-    return true;
-  } catch (error) {
-    console.error("Error in syncTrainerCardConfig:", error);
-    return false;
-  }
-};
-
-/**
- * Load the global trainer levelling config. No auth required — every logged-in
- * user levels by the same ladder. Returns null if unset or the table is missing.
- */
-export const loadTrainerCardConfig = async (): Promise<TrainerCardConfig | null> => {
-  if (!isSupabaseAvailable() || !supabase) {
-    return null;
-  }
-
-  try {
-    const { data, error } = await supabase
-      .from("trainer_card_config")
-      .select("*")
-      .eq("id", "global")
-      .maybeSingle();
-
-    if (error) {
-      if (error.code === "PGRST205") {
-        console.warn("trainer_card_config table doesn't exist yet. Please run sql/2026-08-07-trainer-card-config.sql in Supabase.");
-        return null;
-      }
-      console.error("Error loading trainer card config:", error);
-      return null;
-    }
-
-    if (!data?.content?.tiers?.length) {
-      return null;
-    }
-
-    return data.content as TrainerCardConfig;
-  } catch (error) {
-    console.error("Error in loadTrainerCardConfig:", error);
-    return null;
   }
 };
 

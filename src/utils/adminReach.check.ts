@@ -6,7 +6,7 @@
  *
  * Every function below did something on the old page (saved a stop, reset a
  * coupon, made an invite...). Each must still be imported and called from the
- * admin page or its components.
+ * admin page, its components or the site lock's page.
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -15,7 +15,7 @@ import { join } from "node:path";
 const USED: Record<string, string> = {
   "@/utils/adminAuth": "logout isAuthenticated shouldRedirectToLogin",
   "@/utils/adminStorage":
-    "addCustomCoupon addCustomStamp addCustomWrappedSlide deleteCustomCoupon deleteCustomStamp deleteCustomWrappedSlide getAdminSettings getAllCustomCoupons getAllCustomStamps getAllCustomWrappedSlides getWrappedTemplateCopy reorderCustomWrappedSlides saveCustomCouponsToIndexedDB saveCustomStampsToIndexedDB saveCustomWrappedSlidesToIndexedDB updateAdminSettings updateCustomCoupon updateCustomStamp updateCustomWrappedSlide updateWrappedTemplateCopy",
+    "addCustomCoupon addCustomStamp addCustomWrappedSlide deleteCustomCoupon deleteCustomStamp deleteCustomWrappedSlide getAdminSettings getAllCustomCoupons getAllCustomStamps getAllCustomWrappedSlides getWrappedTemplateCopy loadHiddenDefaults reorderCustomWrappedSlides saveCustomCouponsToIndexedDB saveCustomStampsToIndexedDB saveCustomWrappedSlidesToIndexedDB updateAdminSettings updateCustomCoupon updateCustomStamp updateCustomWrappedSlide updateWrappedTemplateCopy",
   "@/utils/coinRewards": "loadCoinRewards saveCoinReward",
   "@/utils/couples": "createInvite formatInviteCode grantCoins isCodeExpired isSiteOwner loadCouple loadCoupleTeams setTeam unlinkCouple",
   "@/utils/datePlans": "archivePlan createPlan duplicatePlan planProgressKey renamePlan setPlanDate setPlanStops sortPlans unarchivePlan withLegacyPlan",
@@ -27,7 +27,7 @@ const USED: Record<string, string> = {
   "@/utils/redeemCoupon": "convertCouponId resetAllCoupons resetCoupon",
   "@/utils/stopKey": "frozenKeyForEdit keyForNewStamp",
   "@/utils/supabaseSync":
-    "currentScope customStampKeyColumnReady loadCustomCouponsResult loadCustomStampsResult loadCustomWrappedSlides loadGlobalAdminSettings resetAllStamps resetStamp syncCouponAchievements syncStampsProgress syncTrainerCardConfig",
+    "currentScope customStampKeyColumnReady loadCustomCouponsResult loadCustomStampsResult loadCustomWrappedSlides resetAllStamps resetStamp syncCouponAchievements syncStampsProgress saveCoupleSettings",
   "@/utils/trainerCard": "collectedStampXp computeTrainerStats stampKeyOf teamFor validateTrainerConfig",
   "@/utils/wrappedCopyScope": "canEditWrappedCopy",
   "@/utils/wrappedTemplate": "applyHeadingTokens applyTokens",
@@ -37,7 +37,7 @@ const CALLS = ['rpc("site_lock_is_set")', '"set_site_lock_password"', '"clear_si
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
-const files = [...walk("src/components/admin"), "src/pages/AdminPanelPage.tsx"].filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
+const files = [...walk("src/components/admin"), "src/pages/AdminPanelPage.tsx", "src/pages/SiteLockPage.tsx"].filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
 const sources = files.map((f) => readFileSync(f, "utf8"));
 const withoutImports = sources.map((s) => s.replace(/import[\s\S]*?from\s+"[^"]+";/g, "")).join("\n");
 const imports = sources.join("\n");

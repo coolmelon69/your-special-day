@@ -11,7 +11,6 @@ import MysteryGiftsManager from "@/components/admin/MysteryGiftsManager";
 import PartnerSettings from "@/components/admin/PartnerSettings";
 import ProtectedRoute from "@/components/admin/ProtectedRoute";
 import ShopManager from "@/components/admin/ShopManager";
-import SiteSettings from "@/components/admin/SiteSettings";
 import TrainerLevelsManager from "@/components/admin/TrainerLevelsManager";
 import WrappedSlidesManager from "@/components/admin/WrappedSlidesManager";
 import WrappedTemplateEditor from "@/components/admin/WrappedTemplateEditor";
@@ -19,12 +18,11 @@ import { ADMIN_ICONS } from "@/components/admin/adminIcons";
 import PostcardsManager from "@/components/admin/postcards/PostcardsManager";
 import ActionMenu, { type MenuItem } from "@/components/admin/kit/ActionMenu";
 import { AdminProvider, useAdminTools } from "@/components/admin/kit/AdminProvider";
-import { Loading, SectionHead, SectionTabs } from "@/components/admin/kit/Parts";
+import { SectionHead, SectionTabs } from "@/components/admin/kit/Parts";
 import { iconBtn } from "@/components/admin/kit/styles";
 import { cn } from "@/lib/utils";
 import { logout } from "@/utils/adminAuth";
-import { ADMIN_SECTIONS, adminGroups, isOwnerOnlyHash, sectionFromHash, type AdminSectionId } from "@/utils/adminSections";
-import { isSiteOwner } from "@/utils/couples";
+import { ADMIN_SECTIONS, adminGroups, sectionFromHash, type AdminSectionId } from "@/utils/adminSections";
 
 type View = AdminSectionId | "contents";
 
@@ -51,7 +49,6 @@ const SECTIONS: Record<AdminSectionId, React.ComponentType> = {
   home: HomePageEditor,
   partner: PartnerSettings,
   trainer: TrainerLevelsManager,
-  site: SiteSettings,
 };
 
 const labelOf = (view: View) => (view === "contents" ? "Contents" : ADMIN_SECTIONS.find((s) => s.id === view)?.label ?? "");
@@ -85,22 +82,8 @@ const AdminShell = () => {
   const { hash } = useLocation();
   const navigate = useNavigate();
   const main = useRef<HTMLElement>(null);
-  // Whole-site sections show only for the site owner. Null until checked, so
-  // nothing flashes for anyone else.
-  const [siteOwner, setSiteOwner] = useState<boolean | null>(null);
-  const owner = siteOwner === true;
-  const wanted: View = sectionFromHash(hash, owner);
+  const wanted: View = sectionFromHash(hash);
   const [view, setView] = useState<View>(wanted);
-
-  useEffect(() => {
-    let cancelled = false;
-    isSiteOwner().then((yes) => {
-      if (!cancelled) setSiteOwner(yes);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   // The link decides the section. When the browser's own back or forward
   // button moved it away from unsaved changes, put it back and ask first.
@@ -139,7 +122,7 @@ const AdminShell = () => {
       navigate("/admin/login", { replace: true });
     });
 
-  const groups = adminGroups(owner);
+  const groups = adminGroups();
   const Section = view === "contents" ? null : SECTIONS[view];
   const switcher: MenuItem[] = [
     { id: "contents", label: "Contents", icon: ADMIN_ICONS.contents },
@@ -206,13 +189,7 @@ const AdminShell = () => {
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className={cn("mx-auto px-4 md:px-6", view === "contents" ? "max-w-[960px]" : "max-w-[688px]")}
           >
-            {Section ? (
-              <Section />
-            ) : siteOwner === null && isOwnerOnlyHash(hash) ? (
-              <Loading />
-            ) : (
-              <AdminContents siteOwner={owner} onOpen={open} onLogout={handleLogout} />
-            )}
+            {Section ? <Section /> : <AdminContents onOpen={open} onLogout={handleLogout} />}
           </motion.div>
         </main>
       </div>

@@ -158,9 +158,12 @@ const cases: Array<[string, () => void]> = [
     const f = "sql/diary-postcards/2026-12-27-diary-postcards.sql"; if (!existsSync(f)) return;
     const sql = readFileSync(f, "utf8"); assert.match(sql, /between 1 and 24/); assert.match(sql, /\[a-z0-9-\]\{1,40\}/);
   }],
-  ["only the site owner's check guards 'every couple'", () => {
-    const f = "src/components/admin/postcards/PostcardsManager.tsx";
-    const src = readFileSync(f, "utf8"); assert.match(src, /isSiteOwner/); assert.doesNotMatch(src, /isPairOwner/);
+  // Offering a card to every couple went on Dec 28: one couple's panel must not
+  // change another's, and a site owner looks after the site lock only.
+  ["a card made in admin is for that couple only", () => {
+    const src = readFileSync("src/components/admin/postcards/PostcardsManager.tsx", "utf8");
+    assert.doesNotMatch(src, /isSiteOwner|forEveryone|Every couple/);
+    assert.doesNotMatch(readFileSync("src/utils/postcards.ts", "utf8"), /shared: input\.shared/);
   }],
   ["the diary reads and writes the design", () => {
     const src = readFileSync("src/utils/diary.ts", "utf8");

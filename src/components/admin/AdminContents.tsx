@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, LogOut, Pencil } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ChevronRight, Lock, LogOut, Pencil } from "lucide-react";
 import { DEFAULT_COUPONS } from "@/components/admin/CouponsManager";
 import { LiveMark, formatPlanDate } from "@/components/admin/DatePlansManager";
 import { ADMIN_ICONS } from "@/components/admin/adminIcons";
@@ -10,9 +11,9 @@ import { useAdventure } from "@/contexts/AdventureContext";
 import { useShopOpen } from "@/hooks/useShopOpen";
 import { cn } from "@/lib/utils";
 import { adminGroups, countLine, type AdminSectionId } from "@/utils/adminSections";
-import { getAdminSettings, getAllCustomCoupons } from "@/utils/adminStorage";
-import { loadCustomCouponsResult, loadGlobalAdminSettings } from "@/utils/supabaseSync";
-import { loadCouple } from "@/utils/couples";
+import { getAdminSettings, getAllCustomCoupons, loadHiddenDefaults } from "@/utils/adminStorage";
+import { loadCustomCouponsResult } from "@/utils/supabaseSync";
+import { isSiteOwner, loadCouple } from "@/utils/couples";
 import { withLegacyPlan, type DatePlan } from "@/utils/datePlans";
 import { loadDatePlans } from "@/utils/datePlansSync";
 import { listMyMysteryGifts } from "@/utils/mysteryGifts";
@@ -23,10 +24,10 @@ type Lines = Partial<Record<AdminSectionId, string>>;
 const loadLines = (add: (lines: Lines) => void) => {
   const quietly = (work: Promise<Lines>) => work.then(add).catch((error) => console.warn("Admin contents: a line didn't load", error));
   void quietly(
-    Promise.all([getAllCustomCoupons(), getAdminSettings(), loadCustomCouponsResult(), loadGlobalAdminSettings()]).then(([kept, local, saved, shared]) => {
+    Promise.all([getAllCustomCoupons(), getAdminSettings(), loadCustomCouponsResult(), loadHiddenDefaults()]).then(([kept, local, saved, ours]) => {
       // What's in the cloud wins over this device's copy, as in the section itself.
       const custom = saved.ok ? saved.data : kept;
-      const off = (shared ?? local).disabledDefaultCoupons ?? [];
+      const off = (ours ?? local).disabledDefaultCoupons ?? [];
       const hidden = custom.filter((c) => c.hidden).length + DEFAULT_COUPONS.filter((c) => off.includes(c.id)).length;
       return { coupons: countLine(custom.length + DEFAULT_COUPONS.length, hidden, "coupon") };
     }),
@@ -41,11 +42,13 @@ const loadLines = (add: (lines: Lines) => void) => {
 };
 
 /** The first page of the admin: the plan she sees now, and every section with one line about it. */
-const AdminContents = ({ siteOwner, onOpen, onLogout }: { siteOwner: boolean; onOpen: (id: AdminSectionId) => void; onLogout: () => void }) => {
+const AdminContents = ({ onOpen, onLogout }: { onOpen: (id: AdminSectionId) => void; onLogout: () => void }) => {
   const { itineraryState } = useAdventure();
   const shopOpen = useShopOpen();
   const [plan, setPlan] = useState<DatePlan | null>(null);
   const [lines, setLines] = useState<Lines>({});
+  /** Site owners also get a way to the site lock, which isn't part of the couple's panel. */
+  const [siteOwner, setSiteOwner] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +56,7 @@ const AdminContents = ({ siteOwner, onOpen, onLogout }: { siteOwner: boolean; on
       if (!cancelled) setLines((current) => ({ ...current, ...more }));
     };
     loadLines(add);
+    void isSiteOwner().then((yes) => !cancelled && setSiteOwner(yes));
     Promise.all([loadDatePlans(), getAdminSettings()])
       .then(([state, settings]) => {
         const plans = withLegacyPlan(state.plans, settings);
@@ -108,9 +112,9 @@ const AdminContents = ({ siteOwner, onOpen, onLogout }: { siteOwner: boolean; on
       </section>
 
       <div className="lg:columns-2 lg:gap-8">
-        {adminGroups(siteOwner).map((group) => (
+        {adminGroups().map((group) => (
           <section key={group.id} className="break-inside-avoid">
-            <GroupLabel note={group.note}>{group.label}</GroupLabel>
+            <GroupLabel>{group.label}</GroupLabel>
             <ul className={sheetCls}>
               {group.sections.map(({ id, label, hint }) => {
                 const Icon = ADMIN_ICONS[id];
@@ -135,6 +139,13 @@ const AdminContents = ({ siteOwner, onOpen, onLogout }: { siteOwner: boolean; on
           </section>
         ))}
       </div>
+
+      {siteOwner && (
+        <Link to="/site-lock" className={cn(plainBtn, "mt-8 w-fit")}>
+          <Lock aria-hidden />
+          Site lock
+        </Link>
+      )}
 
       <button type="button" className={cn(quietBtn, "mt-6 px-2 lg:hidden")} onClick={onLogout}>
         <LogOut aria-hidden />

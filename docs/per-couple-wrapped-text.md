@@ -27,6 +27,11 @@ In admin, the site owner alone sees the Trainer tab, the stamp XP boxes,
 the site lock and trainer card switches and the lock password
 (`visibleAdminTabs`, `canEditSiteWide` in siteAccess.ts).
 
+Changed on Dec 28 2026: ranks, stop XP, the trainer card switch and hidden
+built-in stops and coupons are each couple's own (`couple_settings`), and a
+site owner controls the site lock only, on `/site-lock`. See
+`sql/per-couple-settings/`.
+
 Tests, written first:
 - `node src/utils/siteAccess.check.ts`: site owner role, admin tabs, and a
   new account that made an invite is not a site owner.

@@ -36,20 +36,22 @@ export const siteGateView = (
 
 /**
  * Pages anyone can open whatever the site lock says, signed in or not: the
- * privacy policy, and deleting your own account. Exact matches only, so
+ * privacy policy, deleting your own account, and the site lock's own switch,
+ * which shows a sign-in to anyone but a site owner. Exact matches only, so
  * nothing private sits under them by accident.
  */
-const ALWAYS_OPEN_PATHS = ["/privacy", "/delete-account"];
+const ALWAYS_OPEN_PATHS = ["/privacy", "/delete-account", "/site-lock"];
 
 export const isAlwaysOpenPath = (pathname: string): boolean =>
   ALWAYS_OPEN_PATHS.includes(pathname.replace(/\/$/, ""));
 
 /**
- * The auth app_metadata role that marks the site owner, the only account
- * allowed to switch the site lock and trainer card (critical issue #2).
+ * The auth app_metadata role that marks a site owner, the only accounts
+ * allowed to switch the site lock (critical issue #2), and nothing else.
  * app_metadata can be set only from the Supabase dashboard or service role,
  * so nobody can grant it to themselves. RLS on global_admin_settings checks
- * the same claim (sql/2026-12-19-site-lock-owner.sql).
+ * the same claim (sql/2026-12-19-site-lock-owner.sql and
+ * sql/per-couple-settings/).
  */
 export const SITE_OWNER_ROLE = "owner";
 
@@ -60,18 +62,7 @@ export const isSiteOwnerMetadata = (appMetadata: unknown): boolean =>
   (appMetadata as Record<string, unknown>).site_role === SITE_OWNER_ROLE;
 
 /**
- * Admin sections that edit one row for the whole site ("site" is the site
- * lock and the trainer card switch). Every other tab edits the
- * signed-in couple's own data, so their setter keeps it.
- */
-export const SITE_OWNER_ONLY_TABS: readonly string[] = ["trainer", "site"];
-
-/** The admin tabs to show, in their order. */
-export const visibleAdminTabs = <T extends string>(tabs: readonly T[], siteOwner: boolean): T[] =>
-  tabs.filter((tab) => siteOwner || !SITE_OWNER_ONLY_TABS.includes(tab));
-
-/**
- * Whether this account may change whole-site settings. Being a couple's owner
+ * Whether this account may change the whole site's setting, the site lock. Being a couple's owner
  * (is_pair_owner) never counts: any new account becomes one by making a
  * partner invite. Only the app_metadata role does.
  */

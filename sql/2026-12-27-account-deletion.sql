@@ -1,7 +1,8 @@
 -- Account deletion, the database half. Run in the Supabase SQL editor. Safe to
 -- run again. Run sql/diary-postcards/2026-12-27-diary-postcards.sql and
 -- sql/per-couple-shop/2026-12-27-per-couple-shop.sql and
--- sql/per-couple-coins/2026-12-28-per-couple-coins.sql before it.
+-- sql/per-couple-coins/2026-12-28-per-couple-coins.sql and
+-- sql/per-couple-settings/2026-12-28-1-per-couple-settings.sql before it.
 -- Tests: bash sql/2026-12-27-account-deletion.run-local.sh
 --
 -- delete_account_data(person, rule) removes one person in a single
@@ -175,6 +176,13 @@ begin
         -- The coin amounts are filed the same way and go with it.
         delete from coin_rewards where owner_id = v_partner;
         update coin_rewards set owner_id = v_partner where owner_id = p_user;
+        -- So are the ranks, the trainer card switch and what's hidden. Stop XP
+        -- is filed under the stops' names, so it goes when the stops go.
+        if p_shared = 'remove' then
+          update couple_settings set trainer_config = trainer_config - 'stampXp' where owner_id = p_user;
+        end if;
+        delete from couple_settings where owner_id = v_partner;
+        update couple_settings set owner_id = v_partner where owner_id = p_user;
       end if;
 
       -- Only one plan may be live. The pair's live plan is the one in use.

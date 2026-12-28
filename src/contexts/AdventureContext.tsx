@@ -18,7 +18,8 @@ import {
   dropCoinsFrom,
 } from "@/utils/coinRewards";
 import { DEFAULT_TRAINER_CONFIG, type TrainerCardConfig } from "@/utils/trainerCard";
-import { loadTrainerCardConfig } from "@/utils/supabaseSync";
+import { resolveCoupleSettings } from "@/utils/coupleSettings";
+import { loadCoupleSettings } from "@/utils/supabaseSync";
 import { loadClaimedGifts, giftToCoupon } from "@/utils/mysteryGifts";
 import TrainerOnboarding from "@/components/TrainerOnboarding";
 import LinkPartner from "@/components/LinkPartner";
@@ -196,16 +197,17 @@ interface AdventureContextType {
   /** Queue a photo whose upload failed, so it uploads once the signal comes back. */
   queuePhotoUpload: (photo: Photo, stampKey: string) => void;
   /** Admin escape hatch: grant coins to the signed-in trainer's balance. False means nothing changed. */
-  /** Global admin switch: trainer card onboarding + /trainer-card page. */
+  /** The couple's switch: trainer card onboarding + /trainer-card page. */
   trainerCardEnabled: boolean;
   setTrainerCardEnabled: (enabled: boolean) => void;
-  /** Global admin switch: require the site-wide password lockscreen. */
+  /** The site lock: require the site-wide password lockscreen. */
   siteLockEnabled: boolean;
   /** The same toggle, but `null` until it has loaded — for the site gate. */
   siteLockSetting: boolean | null;
-  setSiteLockEnabled: (enabled: boolean) => void;
-  /** Global admin-tuned XP weights + rank ladder. */
+  /** The couple's XP weights + rank ladder. */
   trainerConfig: TrainerCardConfig;
+  /** False until the couple's own ranks are in: before that they read as the standard ones. */
+  trainerConfigReady: boolean;
   setTrainerConfig: (config: TrainerCardConfig) => void;
 }
 
@@ -292,15 +294,9 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // LinkPartner via `redeemInvite`, this just reflects the result.
   const [couple, setCouple] = useState<Couple | null>(null);
 
-  // Global admin switch for the trainer card feature. Starts null (unknown) so
-  // the onboarding gate never flashes before the setting has loaded.
+  // The couple's own switch for the trainer card. Starts null (unknown) so the
+  // onboarding gate never flashes before the setting has loaded.
   const [trainerCardEnabled, setTrainerCardEnabled] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    getAdminSettings()
-      .then((settings) => setTrainerCardEnabled(settings.trainerCardEnabled ?? true))
-      .catch(() => setTrainerCardEnabled(true));
-  }, []);
 
   // Global admin switch for the site-wide password lockscreen. Starts null
   // (unknown) and defaults to true (locked) below so a slow load never
@@ -313,17 +309,32 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       .catch(() => setSiteLockEnabled(true));
   }, []);
 
-  // Global levelling config (XP weights + rank ladder). Falls back to the
-  // built-in ladder when unset or the Supabase table isn't there yet.
+  // The couple's own levelling config (XP weights + rank ladder), or the
+  // standard one while they haven't changed it.
   const [trainerConfig, setTrainerConfig] = useState<TrainerCardConfig>(DEFAULT_TRAINER_CONFIG);
+  const [trainerConfigReady, setTrainerConfigReady] = useState(false);
 
+  // Both belong to whoever is signed in, so another person signing in here
+  // starts over. Linking a partner reloads the page.
   useEffect(() => {
-    loadTrainerCardConfig()
-      .then((config) => {
-        if (config) setTrainerConfig(config);
-      })
-      .catch((error) => console.warn("Failed to load trainer card config:", error));
-  }, []);
+    let cancelled = false;
+    setTrainerCardEnabled(null);
+    setTrainerConfig(DEFAULT_TRAINER_CONFIG);
+    setTrainerConfigReady(false);
+    loadCoupleSettings().then(async (couple) => {
+      // Couldn't be read: this device's last copy of the switch will do.
+      const settings = couple.ok
+        ? resolveCoupleSettings(couple.row, null)
+        : { trainerConfig: DEFAULT_TRAINER_CONFIG, trainerCardEnabled: (await getAdminSettings()).trainerCardEnabled ?? true };
+      if (cancelled) return;
+      setTrainerConfig(settings.trainerConfig);
+      setTrainerConfigReady(couple.ok);
+      setTrainerCardEnabled(settings.trainerCardEnabled);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   // Track if initial load from Supabase has completed to prevent infinite loops
   const hasLoadedFromSupabase = useRef(false);
@@ -1531,8 +1542,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         setTrainerCardEnabled,
         siteLockEnabled: siteLockEnabled ?? true,
         siteLockSetting: siteLockEnabled,
-        setSiteLockEnabled,
         trainerConfig,
+        trainerConfigReady,
         setTrainerConfig,
       }}
     >

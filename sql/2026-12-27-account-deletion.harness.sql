@@ -169,3 +169,6 @@ insert into shop_settings (owner_id) values (null), (who('a')), (who('b')), (who
 -- Coin amounts are filed the same way, as sql/per-couple-coins/ leaves them.
 create table public.coin_rewards (owner_id uuid references auth.users(id) on delete cascade, key text not null, amount integer not null default 0, updated_at timestamptz not null default now(), unique nulls not distinct (owner_id, key));
 insert into coin_rewards (owner_id, key, amount) values (null, 'level', 10), (who('a'), 'level', 17), (who('b'), 'level', 99), (who('c'), 'level', 18), (who('s'), 'level', 15);
+-- Ranks and the like, filed the same way, as sql/per-couple-settings/ leaves them.
+create table public.couple_settings (owner_id uuid primary key references auth.users(id) on delete cascade, trainer_config jsonb, trainer_card_enabled boolean, disabled_default_stamps text[], disabled_default_coupons integer[], updated_at timestamptz not null default now());
+insert into couple_settings (owner_id, trainer_config, disabled_default_coupons) select id, jsonb_build_object('tiers', 'ranks by ' || name, 'stampXp', jsonb_build_object('9:00 AM-Place of ' || name, 2)), '{3}' from people where name in ('a', 'b', 'c', 's');

@@ -211,12 +211,12 @@ export const isPairOwner = async (): Promise<boolean> => {
 };
 
 /**
- * Whether the signed-in account is the site owner, the only account allowed to
- * switch the site lock and trainer card (critical issue #2). Reads the
+ * Whether the signed-in account is a site owner, the only accounts allowed to
+ * switch the site lock (critical issue #2). Says nothing about their couple. Reads the
  * session's app_metadata, the same claim the RLS policy on
- * global_admin_settings reads from the token, so the switches show exactly
+ * global_admin_settings reads from the token, so the switch shows exactly
  * when a save would be accepted. The server is the real boundary; this only
- * decides whether admin shows the switches.
+ * decides whether the page shows the switch.
  *
  * After the role is set in the dashboard, the owner has to sign out and back
  * in once so the new token carries it.

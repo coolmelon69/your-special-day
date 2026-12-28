@@ -59,8 +59,6 @@ export const listPhotoDesigns = async (userId: string): Promise<PostcardDesign[]
 
 export interface NewPhotoDesign {
   name: string;
-  /** True offers it to every couple. The database allows that for the site owner only. */
-  shared: boolean;
   width: number;
   height: number;
   front: Blob | null;
@@ -96,7 +94,6 @@ export const createPhotoDesign = async (input: NewPhotoDesign): Promise<string |
     const { error } = await supabase.from("postcard_designs").insert({
       id,
       name: input.name.trim(),
-      shared: input.shared,
       width: input.width,
       height: input.height,
       front_path,

@@ -49,9 +49,9 @@ export type AdminSettings = {
   stampOrder?: string[];
   /** Order of coupons: "default:1" (numeric id) or "custom:uuid". Defines display order. */
   couponOrder?: string[];
-  /** Global switch: show the trainer card onboarding + page to logged-in users. */
+  /** The couple's switch: the trainer card onboarding + page. */
   trainerCardEnabled: boolean;
-  /** Global switch: require the site-wide password lockscreen. Off = site public for everyone. */
+  /** The whole site's: require the password lockscreen. Off = site public for everyone. */
   siteLockEnabled: boolean;
 };
 

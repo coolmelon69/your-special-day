@@ -8,16 +8,14 @@
  */
 import assert from "node:assert/strict";
 import { ADMIN_SECTIONS, adminGroups, countLine, sectionFromHash } from "./adminSections.ts";
-import { SITE_OWNER_ONLY_TABS } from "./siteAccess.ts";
 
-const ids = (siteOwner: boolean) => adminGroups(siteOwner).flatMap((g) => g.sections.map((s) => s.id));
+const ids = () => adminGroups().flatMap((g) => g.sections.map((s) => s.id));
 
 // --- Everything the old tabs held has a section ----------------------------
-assert.deepEqual(ids(true), [
+assert.deepEqual(ids(), [
   "plans", "coupons", "gifts", "shop", // the day
   "cards", "wrapped", // keepsakes
-  "home", "partner", // the two of you (their main page's words; link, teams, coins, start over)
-  "trainer", "site", // whole site
+  "home", "partner", "trainer", // the two of you (their main page's words; link, teams, coins, start over; ranks and the trainer card)
 ]);
 assert.equal(new Set(ADMIN_SECTIONS.map((s) => s.id)).size, ADMIN_SECTIONS.length, "ids are unique");
 for (const s of ADMIN_SECTIONS) {
@@ -25,26 +23,21 @@ for (const s of ADMIN_SECTIONS) {
   assert.ok(/^[a-z-]+$/.test(s.id), `${s.id} must work as a #link`);
 }
 
-// --- Whole-site parts only for the site owner ------------------------------
-assert.deepEqual(ids(false), ["plans", "coupons", "gifts", "shop", "cards", "wrapped", "home", "partner"]);
-// The same list siteAccess gates on, so the two can't drift apart.
-assert.deepEqual(
-  ADMIN_SECTIONS.filter((s) => s.group === "site").map((s) => s.id).sort(),
-  [...SITE_OWNER_ONLY_TABS].sort(),
-);
-// No empty heading is left behind for anyone.
-assert.ok(adminGroups(false).every((g) => g.sections.length > 0));
-assert.ok(!adminGroups(false).some((g) => g.id === "site"));
+// --- The panel is the couple's (his rule, Dec 28) ---------------------------
+// Every section belongs to whoever set up the couple, so there is no list of
+// sections to hide from them. The site lock moved to /site-lock.
+assert.ok(ADMIN_SECTIONS.some((s) => s.id === "trainer"), "ranks are the couple's");
+assert.ok(!ADMIN_SECTIONS.some((s) => /site/i.test(s.id + s.label)), "the site lock isn't a couple's setting");
+assert.ok(!adminGroups().some((g) => /site/i.test(g.label)));
+// No empty heading is left behind.
+assert.ok(adminGroups().every((g) => g.sections.length > 0));
 
 // --- Links -----------------------------------------------------------------
-assert.equal(sectionFromHash("", true), "contents");
-assert.equal(sectionFromHash("#coupons", false), "coupons");
-assert.equal(sectionFromHash("#nonsense", true), "contents");
-// Typing the link doesn't get anyone past the owner check.
-for (const id of SITE_OWNER_ONLY_TABS) {
-  assert.equal(sectionFromHash(`#${id}`, false), "contents", id);
-  assert.equal(sectionFromHash(`#${id}`, true), id);
-}
+assert.equal(sectionFromHash(""), "contents");
+assert.equal(sectionFromHash("#coupons"), "coupons");
+assert.equal(sectionFromHash("#trainer"), "trainer");
+assert.equal(sectionFromHash("#nonsense"), "contents");
+assert.equal(sectionFromHash("#site"), "contents"); // an old bookmark
 
 // --- The one live line under each section ----------------------------------
 assert.equal(countLine(7, 1, "stop"), "7 stops, 1 hidden");

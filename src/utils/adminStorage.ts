@@ -8,7 +8,8 @@ import {
   deleteCustomCouponFromSupabase,
   syncAdminSettings,
   loadAdminSettings,
-  syncGlobalAdminSettings,
+  loadCoupleSettings,
+  saveCoupleSettings,
   loadGlobalAdminSettings,
   syncCustomWrappedSlides,
   deleteCustomWrappedSlideFromSupabase,
@@ -16,6 +17,7 @@ import {
   loadWrappedTemplateCopy,
 } from "./supabaseSync";
 import { getCurrentUser } from "./auth";
+import { resolveCoupleSettings, type HiddenDefaults } from "./coupleSettings";
 import { WRAPPED_TEMPLATE_DEFAULTS } from "@/components/wrapped/copy";
 import { mergeWrappedTemplateCopy } from "./wrappedTemplate";
 import { currentScope } from "./supabaseSync";
@@ -462,50 +464,28 @@ export const getAdminSettings = async (): Promise<AdminSettings> => {
       request.onerror = () => reject(new Error("Failed to get admin settings"));
     });
 
-    // Load global visibility settings from Supabase (no auth required)
-    // This applies to ALL users, not just the current user
-    let globalVisibilitySettings: { disabledDefaultStamps: string[]; disabledDefaultCoupons: number[]; trainerCardEnabled: boolean; siteLockEnabled: boolean } | null = null;
-    try {
-      const globalSettings = await loadGlobalAdminSettings();
-      if (globalSettings) {
-        globalVisibilitySettings = {
-          disabledDefaultStamps: globalSettings.disabledDefaultStamps,
-          disabledDefaultCoupons: globalSettings.disabledDefaultCoupons,
-          trainerCardEnabled: globalSettings.trainerCardEnabled,
-          siteLockEnabled: globalSettings.siteLockEnabled,
-        };
-
-        // Update IndexedDB with global settings for faster access next time
-        getDB().then((db) => {
-          const writeTransaction = db.transaction([STORES.SETTINGS], "readwrite");
-          const writeStore = writeTransaction.objectStore(STORES.SETTINGS);
-          const updatedLocalSettings: AdminSettings = {
-            ...localSettings,
-            disabledDefaultStamps: globalSettings.disabledDefaultStamps,
-            disabledDefaultCoupons: globalSettings.disabledDefaultCoupons,
-            trainerCardEnabled: globalSettings.trainerCardEnabled,
-            siteLockEnabled: globalSettings.siteLockEnabled,
-            lastModified: Math.max(localSettings.lastModified, globalSettings.lastModified),
-          };
-          writeStore.put({ id: "settings", ...updatedLocalSettings });
-        }).catch((err) => {
-          console.warn("Failed to save global settings to IndexedDB:", err);
-        });
-      }
-    } catch (globalError) {
-      // Silently fail - use local settings if global load fails
-      console.warn("Failed to load global admin settings:", globalError);
-    }
-
-    // Merge local settings with global visibility settings
-    // Global visibility settings take precedence for disabled stamps/coupons
+    // The site lock is the whole site's; the rest of these are the couple's own.
+    const [site, couple] = await Promise.all([loadGlobalAdminSettings(), loadCoupleSettings()]);
+    const chosen = couple.ok && (site || couple.row) ? resolveCoupleSettings(couple.row, site ?? localSettings) : localSettings;
+    const shared = {
+      disabledDefaultStamps: chosen.disabledDefaultStamps,
+      disabledDefaultCoupons: chosen.disabledDefaultCoupons,
+      trainerCardEnabled: chosen.trainerCardEnabled,
+      siteLockEnabled: site?.siteLockEnabled ?? localSettings.siteLockEnabled,
+    };
     const mergedSettings: AdminSettings = {
       ...localSettings,
-      disabledDefaultStamps: globalVisibilitySettings?.disabledDefaultStamps ?? localSettings.disabledDefaultStamps,
-      disabledDefaultCoupons: globalVisibilitySettings?.disabledDefaultCoupons ?? localSettings.disabledDefaultCoupons,
-      trainerCardEnabled: globalVisibilitySettings?.trainerCardEnabled ?? localSettings.trainerCardEnabled,
-      siteLockEnabled: globalVisibilitySettings?.siteLockEnabled ?? localSettings.siteLockEnabled,
+      ...shared,
+      lastModified: Math.max(localSettings.lastModified, site?.lastModified ?? 0),
     };
+    if (site || couple.ok) {
+      // Keep this device's copy in step, for a weak signal next time.
+      getDB().then((db) => {
+        db.transaction([STORES.SETTINGS], "readwrite").objectStore(STORES.SETTINGS).put({ id: "settings", ...mergedSettings });
+      }).catch((err) => {
+        console.warn("Failed to save settings to IndexedDB:", err);
+      });
+    }
 
     // Sync user-specific settings from Supabase in the background (non-blocking)
     // This updates IndexedDB if Supabase has newer data, but doesn't block the UI
@@ -515,19 +495,15 @@ export const getAdminSettings = async (): Promise<AdminSettings> => {
       loadAdminSettings().then((supabaseSettings) => {
         if (supabaseSettings) {
           // Check if Supabase has newer data for user-specific settings
-          // Note: visibility settings come from global table, not user table
           if (supabaseSettings.lastModified > localSettings.lastModified) {
-            // Save to IndexedDB for next time (but keep global visibility settings)
+            // Save to IndexedDB for next time
             getDB().then((db) => {
               const writeTransaction = db.transaction([STORES.SETTINGS], "readwrite");
               const writeStore = writeTransaction.objectStore(STORES.SETTINGS);
               const userSpecificSettings: AdminSettings = {
                 ...supabaseSettings,
-                // Keep global visibility settings, not user-specific ones
-                disabledDefaultStamps: globalVisibilitySettings?.disabledDefaultStamps ?? supabaseSettings.disabledDefaultStamps,
-                disabledDefaultCoupons: globalVisibilitySettings?.disabledDefaultCoupons ?? supabaseSettings.disabledDefaultCoupons,
-                trainerCardEnabled: globalVisibilitySettings?.trainerCardEnabled ?? mergedSettings.trainerCardEnabled,
-                siteLockEnabled: globalVisibilitySettings?.siteLockEnabled ?? mergedSettings.siteLockEnabled,
+                // These live in the couple's own row and the site's, not here.
+                ...shared,
               };
               writeStore.put({ id: "settings", ...userSpecificSettings });
             }).catch((err) => {
@@ -541,7 +517,6 @@ export const getAdminSettings = async (): Promise<AdminSettings> => {
       });
     }
 
-    // Return merged settings (local + global visibility)
     return mergedSettings;
   } catch (error) {
     console.error("Error getting admin settings:", error);
@@ -549,7 +524,14 @@ export const getAdminSettings = async (): Promise<AdminSettings> => {
   }
 };
 
-export const updateAdminSettings = async (settings: Partial<AdminSettings>): Promise<void> => {
+/** The built-in stops and coupons this couple hides, straight from the database. Null if it can't be read. */
+export const loadHiddenDefaults = async (): Promise<HiddenDefaults | null> => {
+  const [site, couple] = await Promise.all([loadGlobalAdminSettings(), loadCoupleSettings()]);
+  return site && couple.ok ? resolveCoupleSettings(couple.row, site) : null;
+};
+
+/** The site lock isn't here: it's the whole site's, saved by saveSiteLock on its own page. */
+export const updateAdminSettings = async (settings: Partial<Omit<AdminSettings, "siteLockEnabled" | "trainerCardEnabled">>): Promise<void> => {
   try {
     const database = await getDB();
     const transaction = database.transaction([STORES.SETTINGS], "readwrite");
@@ -587,21 +569,12 @@ export const updateAdminSettings = async (settings: Partial<AdminSettings>): Pro
           const user = await getCurrentUser();
           if (user) {
             try {
-              // If visibility settings are being updated, sync to global table
-              if (
-                settings.disabledDefaultStamps !== undefined ||
-                settings.disabledDefaultCoupons !== undefined ||
-                settings.trainerCardEnabled !== undefined ||
-                settings.siteLockEnabled !== undefined
-              ) {
-                await syncGlobalAdminSettings(
-                  updatedSettings.disabledDefaultStamps,
-                  updatedSettings.disabledDefaultCoupons,
-                  updatedSettings.trainerCardEnabled,
-                  updatedSettings.siteLockEnabled
-                );
+              // What's hidden is saved to the couple's own row, only the list that changed.
+              const { disabledDefaultStamps, disabledDefaultCoupons } = settings;
+              if (disabledDefaultStamps !== undefined || disabledDefaultCoupons !== undefined) {
+                await saveCoupleSettings({ disabledDefaultStamps, disabledDefaultCoupons });
               }
-              
+
               // Sync user-specific settings (useCustomStamps, useCustomCoupons) to user table
               // Note: We don't sync visibility settings to user table anymore
               await syncAdminSettings({

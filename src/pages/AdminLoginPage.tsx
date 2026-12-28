@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { motion } from "framer-motion";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Lock, LogIn } from "lucide-react";
 import {
   grantAdminSession,
@@ -11,6 +11,7 @@ import {
 } from "@/utils/adminAuth";
 import { useAdventure } from "@/contexts/AdventureContext";
 import AuthModal from "@/components/AuthModal";
+import { isSiteOwner } from "@/utils/couples";
 
 // The admin panel is owner-only. There is no admin password: whoever is signed
 // in as the account that owns this couple gets in; everyone else is turned
@@ -23,6 +24,18 @@ const AdminLoginPage = () => {
 
   const isOwner = Boolean(user && couple && couple.ownerId === user.id);
   const signedIn = Boolean(user);
+
+  // A site owner without a couple has nothing to run in here. The one thing
+  // that is theirs, the site lock, has its own page.
+  const [siteOwner, setSiteOwner] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    setSiteOwner(false);
+    if (user) void isSiteOwner().then((yes) => !cancelled && setSiteOwner(yes));
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   const goToAdmin = () => {
     const from = (location.state as { from?: Location })?.from;
@@ -94,6 +107,16 @@ const AdminLoginPage = () => {
                   admin panel.
                 </p>
               </div>
+            )}
+
+            {signedIn && !isOwner && siteOwner && (
+              <Link
+                to="/site-lock"
+                className="mt-4 w-full px-6 py-3 text-sm font-medium rounded-[10px] bg-primary text-primary-foreground transition-all hover:brightness-95 flex items-center justify-center gap-2"
+              >
+                <Lock className="w-4 h-4" />
+                Open the site lock
+              </Link>
             )}
 
             {signedIn && isOwner && (

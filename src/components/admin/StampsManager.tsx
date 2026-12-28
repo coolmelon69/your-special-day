@@ -17,18 +17,18 @@ import {
   updateCustomStamp,
   deleteCustomStamp,
   getAdminSettings,
+  loadHiddenDefaults,
   updateAdminSettings,
 } from "@/utils/adminStorage";
 import { sprites, initialItinerary } from "@/components/TimelineSection";
 import type { ItineraryItem } from "@/components/TimelineSection";
-import { loadCustomStampsResult, loadGlobalAdminSettings, resetStamp, customStampKeyColumnReady } from "@/utils/supabaseSync";
+import { loadCustomStampsResult, saveCoupleSettings, resetStamp, customStampKeyColumnReady } from "@/utils/supabaseSync";
 import { frozenKeyForEdit, keyForNewStamp } from "@/utils/stopKey";
 import { saveCustomStampsToIndexedDB } from "@/utils/adminStorage";
 import { getCurrentUser } from "@/utils/auth";
 import { useAdventure } from "@/contexts/AdventureContext";
-import { stampKeyOf, type TrainerCardConfig } from "@/utils/trainerCard";
-import { syncTrainerCardConfig } from "@/utils/supabaseSync";
-import { isSiteOwner } from "@/utils/couples";
+import { withStampXp } from "@/utils/coupleSettings";
+import { stampKeyOf } from "@/utils/trainerCard";
 import { LEGACY_PLAN_ID, planProgressKey, setPlanStops, type DatePlan } from "@/utils/datePlans";
 import { duplicateStampDraft, insertAfter, carryStampXp } from "@/utils/duplicateAdminItems";
 
@@ -130,20 +130,8 @@ type StampsManagerProps = {
 
 const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: StampsManagerProps = {}) => {
   const isLegacyPlan = !plan || plan.id === LEGACY_PLAN_ID;
-  const { trainerConfig, setTrainerConfig } = useAdventure();
+  const { trainerConfig, trainerConfigReady, setTrainerConfig } = useAdventure();
   const { ask, leave } = useAdminTools();
-  // Per-stamp XP is saved in the whole-site trainer config, so only the site
-  // owner sees and sets it (critical issue #2). False until checked.
-  const [siteOwner, setSiteOwner] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    isSiteOwner().then((owner) => {
-      if (!cancelled) setSiteOwner(owner);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
   const [stamps, setStamps] = useState<CustomStamp[]>([]);
   const [disabledDefaultStamps, setDisabledDefaultStamps] = useState<string[]>([]);
   const [stampOrder, setStampOrder] = useState<string[]>([]);
@@ -217,27 +205,14 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
             setStamps(stampsResult.data);
           }
           
-          // Also refresh global visibility settings in background
-          // Global settings apply to all users, not per-user
-          const globalSettings = isLegacyPlan ? await loadGlobalAdminSettings() : null;
-          if (globalSettings && !stale()) {
-            setDisabledDefaultStamps(globalSettings.disabledDefaultStamps || []);
+          // Also refresh what this couple hides
+          const saved = isLegacyPlan ? await loadHiddenDefaults() : null;
+          if (saved && !stale()) {
+            setDisabledDefaultStamps(saved.disabledDefaultStamps || []);
           }
         } catch (syncError) {
           // Silently fail - we already have local data displayed
           console.warn("Background sync failed (using local data):", syncError);
-        }
-      } else {
-        // Even if user is not logged in, try to load global settings
-        // (they're public and don't require auth)
-        try {
-          const globalSettings = isLegacyPlan ? await loadGlobalAdminSettings() : null;
-          if (globalSettings && !stale()) {
-            setDisabledDefaultStamps(globalSettings.disabledDefaultStamps || []);
-          }
-        } catch (syncError) {
-          // Silently fail - we already have local data displayed
-          console.warn("Background sync of global settings failed (using local data):", syncError);
         }
       }
     } catch (error) {
@@ -247,7 +222,7 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
   };
 
   /* One switch, two stores. A default stamp has no row of its own, so its
-     hidden state lives in the shared `disabledDefaultStamps` list; a custom one
+     hidden state lives in the couple's `disabledDefaultStamps` list; a custom one
      carries `hidden` on the row itself. The row hands back the item and gets
      the right write. */
   const handleToggleVisibility = async (item: StampListItem): Promise<boolean> => {
@@ -299,28 +274,26 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
       await updateAdminSettings({ disabledDefaultStamps: newDisabled });
 
       try {
-        const globalSettings = await loadGlobalAdminSettings();
-        if (globalSettings) {
-          const live = globalSettings.disabledDefaultStamps || [];
+        const saved = await loadHiddenDefaults();
+        if (saved) {
+          const live = saved.disabledDefaultStamps || [];
           setDisabledDefaultStamps(live);
-          // This list is shared by the whole site, so the server turns down
-          // anyone but the site owner without raising an error.
           if (live.includes(title) !== newDisabled.includes(title)) {
-            toast.error("Only the site owner can hide built-in stops in this plan. You can hide them in a new plan.");
+            toast.error("Couldn't change that. Please try again.");
             return false;
           }
         }
       } catch (verifyError) {
-        console.warn("Could not reload global settings after update:", verifyError);
+        console.warn("Could not reload the hidden stops after the change:", verifyError);
       }
       return true;
     } catch (error) {
       console.error("Error toggling default stamp:", error);
       toast.error("Couldn't change that. Please try again.");
       try {
-        const globalSettings = await loadGlobalAdminSettings();
-        if (globalSettings) {
-          setDisabledDefaultStamps(globalSettings.disabledDefaultStamps || []);
+        const saved = await loadHiddenDefaults();
+        if (saved) {
+          setDisabledDefaultStamps(saved.disabledDefaultStamps || []);
         } else {
           const settings = await getAdminSettings();
           setDisabledDefaultStamps(settings.disabledDefaultStamps || []);
@@ -456,17 +429,16 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
   };
 
-  /** Stop XP lives in the whole-site trainer row, so only the site owner's save touches it. */
+  /** Stop XP lives with the couple's ranks. Shown as saved only once it is. */
   const saveXp = async (key: string, raw: string, oldKey?: string): Promise<boolean> => {
-    if (!siteOwner) return true;
     const parsed = parseXp(raw);
-    const nextMap = { ...(trainerConfig.stampXp ?? {}) };
-    if (oldKey) delete nextMap[oldKey];
-    if (typeof parsed === "number") nextMap[key] = parsed;
-    else delete nextMap[key];
-    const nextConfig: TrainerCardConfig = { ...trainerConfig, stampXp: nextMap };
+    const nextConfig = withStampXp(trainerConfig, key, typeof parsed === "number" ? parsed : null, oldKey);
+    if (nextConfig === trainerConfig) return true;
+    // Their own ranks aren't in yet, and saving would put the standard ones over them.
+    if (!trainerConfigReady) return false;
+    if (!(await saveCoupleSettings({ trainerConfig: nextConfig }))) return false;
     setTrainerConfig(nextConfig);
-    return syncTrainerCardConfig(nextConfig);
+    return true;
   };
 
   /** After a save: on to the next row, or close (the list behind already shows the change). */
@@ -478,7 +450,7 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
   };
 
   const handleSave = async (next: boolean) => {
-    if (siteOwner && parseXp(form.xp) === null) {
+    if (parseXp(form.xp) === null) {
       toast.error("XP has to be a number, 0 or more.");
       return;
     }
@@ -607,7 +579,7 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
         ),
         !custom && "Built in",
       ],
-      value: siteOwner ? <span className="font-mono text-muted-foreground">{storedXp(item.stamp) || usualXp} XP</span> : undefined,
+      value: <span className="font-mono text-muted-foreground">{storedXp(item.stamp) || usualXp} XP</span>,
       actions: actionsFor(item, index),
     };
   });
@@ -658,24 +630,20 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
             />
           )
         }
-        form={
-          builtIn && !siteOwner
-            ? undefined
-            : {
-                unsaved: !sameDraft(form, openedWith),
-                saving,
-                isNew: panel !== null && panel.mode !== "item",
-                saveLabel: panel?.mode === "copy" ? "Save copy" : "Save",
-                hasNext: shownIndex !== -1 && shownIndex < orderedItems.length - 1,
-                onSave: (next) => void handleSave(next),
-                onDiscard: () => setForm(openedWith),
-              }
-        }
+        form={{
+          unsaved: !sameDraft(form, openedWith),
+          saving,
+          isNew: panel !== null && panel.mode !== "item",
+          saveLabel: panel?.mode === "copy" ? "Save copy" : "Save",
+          hasNext: shownIndex !== -1 && shownIndex < orderedItems.length - 1,
+          onSave: (next) => void handleSave(next),
+          onDiscard: () => setForm(openedWith),
+        }}
       >
         {builtIn && shown ? (
           <>
             <p className="text-sm text-muted-foreground">
-              This stop comes with the site, so {siteOwner ? "only its XP can change" : "it can't be changed"}. Copy it to make your own version.
+              This stop comes with the site, so only its XP can change. Copy it to make your own version.
             </p>
             <div>
               <p className="font-mono text-sm text-muted-foreground">{shown.stamp.time}</p>
@@ -743,27 +711,25 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
           </>
         )}
 
-        {panel && (!builtIn || siteOwner) && (
+        {panel && (
           <Fold
             key={shown?.id ?? panel.mode}
             label="Extras"
             defaultOpen={builtIn}
-            summary={[form.is_secret && "Secret", siteOwner && `${form.xp.trim() || usualXp} XP`].filter(Boolean).join(", ") || "None"}
+            summary={[form.is_secret && "Secret", `${form.xp.trim() || usualXp} XP`].filter(Boolean).join(", ") || "None"}
           >
-            {siteOwner && (
-              <Field label="XP for both of you" htmlFor="stop-xp" hint={`Leave it empty for the usual ${usualXp}.`}>
-                <input
-                  id="stop-xp"
-                  type="number"
-                  min="0"
-                  inputMode="numeric"
-                  className={inputCls}
-                  value={form.xp}
-                  onChange={(e) => patch({ xp: e.target.value })}
-                  placeholder={String(usualXp)}
-                />
-              </Field>
-            )}
+            <Field label="XP for both of you" htmlFor="stop-xp" hint={`Leave it empty for the usual ${usualXp}.`}>
+              <input
+                id="stop-xp"
+                type="number"
+                min="0"
+                inputMode="numeric"
+                className={inputCls}
+                value={form.xp}
+                onChange={(e) => patch({ xp: e.target.value })}
+                placeholder={String(usualXp)}
+              />
+            </Field>
             {!builtIn && (
               <div className="flex items-center justify-between gap-4">
                 <label htmlFor="stop-secret">

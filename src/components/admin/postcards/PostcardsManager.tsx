@@ -19,7 +19,6 @@ import { CardThumb } from "@/components/diary/postcard/PostcardPicker";
 import type { CardWords } from "@/components/diary/postcard/PostcardFace";
 import { usePostcards } from "@/hooks/usePostcards";
 import { toast } from "@/hooks/use-toast";
-import { isSiteOwner } from "@/utils/couples";
 import { createPhotoDesign, retirePhotoDesign, setDesignHidden } from "@/utils/postcards";
 import { MAX_DESIGN_NAME, PRESETS, buildPhotoDesign, cardDate, cleanLayout, saveProblem } from "@/utils/postcardDesigns";
 import { START_CORNERS, cornersValid, defaultBoxes, turnCorners } from "@/utils/postcardPhoto";
@@ -71,8 +70,6 @@ const PostcardsManager = () => {
   const [sides, setSides] = useState<Partial<Record<SideName, SideDraft>>>({});
   const [layout, setLayout] = useState<PostcardLayout>(() => cleanLayout(null));
   const [name, setName] = useState("");
-  const [forEveryone, setForEveryone] = useState(false);
-  const [siteOwner, setSiteOwner] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<PostcardDesign | null>(null);
@@ -80,16 +77,6 @@ const PostcardsManager = () => {
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const top = useRef<HTMLDivElement>(null);
   useUnsaved("postcard", view.at !== "list" && Object.keys(sides).length > 0);
-
-  // Only the site owner may offer a card to every couple. The database refuses
-  // anyone else, so this only decides whether to show the choice.
-  useEffect(() => {
-    let live = true;
-    void isSiteOwner().then((yes) => live && setSiteOwner(yes));
-    return () => {
-      live = false;
-    };
-  }, []);
 
   // Picture links made here, dropped when the page closes.
   const urls = useRef<string[]>([]);
@@ -105,7 +92,6 @@ const PostcardsManager = () => {
     setSides({});
     setLayout(cleanLayout(null));
     setName("");
-    setForEveryone(false);
     go({ at: "sides" });
   };
 
@@ -162,7 +148,7 @@ const PostcardsManager = () => {
   const shape = back ?? front;
   const preview = shape
     ? buildPhotoDesign(
-        { key: "new", name: name.trim() || "New card", width: shape.width, height: shape.height, shared: forEveryone, mine: true, retired: false },
+        { key: "new", name: name.trim() || "New card", width: shape.width, height: shape.height, shared: false, mine: true, retired: false },
         { front: front?.url ?? null, back: back?.url ?? null },
         layout
       )
@@ -177,7 +163,6 @@ const PostcardsManager = () => {
     void attempt(async () => {
       const id = await createPhotoDesign({
         name,
-        shared: siteOwner && forEveryone,
         width: shape!.width,
         height: shape!.height,
         front: front && (back ? await fitToCard(front, back.width, back.height) : front.blob),
@@ -337,27 +322,6 @@ const PostcardsManager = () => {
           <label htmlFor="postcard-name" className={labelCls}>Name</label>
           <input id="postcard-name" data-testid="postcard-name" className={inputCls} maxLength={MAX_DESIGN_NAME} value={name} onChange={(e) => setName(e.target.value)} placeholder="Kopi dulu" />
         </div>
-
-        {siteOwner && (
-          <div>
-            <span className={labelCls}>Who can use it</span>
-            <div className="flex gap-1 rounded-[10px] border border-border bg-muted/40 p-1">
-              {[false, true].map((everyone) => (
-                <button
-                  key={String(everyone)}
-                  type="button"
-                  aria-pressed={forEveryone === everyone}
-                  data-testid={everyone ? "postcard-everyone" : "postcard-just-us"}
-                  onClick={() => setForEveryone(everyone)}
-                  className={`min-h-[44px] flex-1 rounded-md px-3 text-sm font-medium transition-all ${forEveryone === everyone ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-                >
-                  {everyone ? "Every couple" : "Just us two"}
-                </button>
-              ))}
-            </div>
-            {forEveryone && <p className="mt-2 text-sm text-muted-foreground">Only for a card you made or have permission to use.</p>}
-          </div>
-        )}
 
         {problemLine}
         <div className="flex gap-3">
