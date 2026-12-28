@@ -88,6 +88,8 @@ export type WrappedHeadingTemplate = {
  * (src/components/wrapped/copy.ts) for any empty field.
  */
 export type WrappedTemplateCopy = {
+  /** Which song plays behind /wrapped. Missing on older rows: Beside you. */
+  soundtrack?: "beside_you" | "glue" | "none";
   intro: {
     eyebrow: string;
     heading: WrappedHeadingTemplate;

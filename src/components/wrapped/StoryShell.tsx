@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Volume2, VolumeX, X } from "lucide-react";
 import ProgressBars from "./ProgressBars";
 
@@ -19,23 +19,32 @@ interface StoryShellProps {
 /** Press-and-hold beyond this many milliseconds pauses instead of navigating. */
 const HOLD_THRESHOLD_MS = 200;
 
+const isInteractiveTarget = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  target.closest('button, a, input, textarea, select, [role="dialog"], [role="button"], [role="radio"]') !== null;
+
 /**
  * Owns everything about playback: the timer, tap navigation, hold-to-pause,
  * keyboard shortcuts, audio, and the close button. Slides are pure render
  * functions and know nothing about any of it.
  */
 const StoryShell = ({ slides, audioSrc, onClose }: StoryShellProps) => {
+  const reduceMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioStarted = useRef(false);
   const holdTimer = useRef<number | null>(null);
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
 
   const stopAudio = useCallback(() => {
     audioRef.current?.pause();
     audioRef.current = null;
+    audioStarted.current = false;
   }, []);
 
   const close = useCallback(() => {
@@ -67,14 +76,20 @@ const StoryShell = ({ slides, audioSrc, onClose }: StoryShellProps) => {
     const audio = new Audio(audioSrc);
     audio.loop = true;
     audio.volume = 0.5;
-    audio.play().catch(() => {
-      // Blocked. The next pointer down retries.
-      audioStarted.current = false;
-    });
+    audio.muted = mutedRef.current;
+    audio.play().then(
+      () => setAutoplayBlocked(false),
+      () => {
+        // Blocked. The next pointer down, or the mute button, retries.
+        audioStarted.current = false;
+        setAutoplayBlocked(true);
+      },
+    );
     audioRef.current = audio;
   }, [audioSrc]);
 
   useEffect(() => {
+    setAutoplayBlocked(false);
     startAudio();
     return stopAudio;
   }, [startAudio, stopAudio]);
@@ -112,15 +127,15 @@ const StoryShell = ({ slides, audioSrc, onClose }: StoryShellProps) => {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "ArrowRight" || event.key === " ") {
-        event.preventDefault();
-        goNext();
-      } else if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        goPrev();
-      } else if (event.key === "Escape") {
+      if (event.key === "Escape") {
         close();
+        return;
       }
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft" && event.key !== " ") return;
+      if (isInteractiveTarget(event.target)) return;
+      event.preventDefault();
+      if (event.key === "ArrowLeft") goPrev();
+      else goNext();
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -134,6 +149,19 @@ const StoryShell = ({ slides, audioSrc, onClose }: StoryShellProps) => {
   }, []);
 
   const slide = slides[index];
+  const musicOn = Boolean(audioSrc) && !muted && !autoplayBlocked;
+  const muteLabel = autoplayBlocked ? "Play music" : muted ? "Unmute music" : "Mute music";
+  const hoverTap = reduceMotion ? undefined : { scale: 1.1 };
+  const tap = reduceMotion ? undefined : { scale: 0.9 };
+
+  const toggleMute = () => {
+    if (autoplayBlocked) {
+      setMuted(false);
+      startAudio();
+      return;
+    }
+    setMuted((m) => !m);
+  };
 
   return (
     <div
@@ -152,21 +180,23 @@ const StoryShell = ({ slides, audioSrc, onClose }: StoryShellProps) => {
 
       {audioSrc && (
         <motion.button
-          onClick={() => setMuted((m) => !m)}
-          className="absolute top-12 left-4 z-[101] w-11 h-11 flex items-center justify-center bg-card/80 backdrop-blur-sm rounded-full border border-border text-muted-foreground shadow-sm hover:text-foreground hover:border-foreground transition-colors"
-          whileHover={{ scale: 1.1 }}
-          whileTap={{ scale: 0.9 }}
-          aria-label={muted ? "Unmute music" : "Mute music"}
+          type="button"
+          onClick={toggleMute}
+          className="absolute top-12 left-4 z-[101] w-11 h-11 flex items-center justify-center bg-card/80 backdrop-blur-sm rounded-full border border-border text-muted-foreground shadow-sm hover:text-foreground hover:border-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          whileHover={hoverTap}
+          whileTap={tap}
+          aria-label={muteLabel}
         >
-          {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          {musicOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
         </motion.button>
       )}
 
       <motion.button
+        type="button"
         onClick={close}
-        className="absolute top-12 right-4 z-[101] w-11 h-11 flex items-center justify-center bg-card/80 backdrop-blur-sm rounded-full border border-border text-muted-foreground shadow-sm hover:text-foreground hover:border-foreground transition-colors"
-        whileHover={{ scale: 1.1 }}
-        whileTap={{ scale: 0.9 }}
+        className="absolute top-12 right-4 z-[101] w-11 h-11 flex items-center justify-center bg-card/80 backdrop-blur-sm rounded-full border border-border text-muted-foreground shadow-sm hover:text-foreground hover:border-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        whileHover={hoverTap}
+        whileTap={tap}
         aria-label="Close"
       >
         <X className="w-4 h-4" />
@@ -175,10 +205,10 @@ const StoryShell = ({ slides, audioSrc, onClose }: StoryShellProps) => {
       <AnimatePresence mode="wait">
         <motion.div
           key={slide.id}
-          initial={{ opacity: 0, y: 10 }}
+          initial={reduceMotion ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          exit={reduceMotion ? undefined : { opacity: 0, y: -10 }}
+          transition={{ duration: reduceMotion ? 0 : 0.5, ease: [0.22, 1, 0.36, 1] }}
           className="absolute inset-0 flex items-center justify-center"
         >
           {slide.render()}

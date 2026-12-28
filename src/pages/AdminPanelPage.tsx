@@ -13,6 +13,7 @@ import ProtectedRoute from "@/components/admin/ProtectedRoute";
 import ShopManager from "@/components/admin/ShopManager";
 import TrainerLevelsManager from "@/components/admin/TrainerLevelsManager";
 import WrappedSlidesManager from "@/components/admin/WrappedSlidesManager";
+import WrappedSoundtrackEditor from "@/components/admin/WrappedSoundtrackEditor";
 import WrappedTemplateEditor from "@/components/admin/WrappedTemplateEditor";
 import { ADMIN_ICONS } from "@/components/admin/adminIcons";
 import PostcardsManager from "@/components/admin/postcards/PostcardsManager";
@@ -34,6 +35,7 @@ const WrappedSection = () => (
       tabs={[
         { id: "words", label: "Slide words", body: <WrappedTemplateEditor /> },
         { id: "extra", label: "Extra slides", body: <WrappedSlidesManager /> },
+        { id: "soundtrack", label: "Soundtrack", body: <WrappedSoundtrackEditor /> },
       ]}
     />
   </>

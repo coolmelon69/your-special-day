@@ -144,9 +144,9 @@ export const SectionTabs = ({ label, tabs }: { label: string; tabs: { id: string
   const [tab, setTab] = useState(tabs[0].id);
   return (
     <Tabs value={tab} onValueChange={(next) => void leave(() => setTab(next))} activationMode="manual" className="mt-4">
-      <TabsList aria-label={label} className="flex h-auto w-full rounded-xl bg-muted/60 p-1 sm:w-fit">
+      <TabsList aria-label={label} className="flex h-auto w-full max-w-full overflow-x-auto rounded-xl bg-muted/60 p-1 sm:w-fit">
         {tabs.map(({ id, label: text }) => (
-          <TabsTrigger key={id} value={id} className="min-h-11 flex-1 rounded-[10px] px-5 text-[15px] data-[state=active]:bg-card">
+          <TabsTrigger key={id} value={id} className="min-h-11 flex-1 rounded-[10px] px-2 text-[14px] data-[state=active]:bg-card sm:px-5 sm:text-[15px]">
             {text}
           </TabsTrigger>
         ))}
@@ -167,12 +167,14 @@ export const SaveBar = ({
   disabled,
   onSave,
   onDiscard,
+  saveLabel = "Save",
 }: {
   unsaved: boolean;
   saving?: boolean;
   disabled?: boolean;
   onSave: () => void;
   onDiscard: () => void;
+  saveLabel?: string;
 }) => {
   useUnsaved("page", unsaved);
   useBottomBar(unsaved);
@@ -184,7 +186,7 @@ export const SaveBar = ({
         Discard
       </button>
       <button type="button" className={primaryBtn} disabled={saving || disabled} onClick={onSave}>
-        {saving ? "Saving…" : "Save"}
+        {saving ? "Saving…" : saveLabel}
       </button>
     </div>
   );

@@ -8,20 +8,25 @@ import type { WrappedTemplateCopy } from "@/types/admin";
  * first for an instant render, then a non-blocking Supabase refresh.
  * Matches the pattern useCustomWrappedSlides uses for custom slides.
  */
-export const useWrappedTemplateCopy = (): WrappedTemplateCopy => {
+export const useWrappedTemplateCopy = (): { copy: WrappedTemplateCopy; ready: boolean } => {
   const [copy, setCopy] = useState<WrappedTemplateCopy>(WRAPPED_TEMPLATE_DEFAULTS);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
-    getWrappedTemplateCopy().then((loaded) => {
-      if (!cancelled) setCopy(loaded);
-    });
+    getWrappedTemplateCopy()
+      .then((loaded) => {
+        if (!cancelled) setCopy(loaded);
+      })
+      .finally(() => {
+        if (!cancelled) setReady(true);
+      });
 
     return () => {
       cancelled = true;
     };
   }, []);
 
-  return copy;
+  return { copy, ready };
 };

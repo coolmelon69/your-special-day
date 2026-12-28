@@ -19,6 +19,7 @@ import StopsNotReady from "@/components/StopsNotReady";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { useCustomWrappedSlides } from "@/hooks/useCustomWrappedSlides";
 import { useWrappedTemplateCopy } from "@/hooks/useWrappedTemplateCopy";
+import { soundtrackAudioSrc, soundtrackFromCopy } from "@/utils/wrappedSoundtrack";
 
 /** Long enough for the contact sheet to drift past at a readable pace. */
 const GALLERY_DURATION_MS = 12000;
@@ -28,7 +29,8 @@ const WrappedPage = () => {
   const { stopsStatus } = useAdventure();
   const stats = useWrappedStats(useSpentCouponCount());
   const customSlides = useCustomWrappedSlides();
-  const copy = useWrappedTemplateCopy();
+  const { copy, ready: copyReady } = useWrappedTemplateCopy();
+  const audioSrc = soundtrackAudioSrc(soundtrackFromCopy(copy));
 
   // Bumping the key remounts StoryShell, which resets it to slide one.
   const [runKey, setRunKey] = useState(0);
@@ -79,17 +81,19 @@ const WrappedPage = () => {
         <title>Your 2025 Wrapped - Your Special Day</title>
       </Helmet>
       {/* The story starts playing by itself, so it waits for its numbers. */}
-      {stopsStatus === "ready" ? (
+      {stopsStatus === "ready" && copyReady ? (
         <StoryShell
           key={runKey}
           slides={slides}
-          audioSrc="/music/beside_you.mp3"
+          audioSrc={audioSrc}
           onClose={() => navigate("/")}
         />
-      ) : (
+      ) : stopsStatus !== "ready" ? (
         <main className="grid min-h-screen place-items-center bg-background">
           <StopsNotReady />
         </main>
+      ) : (
+        <main className="grid min-h-screen place-items-center bg-background" aria-busy="true" />
       )}
     </>
   );

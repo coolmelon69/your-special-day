@@ -1,5 +1,6 @@
 import type { WrappedHeadingTemplate, WrappedTemplateCopy } from "@/types/admin";
 import { WRAPPED_TEMPLATE_DEFAULTS } from "@/components/wrapped/copy";
+import { soundtrackFromCopy } from "@/utils/wrappedSoundtrack";
 
 /** Replaces `{token}` placeholders in `str` with values from `tokens`. */
 export const applyTokens = (str: string, tokens: Record<string, string>): string =>
@@ -35,6 +36,7 @@ export const mergeWrappedTemplateCopy = (
   ): WrappedHeadingTemplate => (isBlankHeading(savedHeading) ? fallback : savedHeading!);
 
   return {
+    soundtrack: soundtrackFromCopy(saved),
     intro: {
       eyebrow: saved.intro?.eyebrow || d.intro.eyebrow,
       heading: heading(saved.intro?.heading, d.intro.heading),
