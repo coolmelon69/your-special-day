@@ -108,6 +108,8 @@ interface AdventureContextType {
   refreshPhotos: () => Promise<void>;
   coupons: Array<{ id: number | string; title: string; description: string; emoji: string; color: string; requiredStamps: number; category?: string; priceCoins?: number }>;
   refreshCoupons: () => Promise<void>;
+  /** Whether `coupons` is the whole book of whoever is looking. Until it's "ready" it can be empty or an old copy. */
+  couponsStatus: StopsStatus;
   reloadStampsFromCloud: () => Promise<void>;
   /** Resolves false when the photos couldn't be read. */
   reloadPhotosFromCloud: () => Promise<boolean>;
@@ -247,6 +249,12 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       category: "romantic",
     },
   ]);
+
+  /** The account `coupons` was read for, whole. */
+  const [couponsFor, setCouponsFor] = useState<string | null>(null);
+  const couponsForRef = useRef(couponsFor);
+  const [couponsFailedFor, setCouponsFailedFor] = useState<string | null>(null);
+  const couponsRun = useRef(0);
 
   // User auth state
   const [user, setUser] = useState<SupabaseUser | null>(opening.account);
@@ -453,7 +461,10 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       livePlanRef.current = null;
       setLivePlan(null);
       setPhotos([]);
+      couponsRun.current++; // a read still on its way is the last person's
       setCoupons([]);
+      couponsForRef.current = null;
+      setCouponsFor(null);
       setGuestStopsShown(false);
       setItineraryState(initialItinerary);
       initialItineraryStateRef.current = [...initialItinerary];
@@ -989,15 +1000,17 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
 
   // Refresh coupons - memoized to prevent infinite loops
   // Only load custom coupons if user is authenticated
-  const couponsRun = useRef(0);
   const refreshCoupons = useCallback(async () => {
     // Only the newest read may fill the book: an older one can be someone else's.
     const run = ++couponsRun.current;
+    setCouponsFailedFor(null);
     try {
+      let wholeBook = true;
       let disabledIds: number[] = [];
       let couponOrder: string[] = [];
       try {
-        const settings = await getAdminSettings();
+        const { settings, couponsOk } = await readAdminSettings();
+        wholeBook = couponsOk;
         disabledIds = settings.disabledDefaultCoupons || [];
         couponOrder = settings.couponOrder ?? [];
       } catch (settingsError) {
@@ -1044,11 +1057,13 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
             customCoupons = couponsResult.data;
             console.log("Using Supabase coupons:", customCoupons.length);
           } else {
+            wholeBook = false;
             customCoupons = await getAllCustomCoupons();
             console.log("Supabase unavailable, using IndexedDB coupons:", customCoupons.length);
           }
         } catch (customError) {
           console.warn("Could not load custom coupons from Supabase:", customError);
+          wholeBook = false;
           try {
             customCoupons = await getAllCustomCoupons();
             console.log("Fallback to IndexedDB coupons:", customCoupons.length);
@@ -1123,10 +1138,22 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         }
       }
 
-      if (run === couponsRun.current) setCoupons(mergedCoupons);
+      if (run !== couponsRun.current) return;
+      if (user && !wholeBook) {
+        setCouponsFailedFor(user.id);
+        if (couponsForRef.current === user.id) return; // the book in hand is better
+      } else {
+        couponsForRef.current = user?.id ?? null;
+        setCouponsFor(couponsForRef.current);
+      }
+      setCoupons(mergedCoupons);
     } catch (error) {
       console.error("Error refreshing coupons:", error);
       if (run !== couponsRun.current) return;
+      if (user) {
+        setCouponsFailedFor(user.id);
+        return;
+      }
       // Fallback to defaults only
       setCoupons([
         {
@@ -1438,6 +1465,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     !!user &&
     profileChecked &&
     profileGate({ ok: true, profile }) === "onboarding";
+  const couponsStatus: StopsStatus =
+    !user || couponsFor === user.id ? "ready" : couponsFailedFor === user.id ? "failed" : "loading";
   const stopsStatus = stopsStatusOf({ userId: user?.id ?? null, stopsFor, failedFor: stopsFailedFor, guestStopsShown });
   // The profile couldn't be read: offer a retry instead of first-time setup.
   // Not over the stops, though: with no signal those are what they came for.
@@ -1474,6 +1503,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         refreshPhotos,
         coupons,
         refreshCoupons,
+        couponsStatus,
         reloadStampsFromCloud,
         livePlan,
         reloadPhotosFromCloud,

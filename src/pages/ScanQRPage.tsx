@@ -18,10 +18,12 @@ const ScanQRPage = () => {
      flag would still read `false` on every frame after the first hit. */
   const busyRef = useRef(false);
   const navigate = useNavigate();
-  const { coupons, user, refreshCoupons, itineraryState, stopsStatus } = useAdventure();
+  const { coupons, couponsStatus, user, refreshCoupons, itineraryState, stopsStatus } = useAdventure();
   /* Refs for the same reason as busyRef: the scan callback is captured once. */
   const couponsRef = useRef(coupons);
   couponsRef.current = coupons;
+  const couponsReadyRef = useRef(false);
+  couponsReadyRef.current = couponsStatus === "ready";
   const completedStampsRef = useRef(0);
   completedStampsRef.current = itineraryState.filter((item) => item.isPast).length;
   const stopsReadyRef = useRef(false);
@@ -112,6 +114,10 @@ const ScanQRPage = () => {
         couponsRef.current,
         completedStampsRef.current
       );
+      if (resolved.status === "unknown" && !couponsReadyRef.current) {
+        rejectScan("Your coupons haven't loaded yet", "Check your connection, then scan it again.");
+        return;
+      }
       if (resolved.status === "unknown") {
         rejectScan("Unknown coupon", "This QR code isn't a coupon in your book.");
         return;

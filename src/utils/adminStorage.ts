@@ -471,7 +471,7 @@ const readLocalSettings = async (): Promise<AdminSettings> => {
  * The settings, and whether what this couple hides was really read. When it
  * wasn't, `settings` is this device's guess, which can bring back stops they hid.
  */
-export const readAdminSettings = async (): Promise<{ settings: AdminSettings; ok: boolean }> => {
+export const readAdminSettings = async (): Promise<{ settings: AdminSettings; ok: boolean; couponsOk: boolean }> => {
   try {
     // This device first (fast), then the couple's own over it.
     const localSettings = await readLocalSettings();
@@ -530,7 +530,8 @@ export const readAdminSettings = async (): Promise<{ settings: AdminSettings; ok
     }
 
     const ok = couple.ok && (site !== null || couple.row?.disabled_default_stamps != null);
-    return { settings: mergedSettings, ok };
+    const couponsOk = couple.ok && (site !== null || couple.row?.disabled_default_coupons != null);
+    return { settings: mergedSettings, ok, couponsOk };
   } catch (error) {
     console.error("Error getting admin settings:", error);
     return { settings: DEFAULT_SETTINGS, ok: false };

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Lock, Trophy, Heart, Compass } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -6,17 +6,19 @@ import type { ItineraryItem } from "./TimelineSection";
 import TicketVoucher from "./TicketVoucher";
 import GiftClaimSlip from "./GiftClaimSlip";
 import VoucherModal, { FINE_PRINT } from "./VoucherModal";
+import { NotReady } from "./StopsNotReady";
 import { DisplayHeading } from "@/components/editorial";
 import { cn } from "@/lib/utils";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { redeemErrorMessage } from "@/utils/couponMessages";
 import {
-  loadCouponAchievements,
+  readCouponAchievements,
   subscribeToCouponAchievements,
   type AchievementData as AchievementDataType,
 } from "@/utils/supabaseSync";
 import { redeemCoupon, convertCouponId, redeemStopMessage } from "@/utils/redeemCoupon";
 import { shownBadges } from "@/utils/couponBadges";
+import type { StopsStatus } from "@/utils/lastStops";
 
 export interface Coupon {
   id: number;
@@ -30,7 +32,7 @@ export interface Coupon {
   priceCoins?: number;
 }
 
-// Default coupons (fallback if custom coupons not enabled)
+// The built-in coupons, for someone who isn't signed in
 const defaultCoupons: Coupon[] = [
   {
     id: 1,
@@ -168,12 +170,14 @@ const AchievementSeal = ({
 
 const SEAL_TILTS = [-7, 4, -3];
 
+const NOTHING_SPENT: AchievementDataType = { redeemedCouponIds: [], achievementsUnlocked: [], achievementTimestamps: {} };
+
 interface GiftCouponsSectionProps {
   itineraryState: ItineraryItem[];
 }
 
 const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
-  const { coupons: contextCoupons, refreshCoupons, refreshProfile, user, profile } = useAdventure();
+  const { coupons: contextCoupons, couponsStatus, refreshCoupons, refreshProfile, user, profile } = useAdventure();
   const [redeemedCoupons, setRedeemedCoupons] = useState<number[]>([]);
   const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -186,15 +190,25 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
   const [processingCouponId, setProcessingCouponId] = useState<number | null>(null);
   const [redeemError, setRedeemError] = useState<string | null>(null);
   
-  // Track if initial load from Supabase has completed
-  const hasLoadedFromSupabase = useRef(false);
+  /** The account `redeemedCoupons` was read for. */
+  const [spentFor, setSpentFor] = useState<string | null>(null);
+  const [spentFailed, setSpentFailed] = useState(false);
+  const [spentTry, setSpentTry] = useState(0);
   // Realtime subscription cleanup ref
   const unsubscribeCouponsRef = useRef<(() => void) | null>(null);
   // Track previous unlocked achievements to animate newly unlocked (DB-driven)
   const prevUnlockedRef = useRef<string[]>([]);
 
-  // Use coupons from context, fallback to defaults
-  const coupons: Coupon[] = contextCoupons.length > 0
+  /** Put a read (not a new win) on the page: nothing it holds is celebrated. */
+  const showAchievements = useCallback((data: AchievementDataType) => {
+    setRedeemedCoupons(data.redeemedCouponIds);
+    setAchievementData(data);
+    prevUnlockedRef.current = data.achievementsUnlocked;
+  }, []);
+
+  // The built-in ones only stand in for someone who isn't signed in: a couple
+  // may have hidden them, and theirs can be spent.
+  const coupons: Coupon[] = user || contextCoupons.length > 0
     ? contextCoupons.map(c => ({
         id: convertCouponId(c.id),
         title: c.title,
@@ -227,7 +241,9 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
 
     // Subscribe to realtime changes
     console.log("Setting up realtime subscription for coupon achievements");
+    let stillHere = true;
     const unsubscribe = subscribeToCouponAchievements(user.id, (updatedData) => {
+      if (!stillHere) return;
       console.log("Realtime coupon achievements update received:", updatedData);
       
       // Update state with the new data from another device
@@ -239,6 +255,7 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
 
     // Cleanup on unmount or user change
     return () => {
+      stillHere = false;
       if (unsubscribeCouponsRef.current) {
         unsubscribeCouponsRef.current();
         unsubscribeCouponsRef.current = null;
@@ -246,63 +263,53 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
     };
   }, [user]);
 
-  // Load achievement data from Supabase only (DB is source of truth)
+  // What's spent comes from the database only, and the book waits for it: a
+  // spent coupon must never look like one still to spend.
   useEffect(() => {
-    // If no user, reset flag and return early
-    // This ensures we load from Supabase when user becomes available
+    setSpentFailed(false);
     if (!user) {
-      hasLoadedFromSupabase.current = false;
+      showAchievements(NOTHING_SPENT);
+      setSpentFor(null);
       return;
     }
-    
-    const loadAchievementData = async () => {
-      if (hasLoadedFromSupabase.current) {
-        return;
-      }
-      hasLoadedFromSupabase.current = true;
-      
-      console.log("Loading coupon achievements from Supabase...");
-
-      try {
-        console.log("Loading coupon achievements from Supabase for user:", user.email);
-        const remoteResult = await loadCouponAchievements();
-        console.log("Loaded coupon achievements from Supabase:", remoteResult);
-
-        const finalData: AchievementDataType = remoteResult?.data ?? {
-          redeemedCouponIds: [],
-          achievementsUnlocked: [],
-          achievementTimestamps: {},
-        };
-
-        setRedeemedCoupons(finalData.redeemedCouponIds);
-        setAchievementData(finalData);
-        prevUnlockedRef.current = finalData.achievementsUnlocked;
-
+    let cancelled = false;
+    readCouponAchievements()
+      .then((data) => {
+        if (cancelled) return;
+        showAchievements(data);
+        setSpentFor(user.id);
         try {
-          if (typeof window !== "undefined" && window.localStorage) {
-            localStorage.setItem(ACHIEVEMENT_STORAGE_KEY, JSON.stringify(finalData));
-          }
+          localStorage.setItem(ACHIEVEMENT_STORAGE_KEY, JSON.stringify(data));
         } catch (err) {
           console.error("Error saving to localStorage:", err);
         }
-      } catch (error) {
+      })
+      .catch((error) => {
         console.error("Error loading achievement data:", error);
-        const empty: AchievementDataType = {
-          redeemedCouponIds: [],
-          achievementsUnlocked: [],
-          achievementTimestamps: {},
-        };
-        setRedeemedCoupons(empty.redeemedCouponIds);
-        setAchievementData(empty);
-        prevUnlockedRef.current = empty.achievementsUnlocked;
-      }
+        if (!cancelled) setSpentFailed(true);
+      });
+    return () => {
+      cancelled = true;
     };
+  }, [user, spentTry, showAchievements]);
 
-    // Load if user is authenticated
-    if (user) {
-      loadAchievementData();
-    }
-  }, [user]);
+  const bookStatus: StopsStatus =
+    !user ? "ready"
+    : couponsStatus === "failed" || (spentFailed && spentFor !== user.id) ? "failed"
+    : couponsStatus === "ready" && spentFor === user.id ? "ready"
+    : "loading";
+
+  const retryBook = useCallback(() => {
+    void refreshCoupons();
+    setSpentTry((n) => n + 1);
+  }, [refreshCoupons]);
+
+  // Try by itself once the signal is back.
+  useEffect(() => {
+    if (bookStatus !== "failed") return;
+    window.addEventListener("online", retryBook);
+    return () => window.removeEventListener("online", retryBook);
+  }, [bookStatus, retryBook]);
 
   // DB-driven celebration: a newly earned milestone gets pressed into the cover.
   useEffect(() => {
@@ -390,6 +397,10 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
     ? coupons.findIndex((c) => c.id === selectedCoupon.id) + 1
     : undefined;
 
+  if (bookStatus !== "ready") {
+    return <NotReady status={bookStatus} what="your coupons" onRetry={retryBook} className="min-h-[70vh]" />;
+  }
+
   return (
     <section className="ticketbook bg-background py-14 md:py-20">
       <div className="container px-6">
@@ -468,6 +479,9 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
           </header>
 
           <div className="flex flex-col gap-6">
+            {coupons.length === 0 && (
+              <p className="text-[15px] text-muted-foreground">There are no coupons in the book yet.</p>
+            )}
             {coupons.map((coupon, index) => {
               const isRedeemed = redeemedCoupons.includes(coupon.id);
               const isUnlocked = isCouponUnlocked(coupon);

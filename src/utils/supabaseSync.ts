@@ -541,19 +541,19 @@ const rowToAchievementData = (row: {
 });
 
 /**
- * The numbers of the coupons already spent. Unlike `loadCouponAchievements`
+ * The coupons already spent and the seals earned. Unlike `loadCouponAchievements`
  * this tells "none yet" apart from "couldn't be read", which throws.
  */
-export const loadSpentCouponIds = async (): Promise<number[]> => {
+export const readCouponAchievements = async (): Promise<AchievementData> => {
   const scope = await currentScope();
   if (!scope || !supabase) throw new Error("Couldn't tell whose coupons to read");
-  const { data, error } = await applyScope(
-    supabase.from("coupon_achievements").select("redeemed_coupon_ids"),
-    scope
-  ).maybeSingle();
+  const { data, error } = await applyScope(supabase.from("coupon_achievements").select("*"), scope).maybeSingle();
   if (error) throw error;
-  return (data?.redeemed_coupon_ids as number[] | undefined) ?? [];
+  return rowToAchievementData(data ?? {});
 };
+
+/** The numbers of the coupons already spent. Throws when they can't be read. */
+export const loadSpentCouponIds = async (): Promise<number[]> => (await readCouponAchievements()).redeemedCouponIds;
 
 /**
  * Redeem through `redeem_coupon` (sql/server-stamps/), which checks the coupon

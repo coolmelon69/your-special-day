@@ -23,18 +23,17 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useState, useEffect } from "react";
+import { toast } from "sonner";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { NavLink } from "./NavLink";
 import { isAuthenticated, isSiteUnlocked } from "@/utils/adminAuth";
 import { runsTheDate } from "@/utils/adminAccess";
-import { hasSiteAccess } from "@/utils/siteAccess";
+import { hasSiteAccess, isSiteOwnerMetadata } from "@/utils/siteAccess";
 import AuthModal from "./AuthModal";
-import { getCurrentUser, signOut, onAuthStateChange } from "@/utils/auth";
-import { isSiteOwner } from "@/utils/couples";
+import { signOut, onAuthStateChange } from "@/utils/auth";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { useShopOpen } from "@/hooks/useShopOpen";
 import { useDiaryUnread } from "@/hooks/useDiary";
-import type { User as SupabaseUser } from "@supabase/supabase-js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -81,9 +80,8 @@ const NavigationBar = () => {
   const navigate = useNavigate();
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [user, setUser] = useState<SupabaseUser | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const { trainerCardEnabled, profile, isLinked, siteLockEnabled, adminAccount } = useAdventure();
+  const { user, trainerCardEnabled, profile, isLinked, siteLockEnabled, adminAccount } = useAdventure();
   /** Same question the admin page asks, so the link never leads to a closed door. */
   const mayAdmin = runsTheDate(adminAccount);
   const adminOpen = isAuthenticated() && mayAdmin;
@@ -113,35 +111,16 @@ const NavigationBar = () => {
   const activeProfileTab = new URLSearchParams(location.search).get("tab") ?? "card";
   const [profileOpen, setProfileOpen] = useState(location.pathname === "/trainer-card");
 
-  // Listen to auth state changes
-  useEffect(() => {
-    getCurrentUser().then(setUser);
-    const unsubscribe = onAuthStateChange((authUser) => {
-      setUser(authUser);
-    });
-    return () => {
-      unsubscribe();
-    };
-  }, []);
-
   // Site owners get the site lock too, whether or not they're in a couple.
+  // Heard from the sign-in itself, so it follows one that is renewed late.
   const [siteOwner, setSiteOwner] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    setSiteOwner(false);
-    if (user) void isSiteOwner().then((yes) => !cancelled && setSiteOwner(yes));
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
+  useEffect(() => onAuthStateChange((account) => setSiteOwner(isSiteOwnerMetadata(account?.app_metadata))), []);
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
-      await signOut();
-      setUser(null);
-    } catch (error) {
-      console.error("Error signing out:", error);
+      const { error } = await signOut();
+      if (error) toast.error("We couldn't log you out. Check your connection, then try again.");
     } finally {
       setIsLoggingOut(false);
     }
