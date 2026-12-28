@@ -18,7 +18,8 @@ language sql immutable set search_path = public as $$
     when m[3] is not null and m[1]::integer not between 1 and 12 then null
     else (h + case when h < 5 then 24 else 0 end) * 60 + coalesce(m[2]::integer, 0)
   end
-  from (select regexp_match(p_time, '^\s*(\d{1,2})(?:[:.](\d{2}))?(?!\d)\s*(?:([ap])\.?m\M)?', 'i')) r (m),
+  from (select regexp_match(translate(p_time, U&'\00A0\2009\202F' || E'\t\n\r', '      '),
+                            '^ *([0-9]{1,2})(?:[:.]([0-9]{2}))?(?![0-9]) *(?:([ap])\.?m(?![a-z]))?', 'i')) r (m),
   lateral (select case when m[3] is null then m[1]::integer
                        else m[1]::integer % 12 + case when lower(m[3]) = 'p' then 12 else 0 end end) x (h);
 $$;

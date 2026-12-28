@@ -175,7 +175,8 @@ const PhotoEditor = ({ photoSrc, checkpointId, onSave, onClose }: PhotoEditorPro
   /** Escape is easy to hit by accident, so it only closes a photo nobody has worked on. */
   const edited = selectedFilter !== "none" || selectedFrame !== "none" || stickers.length > 0 || caption !== "";
   const panelRef = useDialogLayer(true, () => {
-    if (!isSaving && !edited) onClose();
+    if (showStickerPicker) setShowStickerPicker(false);
+    else if (!isSaving && !edited) onClose();
   });
   /** Bumped after each drawn preview so the sticker overlay re-measures. It
    *  used to hold a JPEG of the preview, encoded on every change and never shown. */

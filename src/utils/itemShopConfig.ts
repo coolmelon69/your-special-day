@@ -246,7 +246,7 @@ export const loadShopOpen = async (): Promise<boolean> => {
       .from("shop_settings")
       .select("open")
       .eq("id", "shop")
-      .maybeSingle(); // signed out there is no row, and .single() makes that a 406
+      .maybeSingle(); // signed out there is no row, which isn't an error
 
     if (error) {
       if (error.code === NO_TABLE) console.warn(SETTINGS_HINT);

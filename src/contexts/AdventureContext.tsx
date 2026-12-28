@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from "react";
 import { initialItinerary, type ItineraryItem, type Photo } from "@/components/TimelineSection";
 import * as photoStorage from "@/utils/photoStorage";
 import { getAllCustomStamps, getAllCustomCoupons, getAdminSettings, saveCustomStampsToIndexedDB, saveCustomCouponsToIndexedDB } from "@/utils/adminStorage";
@@ -32,6 +32,7 @@ import { supabase as supabaseClient } from "@/utils/supabaseClient";
 import { changedStops, markSynced, mergeRemoteProgress } from "@/utils/progressSync";
 import { mergeCloudPhotos, photosToRetry } from "@/utils/photoMerge";
 import type { PhotosState } from "@/utils/galleryView";
+import { markUpNext } from "@/utils/upNext";
 import { nextProfile, profileGate, type ProfileRead } from "@/utils/profileLoad";
 import { nextAuthUser } from "@/utils/authUser";
 import { syncCheckpointPhoto } from "@/utils/supabaseSync";
@@ -990,12 +991,13 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         }
       }
       await refreshPhotos();
+      if (photosResult.ok && stillSignedInAs(user.id)) setPhotosRead({ userId: user.id, ok: true });
       return photosResult.ok;
     } catch (error) {
       console.error("Error reloading photos from cloud:", error);
       return false;
     }
-  }, [user, refreshPhotos]);
+  }, [user, refreshPhotos, stillSignedInAs]);
 
   // Pull latest photos whenever a user logs in. A failed read is tried again a
   // few times: it used to leave the gallery empty until the page was reloaded.
@@ -1011,7 +1013,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
         if (!cancelled) ok = await reloadPhotosFromCloud();
       }
-      if (!cancelled) setPhotosRead({ userId: user.id, ok });
+      if (!cancelled && !ok) setPhotosRead({ userId: user.id, ok });
     };
     void readPhotos();
     return () => {
@@ -1518,10 +1520,12 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // The profile couldn't be read: offer a retry instead of first-time setup.
   const profileUnavailable = trainerCardEnabled === true && !!user && profileLoadFailed && !profile;
 
+  const shownItinerary = useMemo(() => markUpNext(itineraryState), [itineraryState]);
+
   return (
     <AdventureContext.Provider
       value={{
-        itineraryState,
+        itineraryState: shownItinerary,
         setItineraryState,
         photos,
         addPhoto,

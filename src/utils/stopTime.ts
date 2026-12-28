@@ -11,9 +11,11 @@
 /** Before this hour it is still the night before: 12:00AM ends a date. */
 export const LATE_NIGHT_ENDS_HOUR = 5;
 
-/** Minutes since the date began, or null when the text holds no clock time. */
+/** Minutes since the date began, or null when the text holds no clock time.
+ *  Spelled out rather than \s, \d and \b, which the database reads differently. */
 export const clockMinutes = (time: string): number | null => {
-  const match = /^\s*(\d{1,2})(?:[:.](\d{2}))?(?!\d)\s*(?:([ap])\.?m\b)?/i.exec(time ?? "");
+  const plain = (time ?? "").replace(/[\u00a0\u2009\u202f\t\n\r]/g, " "); // spaces a paste can bring
+  const match = /^ *([0-9]{1,2})(?:[:.]([0-9]{2}))?(?![0-9]) *(?:([ap])\.?m(?![a-z]))?/i.exec(plain);
   if (!match) return null;
   const [, hourText, minuteText, half] = match;
   if (!half && !minuteText) return null; // a bare number isn't a time
