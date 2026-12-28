@@ -17,7 +17,7 @@ if [ "$(id -u)" = "0" ]; then
   chown -R pgtest "$WORK"; RUNAS=(runuser -u pgtest --)
 fi
 trap cleanup EXIT
-"${RUNAS[@]}" "$PGBIN/initdb" -D "$WORK/data" -U postgres -A trust >/dev/null
+"${RUNAS[@]}" "$PGBIN/initdb" -D "$WORK/data" -U postgres -A trust -E UTF8 --locale=C.UTF-8 >/dev/null
 "${RUNAS[@]}" "$PGBIN/pg_ctl" -D "$WORK/data" -o "-p $PORT -k $WORK" -l "$WORK/log" start -w >/dev/null
 run() { psql -h "$WORK" -p "$PORT" -U postgres -d postgres -q -X "$@"; }
 results() { run -At -F ' ' -f "$1" 2>&1 | grep -E '^(pass|FAIL|psql|[0-9]+ [0-9]+$)'; }
