@@ -903,6 +903,9 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
+  /** Deleted here: a cloud list asked for before that must not bring them back. */
+  const deletedPhotosRef = useRef(new Set<string>());
+
   // Delete a photo - memoized to prevent infinite loops
   const deletePhoto = useCallback(async (photoId: string) => {
     try {
@@ -910,12 +913,15 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       const existing = await photoStorage.getPhoto(photoId);
       // From this phone first: if it was still waiting, or on its way, it must
       // not go up any more, or be missed.
+      deletedPhotosRef.current.add(photoId);
       await photoStorage.deletePhoto(photoId);
       if (user) {
         dropQueuedPhoto(user.id, photoId);
         try {
-          await deleteCheckpointPhoto(photoId);
+          // Still in the cloud: let the next read show it again.
+          if (!(await deleteCheckpointPhoto(photoId))) deletedPhotosRef.current.delete(photoId);
         } catch (err) {
+          deletedPhotosRef.current.delete(photoId);
           console.warn("Failed to delete checkpoint photo from Supabase:", err);
         }
         if (existing?.storageUrl) {
@@ -946,10 +952,11 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         // (its upload or its row failed) stays on this phone instead of being
         // wiped with the cache. See photoMerge.ts.
         const local = await photoStorage.getAllPhotos(user.id);
-        const merged = mergeCloudPhotos(local, photosResult.data);
+        const cloud = photosResult.data.filter((photo) => !deletedPhotosRef.current.has(photo.id));
+        const merged = mergeCloudPhotos(local, cloud);
         // Write first, then remove only what the cloud says is gone, so a
         // failed write can't leave the store empty.
-        const inCloud = new Set(photosResult.data.map((photo) => photo.id));
+        const inCloud = new Set(cloud.map((photo) => photo.id));
         await photoStorage.upsertPhotos(merged.filter((photo) => inCloud.has(photo.id)).map((photo) => ({ ...photo, ownerId: user.id })));
         const keep = new Set(merged.map((photo) => photo.id));
         // Only what was already sent before the list was asked for: a photo that

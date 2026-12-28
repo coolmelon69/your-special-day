@@ -79,8 +79,9 @@ export const dropQueuedPhoto = (userId: string, photoId: string): void => {
 
 /** Empty this account's photos from the phone, the ones still waiting too. */
 export const clearPhotosHere = async (userId: string | null): Promise<void> => {
-  if (userId) saveQueue(userId, removePhotos(loadQueue(userId)));
+  // The photos first: a send in between would otherwise report them as lost.
   await photoStorage.clearPhotosOf(userId);
+  if (userId) saveQueue(userId, removePhotos(loadQueue(userId)));
 };
 
 /** Whose the queued photos on this phone are, for photos saved before they carried an owner. */
@@ -171,18 +172,25 @@ const failure = (error: MaybeError, status?: number): ExecResult => {
 
 const NO_SCOPE: ExecResult = { ok: false, error: { message: "no scope (offline or signed out)" } };
 
-/** Sent since the page opened, for a phone with no room to note it on the photo itself. */
+/** Sent, but the phone had no room to note it on the photo itself. */
 const sentPhotos = new Set<string>();
 
 const isSignedIn = async (userId: string): Promise<boolean> => (await getCurrentSession())?.user.id === userId;
+
+/** Give the stamp the picture, unless it already has one. The photo itself is safe by now, so this is best effort. */
+const setStampPicture = async (userId: string, stampKey: string, path: string): Promise<void> => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+    if (!supabase || !(await isSignedIn(userId))) return;
+    const { error } = await supabase.rpc("set_stamp_photo", { p_stamp_key: stampKey, p_image_url: path });
+    if (!error) return;
+  }
+};
 
 const sendQueuedPhoto = async (userId: string, op: PhotoOp): Promise<ExecResult> => {
   if (!supabase) return NO_SCOPE;
   let photo = await photoStorage.readPhoto(op.photoId); // a phone that can't look right now throws: try later
   if (!photo) return PHOTO_MISSING;
-
-  const scope = await currentScope();
-  if (!scope || scope.userId !== userId) return NO_SCOPE;
 
   let path = storagePathFromValue(photo.storageUrl);
   if (!path) {
@@ -200,6 +208,11 @@ const sendQueuedPhoto = async (userId: string, op: PhotoOp): Promise<ExecResult>
       return { ok: true };
     }
   }
+
+  // Asked for now, not before the upload: a partner may have linked meanwhile,
+  // and a photo saved outside the couple is one neither of them sees.
+  const scope = await currentScope();
+  if (!scope || scope.userId !== userId) return NO_SCOPE;
 
   const { error, status } = await supabase.from("checkpoint_photos").upsert(
     [
@@ -219,15 +232,17 @@ const sendQueuedPhoto = async (userId: string, op: PhotoOp): Promise<ExecResult>
   );
   if (error) return failure(error, status);
 
-  sentPhotos.add(photo.id);
-  if (!(await photoStorage.updatePhoto(photo.id, { cloudSynced: true }).catch(() => photo))) {
+  const kept = await photoStorage.updatePhoto(photo.id, { cloudSynced: true }).catch(() => {
+    sentPhotos.add(op.photoId);
+    return photo;
+  });
+  if (!kept) {
     await deleteCheckpointPhoto(photo.id);
     await removeSentPhoto(path);
     return { ok: true };
   }
 
-  // Give the stamp the image, unless it already has one. Best effort.
-  if (await isSignedIn(userId)) await supabase.rpc("set_stamp_photo", { p_stamp_key: op.stampKey, p_image_url: path });
+  await setStampPicture(userId, op.stampKey, path);
 
   return { ok: true, imageUrl: path };
 };
