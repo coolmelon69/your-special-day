@@ -9,25 +9,29 @@ import {
   currentPathname,
   ADMIN_LOGIN_PATH,
 } from "@/utils/adminAuth";
-import { ownsCouple } from "@/utils/adminAccess";
+import { runsTheDate } from "@/utils/adminAccess";
+import AccountCheckFailed from "@/components/admin/AccountCheckFailed";
 import { useAdventure } from "@/contexts/AdventureContext";
 import AuthModal from "@/components/AuthModal";
 import { isSiteOwner } from "@/utils/couples";
 
-// The admin panel is owner-only. There is no admin password: whoever is signed
-// in as the account that owns this couple gets in; everyone else is turned
-// away here, and the server-side RLS on every admin table enforces the same.
+// The admin panel is for whoever runs the date: the account that set the couple
+// up, or anyone with no partner yet. There is no admin password. A partner who
+// joined someone else's couple is turned away here, and the server-side RLS on
+// every admin table enforces the same.
 const AdminLoginPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, couple } = useAdventure();
+  const { user, adminAccount } = useAdventure();
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
-  const isOwner = ownsCouple(user?.id, couple?.ownerId);
+  const mayOpen = runsTheDate(adminAccount);
   const signedIn = Boolean(user);
+  /** Signed in, checked, and the date is their partner's to run. */
+  const turnedAway = signedIn && adminAccount.checked && !adminAccount.failed && !mayOpen;
 
-  // A site owner without a couple has nothing to run in here. The one thing
-  // that is theirs, the site lock, has its own page.
+  // A site owner who joined their partner's couple has nothing to run in here.
+  // The one thing that is theirs, the site lock, has its own page.
   const [siteOwner, setSiteOwner] = useState(false);
   useEffect(() => {
     let cancelled = false;
@@ -43,7 +47,7 @@ const AdminLoginPage = () => {
     navigate(from?.pathname || "/admin", { replace: true });
   };
 
-  // Signed in as the couple owner: use the live admin session or start one, and
+  // Signed in and running the date: use the live admin session or start one, and
   // go. No password step. A session on its own is not enough (adminAccess.ts),
   // or this page and /admin would send its holder back and forth.
   //
@@ -53,10 +57,10 @@ const AdminLoginPage = () => {
   // "SecurityError: Attempt to use history.replaceState() more than 100 times".
   useEffect(() => {
     if (currentPathname() !== ADMIN_LOGIN_PATH) return;
-    if (!isOwner) return;
+    if (!mayOpen) return;
     if (isAuthenticated() || grantAdminSession()) goToAdmin();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOwner, navigate, location]);
+  }, [mayOpen, navigate, location]);
 
   return (
     <>
@@ -80,8 +84,8 @@ const AdminLoginPage = () => {
               </h1>
               <p className="text-sm text-muted-foreground">
                 {signedIn
-                  ? "This panel is for the account that owns this couple."
-                  : "Sign in as the owner to continue."}
+                  ? "This is where a date gets set up."
+                  : "Sign in to set up your date. You don't need a partner linked yet."}
               </p>
             </div>
 
@@ -97,16 +101,17 @@ const AdminLoginPage = () => {
               </motion.button>
             )}
 
-            {signedIn && !isOwner && (
+            {turnedAway && (
               <div className="p-3 rounded-lg bg-muted/40 border border-border">
                 <p className="text-sm text-muted-foreground">
-                  You're signed in, but only the owner of this couple can open the
-                  admin panel.
+                  Your partner set up the date you two share, so only their account can open the admin panel.
                 </p>
               </div>
             )}
 
-            {signedIn && !isOwner && siteOwner && (
+            {signedIn && adminAccount.failed && <AccountCheckFailed />}
+
+            {turnedAway && siteOwner && (
               <Link
                 to="/site-lock"
                 className="mt-4 w-full px-6 py-3 text-sm font-medium rounded-[10px] bg-primary text-primary-foreground transition-all hover:brightness-95 flex items-center justify-center gap-2"
@@ -116,8 +121,10 @@ const AdminLoginPage = () => {
               </Link>
             )}
 
-            {signedIn && isOwner && (
-              <p className="text-sm text-muted-foreground">Opening the admin panel…</p>
+            {signedIn && !turnedAway && !adminAccount.failed && (
+              <p className="text-sm text-muted-foreground">
+                {mayOpen ? "Opening the admin panel…" : "Checking your account…"}
+              </p>
             )}
           </div>
         </motion.div>

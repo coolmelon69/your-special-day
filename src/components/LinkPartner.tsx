@@ -154,8 +154,9 @@ const LinkPartner = ({ variant, onLinked, onSkip, className }: LinkPartnerProps)
               <li className="flex gap-2.5 text-sm text-foreground">
                 <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 <span>
-                  Anything you collected on your own is <strong>replaced</strong>, not merged. The
-                  link is permanent, so you can't undo it.
+                  A date you set up on your own is <strong>deleted</strong>, with its stops, coupons,
+                  photos and cafés. The link is permanent, so you can't undo it. To keep your date,
+                  send them your code instead. It's in the admin panel, under Partner and coins.
                 </span>
               </li>
             </ul>

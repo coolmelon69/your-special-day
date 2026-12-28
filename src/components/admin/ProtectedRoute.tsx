@@ -6,6 +6,7 @@ import {
   shouldRedirectToLogin,
 } from "@/utils/adminAuth";
 import { adminGate } from "@/utils/adminAccess";
+import AccountCheckFailed from "@/components/admin/AccountCheckFailed";
 import { useAdventure } from "@/contexts/AdventureContext";
 
 interface ProtectedRouteProps {
@@ -14,18 +15,21 @@ interface ProtectedRouteProps {
 
 const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
   const location = useLocation();
-  const { user, couple, accountChecked } = useAdventure();
+  const { adminAccount } = useAdventure();
   // The session note alone opens nothing: see adminAccess.ts.
-  const gate = adminGate({
-    session: isAuthenticated(),
-    checked: accountChecked,
-    userId: user?.id ?? null,
-    coupleOwnerId: couple?.ownerId ?? null,
-  });
+  const gate = adminGate({ session: isAuthenticated(), ...adminAccount });
 
   // An owner reloading the page: wait, rather than bounce through the sign-in.
   if (gate === "checking") {
     return <main className="min-h-screen bg-background" aria-busy="true" />;
+  }
+
+  if (gate === "failed") {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background p-6">
+        <AccountCheckFailed />
+      </main>
+    );
   }
 
   const authenticated = gate === "open";

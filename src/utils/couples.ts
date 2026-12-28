@@ -115,30 +115,46 @@ export const createInvite = async (): Promise<string | null> => {
   }
 };
 
-/** The caller's couple row, selectable directly under RLS by either member.
- *  Null means solo — no couple row, or no session. */
-export const loadCouple = async (): Promise<Couple | null> => {
+/** Which couple is someone's, when they have more than one row: the one with
+ *  two people in it wins over an invite they made that nobody used. */
+export const pickCouple = (couples: Couple[]): Couple | null =>
+  couples.find((couple) => couple.partnerId) ?? couples[0] ?? null;
+
+/**
+ * The couple of the person signed in, selectable directly under RLS by either
+ * member. `couple: null` is a real answer: they have none. Anything that stops
+ * us from knowing is `ok: false`, because "no couple" opens the admin page.
+ *
+ * Pass the id of the person it's for, and an answer about anyone else, or
+ * about nobody, doesn't count either.
+ */
+export const loadCoupleResult = async (userId?: string): Promise<{ ok: true; couple: Couple | null } | { ok: false }> => {
   const supabase = await getSupabase();
-  if (!supabase) return null;
+  if (!supabase) return { ok: false };
 
   try {
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) return null;
+    if (!user || (userId !== undefined && user.id !== userId)) return { ok: false };
 
     const { data, error } = await supabase
       .from("couples")
       .select("id, owner_id, partner_id, invite_code, code_expires_at, linked_at, created_at")
-      .or(`owner_id.eq.${user.id},partner_id.eq.${user.id}`)
-      .maybeSingle();
+      .or(`owner_id.eq.${user.id},partner_id.eq.${user.id}`);
 
-    if (error || !data) return null;
-    return mapCouple(data as CoupleRow);
+    if (error || !data) return { ok: false };
+    return { ok: true, couple: pickCouple((data as CoupleRow[]).map(mapCouple)) };
   } catch (error) {
     console.error("Error loading couple:", error);
-    return null;
+    return { ok: false };
   }
+};
+
+/** The same, for places where not knowing reads as having none. */
+export const loadCouple = async (): Promise<Couple | null> => {
+  const read = await loadCoupleResult();
+  return read.ok ? read.couple : null;
 };
 
 /** User-facing copy for each redeem failure. Specific per case on purpose — a
@@ -275,6 +291,9 @@ export type GrantResult = { ok: true } | { ok: false; message: string };
  */
 const grantMessage = (error: { message?: string } | null): string => {
   const raw = error?.message ?? "";
+  if (raw.includes("only the pair owner can grant coins")) {
+    return "Coins open up once you've made an invite code, above under Partner.";
+  }
   if (raw.includes("Could not find the function")) {
     return "The database is missing the coin functions. Run sql/2026-08-09-couples.sql and sql/2026-08-15-grant-coins-solo.sql, then try again.";
   }

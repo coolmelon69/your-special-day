@@ -601,7 +601,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/LinkPartner.tsx",
       before: "not merged — and the link is permanent, so there's no undo for this one.",
-      after: "not merged. The link is permanent, so you can't undo it.",
+      after: "A date you set up on your own is deleted, with its stops, coupons, photos and cafés. The link is permanent, so you can't undo it.",
     },
     {
       file: "src/components/LinkPartner.tsx",
@@ -897,7 +897,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/admin/PartnerLink.tsx",
       before: "Linking joins your accounts into one shared adventure. Whoever redeems your code joins your journey — your stamps,",
-      after: "Whoever types it in joins your day. Your stamps, coupons and photos become theirs too,",
+      after: "Whoever types it in joins your date. Your plans, stops, coupons and photos become theirs too, and any date they set up on their own is deleted.",
     },
     {
       file: "src/components/admin/PartnerLink.tsx",

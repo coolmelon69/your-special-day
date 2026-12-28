@@ -85,7 +85,7 @@ const explain = (result: Exclude<SaveShopResult, "ok">, what: string) => {
   if (result === "no-table")
     toast.error("The shop tables aren't up to date. Run the latest file in sql/ in Supabase, then try again.");
   else if (result === "forbidden")
-    toast.error("You can only change your own couple's shop. Link a partner first, then try again.");
+    toast.error("Your shop opens for changes once you've made an invite code, under Partner and coins.");
   else toast.error(`Couldn't ${what}. Please try again.`);
 };
 

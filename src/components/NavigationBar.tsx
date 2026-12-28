@@ -26,11 +26,11 @@ import { useState, useEffect } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { NavLink } from "./NavLink";
 import { isAuthenticated, isSiteUnlocked } from "@/utils/adminAuth";
-import { ownsCouple } from "@/utils/adminAccess";
+import { runsTheDate } from "@/utils/adminAccess";
 import { hasSiteAccess } from "@/utils/siteAccess";
 import AuthModal from "./AuthModal";
 import { getCurrentUser, signOut, onAuthStateChange } from "@/utils/auth";
-import { isPairOwner, isSiteOwner, loadCouple } from "@/utils/couples";
+import { isSiteOwner } from "@/utils/couples";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { useShopOpen } from "@/hooks/useShopOpen";
 import { useDiaryUnread } from "@/hooks/useDiary";
@@ -83,9 +83,10 @@ const NavigationBar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const { trainerCardEnabled, profile, isLinked, siteLockEnabled, user: account, couple } = useAdventure();
+  const { trainerCardEnabled, profile, isLinked, siteLockEnabled, adminAccount } = useAdventure();
   /** Same question the admin page asks, so the link never leads to a closed door. */
-  const adminOpen = isAuthenticated() && ownsCouple(account?.id, couple?.ownerId);
+  const mayAdmin = runsTheDate(adminAccount);
+  const adminOpen = isAuthenticated() && mayAdmin;
   /** Same question App's gate asks, asked the same way: an admin who switched
    *  the site password off opens every page, so the bar must offer every page
    *  — reading the unlock session alone left it stuck on the café-only set. */
@@ -122,29 +123,6 @@ const NavigationBar = () => {
       unsubscribe();
     };
   }, []);
-
-  // Only the couple's owner gets the Admin entry in the account menu. A solo
-  // account (no couple yet) runs its own journey, so it keeps the entry.
-  // Menu visibility only: the admin RPCs check ownership server-side.
-  const [isOwner, setIsOwner] = useState(false);
-  useEffect(() => {
-    if (!user) {
-      setIsOwner(false);
-      return;
-    }
-    let cancelled = false;
-    loadCouple()
-      .then((couple) => (couple ? isPairOwner() : true))
-      .then((owner) => {
-        if (!cancelled) setIsOwner(owner);
-      })
-      .catch(() => {
-        if (!cancelled) setIsOwner(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
 
   // Site owners get the site lock too, whether or not they're in a couple.
   const [siteOwner, setSiteOwner] = useState(false);
@@ -255,7 +233,7 @@ const NavigationBar = () => {
                   </span>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-[180px]">
-                  {isOwner && (
+                  {mayAdmin && (
                     <DropdownMenuItem onSelect={() => navigate("/admin")}>
                       <Shield className="mr-2 h-4 w-4" />
                       Admin

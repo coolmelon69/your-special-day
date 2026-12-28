@@ -135,8 +135,8 @@ const PartnerLink = () => {
         <div className="p-4 text-center">
           <p className="font-medium text-foreground">Send this code to your partner</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Whoever types it in joins your day. Your stamps, coupons and photos become theirs too, and anything they collected on their own is
-            replaced.
+            Whoever types it in joins your date. Your plans, stops, coupons and photos become theirs too, and any date they set up on their own
+            is deleted.
           </p>
           <p className="my-3 select-all break-words font-mono text-3xl font-bold tracking-[0.2em] text-foreground">{formatInviteCode(couple.inviteCode)}</p>
           <p className="text-sm text-muted-foreground">{formatExpiry(couple.codeExpiresAt)}</p>
@@ -155,7 +155,7 @@ const PartnerLink = () => {
           </div>
         </div>
       ) : (
-        <SettingRow title="Not linked yet" note="Make a code and send it to your partner. Linking joins your two accounts.">
+        <SettingRow title="Not linked yet" note="Set up your date first if you like. When you're ready, make a code and send it to your partner. They'll see everything you made.">
           <button type="button" className={cn(primaryBtn, "shrink-0")} disabled={generating} onClick={() => void handleGenerate()}>
             <Link2 aria-hidden />
             {generating ? "Making one…" : "Make a code"}

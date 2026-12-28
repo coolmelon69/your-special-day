@@ -1,6 +1,8 @@
 /**
- * Who can open the admin page: the account that owns the couple, and only
- * with a live admin session.
+ * Who can open the admin page: whoever runs the date. That is the account that
+ * set the couple up, or anyone with no partner yet, who is setting up their
+ * own. A partner who joined someone else's couple can't. And only with a live
+ * admin session.
  *
  * The session is a note in the browser that anyone can write there, so on its
  * own it opens nothing. The couple comes from the database, which checks the
@@ -10,21 +12,28 @@
  * Import-free, so adminAccess.check.ts can run it under plain node.
  */
 
-/** Whether this account owns the couple. No account, or no couple, never does. */
-export const ownsCouple = (userId: string | null | undefined, coupleOwnerId: string | null | undefined): boolean =>
-  Boolean(userId) && userId === coupleOwnerId;
+export type AdminAccount = {
+  /** We know who is signed in and which couple is theirs, if any. */
+  checked: boolean;
+  /** The couple couldn't be read. Never the same as having none. */
+  failed: boolean;
+  userId: string | null;
+  /** Who set their couple up. Null with no couple, which only counts once `checked`. */
+  coupleOwnerId: string | null;
+};
 
-export type AdminGate = "checking" | "login" | "open";
+/** Whether this account runs the date it sees: its own, or its couple's. */
+export const runsTheDate = ({ checked, failed, userId, coupleOwnerId }: AdminAccount): boolean =>
+  checked && !failed && Boolean(userId) && (coupleOwnerId === null || coupleOwnerId === userId);
 
-export const adminGate = (now: {
+export type AdminGate = "checking" | "failed" | "login" | "open";
+
+export const adminGate = ({ session, ...account }: AdminAccount & {
   /** The browser's admin session is live (isAuthenticated). */
   session: boolean;
-  /** We know who is signed in and which couple is theirs. */
-  checked: boolean;
-  userId: string | null;
-  coupleOwnerId: string | null;
 }): AdminGate => {
-  if (!now.session) return "login";
-  if (!now.checked) return "checking";
-  return ownsCouple(now.userId, now.coupleOwnerId) ? "open" : "login";
+  if (!session) return "login";
+  if (account.failed) return "failed";
+  if (!account.checked) return "checking";
+  return runsTheDate(account) ? "open" : "login";
 };

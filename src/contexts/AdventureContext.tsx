@@ -8,7 +8,8 @@ import { getCurrentUser, onAuthStateChange } from "@/utils/auth";
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { deletePhotoFromStorage } from "@/utils/photoUpload";
 import { loadProfileResult, createProfile, saveProfile, buySku, buyItem, redeemItem, type BuyItemResult, type Profile } from "@/utils/profile";
-import { loadCouple, type Couple } from "@/utils/couples";
+import { loadCoupleResult, type Couple } from "@/utils/couples";
+import type { AdminAccount } from "@/utils/adminAccess";
 import { rollDrop, type Drop } from "@/utils/pokeItems";
 import { ITEM_LATER_NOTE, NO_ITEM_NOTE } from "@/utils/dropOffers";
 import {
@@ -126,9 +127,11 @@ interface AdventureContextType {
   /** The signed-in trainer's couple row, null while solo. Loaded alongside the
    *  profile so `LinkPartner` and other consumers can react to link state. */
   couple: Couple | null;
-  /** False while we're still finding out who is signed in and which couple is theirs. */
-  accountChecked: boolean;
-  /** Convenience for `!!couple`. */
+  /** Who is signed in and whose date they see, for deciding who may open the admin page. */
+  adminAccount: AdminAccount;
+  /** Read the couple again after `adminAccount.failed`. */
+  retryAccount: () => void;
+  /** There is a partner. An invite nobody has used yet doesn't count. */
   isLinked: boolean;
   /** Re-read the couple row after linking. Every shared read resolves its own
    *  scope from `profiles.couple_id`, so the data follows on the next fetch —
@@ -265,6 +268,9 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   const [couple, setCouple] = useState<Couple | null>(null);
   /** Whose couple `couple` is. Until it's the signed-in account, null means "not read yet". */
   const [coupleCheckedFor, setCoupleCheckedFor] = useState<string | null>(null);
+  /** Whose couple couldn't be read, after a few tries. */
+  const [coupleFailedFor, setCoupleFailedFor] = useState<string | null>(null);
+  const [coupleRetry, setCoupleRetry] = useState(0);
 
   // The couple's own switch for the trainer card. Starts null (unknown) so the
   // onboarding gate never flashes before the setting has loaded.
@@ -411,8 +417,6 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     if (!user) {
       setProfile(null);
       setProfileChecked(false);
-      setCouple(null);
-      setCoupleCheckedFor(null);
       return;
     }
 
@@ -438,16 +442,71 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       }
     };
     readProfile();
-    loadCouple().then((result) => {
-      if (cancelled) return;
-      setCouple(result);
-      setCoupleCheckedFor(user.id);
-    });
 
     return () => {
       cancelled = true;
     };
   }, [user, profileRetry]);
+
+  // Whose date this is. "Couldn't read it" is never taken as "no partner": that
+  // would open the admin page to a partner with a weak signal.
+  useEffect(() => {
+    if (!user) {
+      setCouple(null);
+      setCoupleCheckedFor(null);
+      setCoupleFailedFor(null);
+      return;
+    }
+    let cancelled = false;
+    setCoupleFailedFor(null);
+    const readCouple = async () => {
+      for (let attempt = 0; attempt < 3 && !cancelled; attempt++) {
+        if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+        const read = await loadCoupleResult(user.id);
+        if (cancelled) return;
+        if (read.ok === true) {
+          setCouple(read.couple);
+          setCoupleCheckedFor(user.id);
+          return;
+        }
+      }
+      if (!cancelled) setCoupleFailedFor(user.id);
+    };
+    readCouple();
+    return () => {
+      cancelled = true;
+    };
+  }, [user, coupleRetry, profileRetry]);
+
+  // With no partner yet, look again whenever they come back to the page: they
+  // may have joined someone on their phone, or their partner may have used the
+  // code. A failed look changes nothing, so nothing half typed is lost.
+  const coupleKnown = coupleCheckedFor !== null && coupleCheckedFor === user?.id;
+  const coupleFailed = coupleFailedFor !== null && coupleFailedFor === user?.id && !coupleKnown;
+  const waitingForPartner = (coupleKnown || coupleFailed) && !couple?.partnerId;
+  useEffect(() => {
+    if (!waitingForPartner || !user) return;
+    let cancelled = false;
+    let looking = false;
+    const lookAgain = async () => {
+      if (looking || document.visibilityState === "hidden") return;
+      looking = true;
+      const read = await loadCoupleResult(user.id);
+      looking = false;
+      if (cancelled || read.ok === false) return;
+      setCouple(read.couple);
+      setCoupleCheckedFor(user.id);
+      // They joined someone else's date: everything on this page was their own.
+      if (coupleKnown && read.couple?.partnerId === user.id) window.location.reload();
+    };
+    window.addEventListener("focus", lookAgain);
+    document.addEventListener("visibilitychange", lookAgain);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", lookAgain);
+      document.removeEventListener("visibilitychange", lookAgain);
+    };
+  }, [waitingForPartner, coupleKnown, user]);
 
   /** Re-read the profile; a failed read keeps the one on screen (profileLoad.ts). */
   const refetchProfile = useCallback(async (userId: string) => {
@@ -1451,8 +1510,14 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         user,
         profile,
         couple,
-        accountChecked: authChecked && (!user || coupleCheckedFor === user.id),
-        isLinked: !!couple,
+        adminAccount: {
+          checked: authChecked && (!user || coupleCheckedFor === user.id),
+          failed: coupleFailed,
+          userId: user?.id ?? null,
+          coupleOwnerId: couple?.ownerId ?? null,
+        },
+        retryAccount: () => setCoupleRetry((n) => n + 1),
+        isLinked: Boolean(couple?.partnerId),
         updateProfile,
         claimDrop,
         purchase,

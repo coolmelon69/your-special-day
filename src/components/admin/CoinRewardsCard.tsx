@@ -41,7 +41,7 @@ const refusal = (result: Exclude<SaveRewardResult, "ok">, key: RewardKey): strin
   const { name } = REWARD_LABELS[key];
   if (result === "no-table") return "The coin rewards aren't set up in the database yet. Run sql/2026-08-29-coin-rewards.sql in Supabase.";
   if (result === "no-row") return `"${name}" isn't in the database yet. Run sql/2026-08-30-drop-tuning.sql in Supabase, then try again.`;
-  if (result === "forbidden") return "Only the pair owner can change the payouts. Sign in as the account that created the invite.";
+  if (result === "forbidden") return "Payouts open for changes once you've made an invite code, under Partner and coins.";
   return `Couldn't save "${name}". Please try again.`;
 };
 
