@@ -33,6 +33,8 @@ begin
   set local role authenticated;
   insert into live_check (name, ok) values ('the partner reads the couple''s six',
     (select string_agg(key || ' ' || amount, ', ' order by key) from coin_rewards) = v_before);
+  insert into live_check (name, ok) values ('and is paid by them',
+    award_coins('level:live-check') = (select amount from coin_rewards where key = 'level'));
   update coin_rewards set amount = 98 where true;
   get diagnostics v_n = row_count;
   insert into live_check (name, ok) values ('the partner cannot change them', v_n = 0);

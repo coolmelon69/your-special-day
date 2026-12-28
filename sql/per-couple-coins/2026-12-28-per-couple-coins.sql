@@ -1,7 +1,7 @@
 -- Coin amounts per couple.
 --
--- NOT RUN YET. Run on special_day only on Shafeeq's yes, then run
--- sql/2026-12-27-account-deletion.sql again (it now hands these amounts over).
+-- Run on special_day on 2026-12-28 (migration per_couple_coins), together with
+-- the lines sql/2026-12-27-account-deletion.sql now has to hand these over.
 --
 -- Before: coin_rewards was one shared set of six amounts. Any account that had
 -- made an invite, used or not, could change what every couple earns.
