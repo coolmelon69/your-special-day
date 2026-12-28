@@ -11,6 +11,7 @@ import {
   normalizeInviteCode,
   isCodeExpired,
   type Couple,
+  pickCouple,
 } from "./couples.ts";
 
 // Length and alphabet — every draw, not just one
@@ -73,5 +74,14 @@ assert.equal(
   false,
   "not expired before code_expires_at",
 );
+
+// Which couple is theirs, when the database answers with more than one row: an
+// invite they made that nobody used, and the couple they joined afterwards.
+const unusedInvite = { ...baseCouple, id: "mine", ownerId: "ben" };
+const joined = { ...baseCouple, id: "ours", ownerId: "ana", partnerId: "ben" };
+assert.equal(pickCouple([unusedInvite, joined])?.id, "ours", "the couple they joined wins over an unused invite");
+assert.equal(pickCouple([joined, unusedInvite])?.id, "ours", "in either order");
+assert.equal(pickCouple([unusedInvite])?.id, "mine", "an unused invite on its own is theirs");
+assert.equal(pickCouple([]), null, "no rows, no couple");
 
 console.log("couples.check.ts: all assertions passed");
