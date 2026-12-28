@@ -14,10 +14,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useDeletePlace } from "@/hooks/useCafes";
-import { useGooglePlacePhoto } from "@/hooks/useGooglePlacePhoto";
 import { useSignedCafePhoto } from "@/hooks/useCafePhoto";
 import { cafePhotoView } from "@/utils/cafePhoto";
-import { mapsUrlForPlace } from "@/utils/cafePlaces";
+import { mapsUrlForPlace } from "@/utils/mapsLinks";
 import type { RankedPlace } from "@/utils/cafeRanking";
 import {
   MAX_RATING,
@@ -108,13 +107,10 @@ const PlaceRow = ({ ranked, isTop, onEdit, onView }: PlaceRowProps) => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const deletePlace = useDeletePlace();
   const meta = metaLine(place);
-  const googlePhoto = useGooglePlacePhoto(place.gmaps_place_id);
   const signedPhoto = useSignedCafePhoto(place.photo_url);
-  // Your own upload always wins (via a signed URL). Google only fills the gap.
-  const { src: photoSrc, credits } = cafePhotoView({
+  const { src: photoSrc } = cafePhotoView({
     stored: place.photo_url,
     signed: signedPhoto.data,
-    google: googlePhoto.data,
   });
 
   return (
@@ -231,12 +227,6 @@ const PlaceRow = ({ ranked, isTop, onEdit, onView }: PlaceRowProps) => {
             loading="lazy"
             className="aspect-[4/3] w-full rounded-md border border-border object-cover md:aspect-[3/4]"
           />
-          {/* Google requires the contributor to be credited when it names one. */}
-          {credits.length > 0 && (
-            <figcaption className="mt-1 truncate font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
-              {credits.map((credit) => credit.name).join(", ")}
-            </figcaption>
-          )}
         </figure>
       )}
 

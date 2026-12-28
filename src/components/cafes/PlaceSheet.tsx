@@ -14,9 +14,7 @@ import { uploadPhotoToStorage } from "@/utils/photoUpload";
 import { prepareImageFile } from "@/utils/imageUploadPrep";
 import { ACCEPT_IMAGE_TYPES } from "@/utils/uploadGuard";
 import { slugify } from "@/utils/cafeRanking";
-import { localityFromAddress, type CafePlaceMatch } from "@/utils/cafePlaces";
 import StarRating from "./StarRating";
-import PlaceLinkField from "./PlaceLinkField";
 import {
   PRICE_SYMBOL,
   RATER_A_LABEL,
@@ -104,15 +102,6 @@ const PlaceSheet = ({
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
 
-  // Linking only fills blanks. Anything you typed yourself survives.
-  const handleLink = (match: CafePlaceMatch) =>
-    setForm((current) => ({
-      ...current,
-      gmaps_place_id: match.placeId,
-      name: current.name.trim() || match.name,
-      area: current.area.trim() || localityFromAddress(match.address) || "",
-    }));
-
   const handlePhoto = async (file: File | undefined) => {
     if (!file) return;
     setIsUploading(true);
@@ -199,13 +188,6 @@ const PlaceSheet = ({
           autoFocus={!isMobile}
         />
       </div>
-
-      <PlaceLinkField
-        placeId={form.gmaps_place_id}
-        nameHint={form.name}
-        onLink={handleLink}
-        onUnlink={() => set("gmaps_place_id", null)}
-      />
 
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-2">

@@ -32,7 +32,6 @@ Live Demo : https://special-day-alpha.vercel.app / https://special-day-alpha.ver
 
 - Node.js 18+
 - A [Supabase](https://supabase.com) project
-- A Google Cloud project with the Places API enabled (optional, for map links)
 
 ### Environment Variables
 
@@ -41,7 +40,6 @@ Create a `.env` file in the project root:
 ```env
 VITE_SUPABASE_URL=your-supabase-project-url
 VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
-VITE_GOOGLE_PLACES_API_KEY=your-google-places-api-key
 ```
 
 ### Database Setup

@@ -91,7 +91,7 @@ stale phone can never push "not collected" for a stamp it didn't touch.
 - Opening the app from scratch with no signal (needs a service worker/PWA
   cache). Weak signal mode covers a page that is already open, which is the
   usual case mid-date. Can be a follow-up.
-- Offline maps, place photos and the Poké item artwork fetch.
+- Offline maps and the Poké item artwork fetch.
 - GPS accuracy indoors. The location check itself works without data, but
   basements can give a poor fix.
 - Shop, coupons, resets and admin edits while offline.

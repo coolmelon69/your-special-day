@@ -11,15 +11,8 @@ import { getSignedPhotoUrl } from "./signedPhoto.ts";
 
 type SignClient = Parameters<typeof getSignedPhotoUrl>[0];
 
-export interface CafePhotoAttribution {
-  name: string;
-  uri: string | null;
-}
-
 export interface CafePhotoView {
   src: string | null;
-  /** Google contributor credits; only when Google's photo is the one shown. */
-  credits: CafePhotoAttribution[];
 }
 
 /** Sign a stored cafe photo value. null when there is none or it can't be signed. */
@@ -27,21 +20,14 @@ export const signCafePhoto = (client: SignClient, stored: string | null | undefi
   getSignedPhotoUrl(client, stored ?? null);
 
 /**
- * What the cafe page shows. Your own upload always wins and is shown only
- * through its signed URL: while signing (`signed` undefined) or if it failed
- * (null), nothing is shown rather than a broken image. Google only fills the
- * gap when the place has no photo of its own.
+ * What the cafe page shows: your own upload, and only through its signed URL.
+ * While signing (`signed` undefined) or if it failed (null), nothing is shown
+ * rather than a broken image.
  */
 export const cafePhotoView = ({
   stored,
   signed,
-  google,
 }: {
   stored: string | null | undefined;
   signed: string | null | undefined;
-  google: { uri: string; attributions: CafePhotoAttribution[] } | null | undefined;
-}): CafePhotoView => {
-  if (stored) return { src: signed ?? null, credits: [] };
-  if (google?.uri) return { src: google.uri, credits: google.attributions ?? [] };
-  return { src: null, credits: [] };
-};
+}): CafePhotoView => ({ src: stored ? signed ?? null : null });

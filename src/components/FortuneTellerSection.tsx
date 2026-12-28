@@ -1,10 +1,10 @@
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, Wand2 } from "lucide-react";
 import { generatePrediction, type PredictionType } from "@/utils/aiService";
 import { getPresetPrediction } from "@/utils/predictions";
 import { parseLocationEntries } from "@/utils/parseLocations";
-import { getLocationShareUrl } from "@/utils/googlePlaces";
+import { getLocationShareUrl } from "@/utils/mapsLinks";
 import LocationCard from "./LocationCard";
 import CrystalBall from "./CrystalBall";
 
@@ -22,8 +22,6 @@ const FortuneTellerSection = () => {
   const [selectedType, setSelectedType] = useState<PredictionType | null>(null);
   const [currentPrediction, setCurrentPrediction] = useState<string>("");
   const [isRevealing, setIsRevealing] = useState(false);
-  const [locationImages, setLocationImages] = useState<Record<string, string>>({});
-  const [locationPlaceIds, setLocationPlaceIds] = useState<Record<string, string>>({});
 
   const generateAIPrediction = async (type: PredictionType): Promise<string | null> => {
     try {
@@ -35,14 +33,6 @@ const FortuneTellerSection = () => {
       return null;
     }
   };
-
-  const handleImageUpdate = useCallback((locationName: string, url: string) => {
-    setLocationImages((prev) => ({ ...prev, [locationName]: url }));
-  }, []);
-
-  const handlePlaceIdUpdate = useCallback((name: string, placeId: string) => {
-    setLocationPlaceIds((prev) => ({ ...prev, [name]: placeId }));
-  }, []);
 
   // Render a prediction string. Location types parse into LocationCards and
   // return null when nothing parses (signals the caller to use a preset).
@@ -62,11 +52,7 @@ const FortuneTellerSection = () => {
               spot={spot}
               activity={activity}
               cost={cost}
-              searchUrl={getLocationShareUrl(spot, locationPlaceIds[spot])}
-              imageUrl={locationImages[spot] ?? null}
-              locationName={spot}
-              onImageUpdate={(url) => handleImageUpdate(spot, url)}
-              onPlaceIdUpdate={handlePlaceIdUpdate}
+              searchUrl={getLocationShareUrl(spot)}
             />
           ))}
         </div>

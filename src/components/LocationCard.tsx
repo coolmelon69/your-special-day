@@ -1,79 +1,14 @@
-import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { ExternalLink } from "lucide-react";
-import { fetchPlace } from "@/utils/googlePlaces";
 
 interface LocationCardProps {
   spot: string;
   activity: string;
   cost: string;
   searchUrl: string;
-  imageUrl: string | null;
-  locationName: string;
-  onImageUpdate: (url: string) => void;
-  onPlaceIdUpdate?: (locationName: string, placeId: string) => void;
 }
 
-const LocationCard = ({
-  spot,
-  activity,
-  cost,
-  searchUrl,
-  imageUrl,
-  locationName,
-  onImageUpdate,
-  onPlaceIdUpdate,
-}: LocationCardProps) => {
-  const [currentImageUrl, setCurrentImageUrl] = useState<string | null>(imageUrl || null);
-  const [isLoading, setIsLoading] = useState(!imageUrl);
-
-  // Sync when a parent-provided URL arrives later.
-  useEffect(() => {
-    if (imageUrl) {
-      setCurrentImageUrl(imageUrl);
-      setIsLoading(false);
-    }
-  }, [imageUrl]);
-
-  // Resolve a Google photo for this location if we don't already have one.
-  useEffect(() => {
-    let cancelled = false;
-
-    const resolvePhoto = async () => {
-      const { photoUrl, placeId } = await fetchPlace(locationName);
-      if (cancelled) return;
-      if (placeId) onPlaceIdUpdate?.(locationName, placeId);
-      if (photoUrl) {
-        setCurrentImageUrl(photoUrl);
-        onImageUpdate(photoUrl);
-      }
-      setIsLoading(false);
-    };
-
-    if (!imageUrl) {
-      resolvePhoto();
-    } else {
-      // Verify the supplied URL still loads; re-fetch fresh if it fails.
-      const img = new Image();
-      img.onload = () => {
-        if (cancelled) return;
-        setCurrentImageUrl(imageUrl);
-        setIsLoading(false);
-      };
-      img.onerror = () => {
-        if (cancelled) return;
-        setIsLoading(true);
-        resolvePhoto();
-      };
-      img.src = imageUrl;
-    }
-
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [locationName]);
-
+const LocationCard = ({ spot, activity, cost, searchUrl }: LocationCardProps) => {
   return (
     <motion.a
       href={searchUrl}
@@ -83,25 +18,11 @@ const LocationCard = ({
       whileHover={{ scale: 1.02, y: -2 }}
       whileTap={{ scale: 0.98 }}
     >
-      {/* Location Image */}
+      {/* Banner */}
       <div className="relative w-full h-40 overflow-hidden bg-gradient-to-br from-primary/20 to-secondary/20">
-        {isLoading ? (
-          <div className="w-full h-full bg-gradient-to-br from-primary/30 via-secondary/30 to-accent/30 flex items-center justify-center">
-            <span className="text-2xl animate-pulse">📍</span>
-          </div>
-        ) : currentImageUrl ? (
-          <img
-            src={currentImageUrl}
-            alt={`${spot} location`}
-            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
-            loading="lazy"
-            onError={() => setCurrentImageUrl(null)}
-          />
-        ) : (
-          <div className="w-full h-full bg-gradient-to-br from-primary/30 via-secondary/30 to-accent/30 flex items-center justify-center">
-            <span className="text-4xl">📍</span>
-          </div>
-        )}
+        <div className="w-full h-full bg-gradient-to-br from-primary/30 via-secondary/30 to-accent/30 flex items-center justify-center">
+          <span className="text-4xl">📍</span>
+        </div>
         <div className="absolute inset-0 bg-gradient-to-t from-black/10 to-transparent" />
       </div>
 

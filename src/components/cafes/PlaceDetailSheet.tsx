@@ -4,10 +4,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { Pill } from "@/components/editorial";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useGooglePlacePhoto } from "@/hooks/useGooglePlacePhoto";
 import { useSignedCafePhoto } from "@/hooks/useCafePhoto";
 import { cafePhotoView } from "@/utils/cafePhoto";
-import { mapsUrlForPlace } from "@/utils/cafePlaces";
+import { mapsUrlForPlace } from "@/utils/mapsLinks";
 import type { RankedPlace } from "@/utils/cafeRanking";
 import { MAX_RATING, PRICE_SYMBOL, RATER_A_LABEL, RATER_B_LABEL, type CafePlace } from "@/types/cafes";
 
@@ -78,14 +77,12 @@ interface PlaceDetailSheetProps {
 const PlaceDetailSheet = ({ open, onOpenChange, ranked, onEdit }: PlaceDetailSheetProps) => {
   const isMobile = useIsMobile();
   const place = ranked?.place ?? null;
-  const googlePhoto = useGooglePlacePhoto(place?.gmaps_place_id);
   const signedPhoto = useSignedCafePhoto(place?.photo_url);
   if (!place) return null;
 
-  const { src: photoSrc, credits } = cafePhotoView({
+  const { src: photoSrc } = cafePhotoView({
     stored: place.photo_url,
     signed: signedPhoto.data,
-    google: googlePhoto.data,
   });
   const meta = metaLine(place);
 
@@ -98,11 +95,6 @@ const PlaceDetailSheet = ({ open, onOpenChange, ranked, onEdit }: PlaceDetailShe
             alt={place.name}
             className="aspect-[4/3] w-full rounded-lg border border-border object-cover"
           />
-          {credits.length > 0 && (
-            <figcaption className="mt-1 truncate font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
-              {credits.map((credit) => credit.name).join(", ")}
-            </figcaption>
-          )}
         </figure>
       )}
 

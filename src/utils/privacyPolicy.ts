@@ -12,7 +12,7 @@
  */
 export const CONTACT_EMAIL: string | null = "adaamdanial123@gmail.com";
 
-export const POLICY_DATE = "27 December 2026";
+export const POLICY_DATE = "28 December 2026";
 
 export interface PolicySection {
   id: string;
@@ -31,11 +31,9 @@ export const OUTSIDE_SERVICES: ReadonlyArray<{ name: string; hosts: string[] }> 
       "fonts.googleapis.com",
       "fonts.gstatic.com",
       "encrypted-tbn0.gstatic.com",
-      "maps.googleapis.com",
       "www.google.com",
     ],
   },
-  { name: "corsproxy.io", hosts: ["corsproxy.io"] },
   { name: "Groq", hosts: ["api.groq.com"] },
   { name: "OpenStreetMap", hosts: ["nominatim.openstreetmap.org"] },
   { name: "jsDelivr", hosts: ["cdn.jsdelivr.net"] },
@@ -139,8 +137,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
     items: [
       "Supabase: stores the database, the photos and the sign-ins, and sends the sign-up and password emails.",
       "Vercel: puts the site on the internet.",
-      "Google: provides fonts, maps and place photos. It gets the names of the stops you look at.",
-      "corsproxy.io: passes the name of a stop on to Google when Google's map code doesn't load.",
+      "Google: provides fonts and the site's small tab icon. Google Maps opens only when you tap a place, and it gets that place's name or location.",
       "Groq: writes the crystal ball's answers. It gets what kind of answer you want, never your name or email.",
       "OpenStreetMap: finds your town's name when you tap Foodies.",
       "jsDelivr and PokéAPI: provide the item pictures and names.",
