@@ -1,7 +1,8 @@
 -- A site owner's switch for the crystal ball on the home page.
 --
--- NOT RUN YET. Run it before the new site goes live: today's site ignores the
--- new column, and the new site can't save the switch without it.
+-- Run on special_day on 2026-12-28 (migration crystal_ball_switch), before the
+-- new site went live: the site before it ignored the
+-- column, and the new site can't save the switch without it.
 --
 -- It starts on, so nothing changes until a site owner turns it off. Everyone
 -- can read it, like the rest of this one row, because the home page has to know
