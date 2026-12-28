@@ -20,7 +20,7 @@ import { playStampSound } from "@/utils/sound";
 import PhotoCaptureModal from "@/components/PhotoCaptureModal";
 import PhotoEditor from "@/components/PhotoEditor";
 import { syncCheckpointPhoto } from "@/utils/supabaseSync";
-import { rememberPlace } from "@/utils/offlineSync";
+import { opId, placeOf, queueOp, rememberPlace } from "@/utils/offlineSync";
 import OfflineSyncPill from "@/components/OfflineSyncPill";
 import { uploadPhotoToStorage } from "@/utils/photoUpload";
 import DistanceIndicator from "@/components/DistanceIndicator";
@@ -115,8 +115,25 @@ const StampsPage = () => {
 
   const commitCheckpointDone = async (stopKey: string) => {
     const item = itineraryState.find((stop) => activeCheckpointKey(stop) === stopKey);
-    if (!item) return; // taken out of the plan since
     const now = new Date().toISOString();
+    if (!item) {
+      // Another plan went live while the reveal was open. The stamp still
+      // belongs to the stop they were at, on the plan it was on.
+      if (!user) return;
+      queueOp(user.id, {
+        id: opId("stamp", stopKey),
+        kind: "stamp",
+        stampKey: stopKey,
+        checkedAt: now,
+        place: placeOf(stopKey),
+        at: Date.now(),
+        attempts: 0,
+      });
+      playStampSound();
+      void flushOffline();
+      toast("Stamped. That stop is on a different plan from the one showing now.");
+      return;
+    }
     const updatedItem: ItineraryItem = { ...item, isPast: true, isActive: false, checkedAt: now };
 
     setItineraryState(prev => {

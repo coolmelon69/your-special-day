@@ -54,7 +54,7 @@ const formatDate = (date: Date) =>
   date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 const TrainerCardPage = () => {
-  const { profile, itineraryState, stopsStatus, trainerCardEnabled, trainerConfig, trainerConfigReady, updateProfile, purchase, purchaseItem, redeemBagItem, claimReward, user, isLinked, refreshCouple } = useAdventure();
+  const { profile, profileFailed, retryProfile, itineraryState, stopsStatus, trainerCardEnabled, trainerConfig, trainerConfigReady, updateProfile, purchase, purchaseItem, redeemBagItem, claimReward, user, isLinked, refreshCouple } = useAdventure();
   const places = useAllCafePlaces();
   const [isSavingPhoto, setIsSavingPhoto] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -424,6 +424,17 @@ const TrainerCardPage = () => {
                       )}
                     </motion.div>
                   </AnimatePresence>
+                </div>
+              ) : profileFailed ? (
+                <div role="alert" className="rounded-[26px] border border-dashed border-border bg-card p-8 text-center">
+                  <p className="text-base">We couldn't load your trainer card. Check your connection and try again.</p>
+                  <button
+                    type="button"
+                    className="mt-5 min-h-11 rounded-full bg-primary px-6 py-2 text-primary-foreground"
+                    onClick={retryProfile}
+                  >
+                    Try again
+                  </button>
                 </div>
               ) : (
                 <div className="rounded-[26px] border border-dashed border-border bg-card p-8 text-center">

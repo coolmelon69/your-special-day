@@ -1,5 +1,5 @@
 import { supabase, isSupabaseAvailable } from "./supabaseClient";
-import { getCurrentSession, getCurrentUser } from "./auth";
+import { accountOnDevice, getCurrentSession, getCurrentUser } from "./auth";
 import type { ItineraryItem } from "@/components/TimelineSection";
 import type { Photo } from "@/components/TimelineSection";
 import type { CustomStamp, CustomCoupon, AdminSettings } from "@/types/admin";
@@ -1245,7 +1245,8 @@ export const loadCoupleSettings = async (): Promise<{ ok: true; row: CoupleSetti
   try {
     // The saved session, not a round trip: on a weak signal a signed-in couple
     // must not look signed out.
-    if (!(await getCurrentSession())) return { ok: true, row: null };
+    // One that ran out and can't be renewed yet isn't signed out either.
+    if (!(await getCurrentSession())) return accountOnDevice() ? { ok: false } : { ok: true, row: null };
     const { data, error } = await supabase.rpc("my_couple_settings");
     if (error) {
       console.error("Error loading the couple's settings:", error);

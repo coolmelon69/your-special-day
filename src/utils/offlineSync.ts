@@ -78,6 +78,9 @@ export const opId = (kind: string, key: string): string => `${kind}:${key}:${Dat
 // ------------------------------------------------------------- status
 
 let flushing = false;
+let sentCount = 0;
+/** How many saved actions have reached the server since the page opened. */
+export const sentSoFar = (): number => sentCount;
 let failedCount = 0;
 
 export interface OfflineStatus {
@@ -271,6 +274,7 @@ export const flushOfflineQueue = async (userId: string): Promise<{ synced: numbe
         failedCount += result.gaveUp.length;
         console.error("Weak signal mode: the server refused these, so they were dropped:", result.gaveUp);
       }
+      sentCount += result.synced;
       const next = reconcileAfterFlush(sent, result.queue, loadQueue(userId));
       flushing = false;
       saveQueue(userId, next);

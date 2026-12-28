@@ -26,7 +26,7 @@ import type { ItineraryItem } from "@/components/TimelineSection";
 import { loadCustomStampsResult, saveCoupleSettings, resetStamps, customStampKeyColumnReady } from "@/utils/supabaseSync";
 import { frozenKeyForEdit, keyForNewStamp } from "@/utils/stopKey";
 import { saveCustomStampsToIndexedDB } from "@/utils/adminStorage";
-import { getCurrentUser } from "@/utils/auth";
+import { accountOnDevice, checkCurrentUser } from "@/utils/auth";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { withStampXp } from "@/utils/coupleSettings";
 import { stampKeyOf } from "@/utils/trainerCard";
@@ -199,7 +199,8 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
       
       // Background sync from Supabase (non-blocking)
       // This will update the UI if there's newer data, but won't block initial render
-      const user = await getCurrentUser();
+      const seen = await checkCurrentUser();
+      const user = seen.known ? seen.user : accountOnDevice();
       if (user) {
         try {
           const stampsResult = await loadCustomStampsResult();
