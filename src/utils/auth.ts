@@ -5,6 +5,8 @@ import type { User, Session, AuthError } from "@supabase/supabase-js";
 
 export interface SignUpResult {
   user: User | null;
+  /** Null when the email still has to be confirmed. */
+  session: Session | null;
   error: AuthError | null;
 }
 
@@ -24,6 +26,7 @@ export const signUp = async (
   if (!isSupabaseAvailable() || !supabase) {
     return {
       user: null,
+      session: null,
       error: { message: "Supabase is not available", status: 500 } as AuthError,
     };
   }
@@ -39,12 +42,14 @@ export const signUp = async (
 
     return {
       user: data.user,
+      session: data.session,
       error,
     };
   } catch (error) {
     console.error("Error signing up:", error);
     return {
       user: null,
+      session: null,
       error: error as AuthError,
     };
   }

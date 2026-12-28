@@ -9,6 +9,7 @@ import {
   currentPathname,
   ADMIN_LOGIN_PATH,
 } from "@/utils/adminAuth";
+import { ownsCouple } from "@/utils/adminAccess";
 import { useAdventure } from "@/contexts/AdventureContext";
 import AuthModal from "@/components/AuthModal";
 import { isSiteOwner } from "@/utils/couples";
@@ -22,7 +23,7 @@ const AdminLoginPage = () => {
   const { user, couple } = useAdventure();
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
-  const isOwner = Boolean(user && couple && couple.ownerId === user.id);
+  const isOwner = ownsCouple(user?.id, couple?.ownerId);
   const signedIn = Boolean(user);
 
   // A site owner without a couple has nothing to run in here. The one thing
@@ -42,22 +43,18 @@ const AdminLoginPage = () => {
     navigate(from?.pathname || "/admin", { replace: true });
   };
 
-  // Already have a live admin session: leave. Reads the real address bar, not
-  // location.pathname, because AnimatePresence mode="wait" pins the router
-  // location to /admin/login through this page's exit animation; checking the
-  // router location would re-fire every render until the browser throws
+  // Signed in as the couple owner: use the live admin session or start one, and
+  // go. No password step. A session on its own is not enough (adminAccess.ts),
+  // or this page and /admin would send its holder back and forth.
+  //
+  // Reads the real address bar, not location.pathname, because AnimatePresence
+  // mode="wait" pins the router location to /admin/login through this page's
+  // exit animation; checking the router location would re-fire every render until the browser throws
   // "SecurityError: Attempt to use history.replaceState() more than 100 times".
   useEffect(() => {
     if (currentPathname() !== ADMIN_LOGIN_PATH) return;
-    if (isAuthenticated()) goToAdmin();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [navigate, location]);
-
-  // Signed in as the couple owner: start the session and go. No password step.
-  useEffect(() => {
-    if (currentPathname() !== ADMIN_LOGIN_PATH) return;
-    if (isAuthenticated()) return;
-    if (isOwner && grantAdminSession()) goToAdmin();
+    if (!isOwner) return;
+    if (isAuthenticated() || grantAdminSession()) goToAdmin();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOwner, navigate, location]);
 

@@ -33,6 +33,7 @@ import { mergeCloudPhotos, photosToRetry } from "@/utils/photoMerge";
 import { nextProfile, profileGate, type ProfileRead } from "@/utils/profileLoad";
 import { nextAuthUser } from "@/utils/authUser";
 import { syncCheckpointPhoto } from "@/utils/supabaseSync";
+import { deviceStore, loadGuestProgress, saveGuestProgress, shouldSaveGuestProgress } from "@/utils/guestProgress";
 import { applyPendingStamps, keepUnsyncedPhotos, pendingPhotoIds } from "@/utils/offlineQueue";
 import {
   loadQueue,
@@ -84,48 +85,6 @@ const resolveLiveJourney = async (customStamps: CustomStamp[]): Promise<Itinerar
 const photosForLivePlan = (all: Photo[]): Photo[] =>
   all.filter((photo) => baseKeyForPlan({ id: getActivePlanId() }, photo.checkpointId) !== null);
 
-// Utility functions for localStorage operations
-const loadItineraryFromStorage = (): ItineraryItem[] | null => {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) {
-      return null;
-    }
-    
-    const saved = localStorage.getItem(itineraryStorageKey());
-    if (!saved) {
-      return null;
-    }
-    
-    const parsed = JSON.parse(saved) as ItineraryItem[];
-    
-    // Validate the loaded data structure
-    if (!Array.isArray(parsed) || parsed.length === 0) {
-      return null;
-    }
-    
-    // Validate each item has required fields
-    const isValid = parsed.every(item => 
-      typeof item === "object" &&
-      typeof item.time === "string" &&
-      typeof item.title === "string" &&
-      typeof item.description === "string" &&
-      typeof item.sprite === "string" &&
-      typeof item.isActive === "boolean" &&
-      typeof item.isPast === "boolean"
-    );
-    
-    if (!isValid) {
-      console.warn("Invalid itinerary data in localStorage, resetting to initial state");
-      return null;
-    }
-    
-    return parsed;
-  } catch (error) {
-    console.error("Error loading itinerary from localStorage:", error);
-    return null;
-  }
-};
-
 const saveItineraryToStorage = (itinerary: ItineraryItem[]): void => {
   try {
     if (typeof window === "undefined" || !window.localStorage) {
@@ -167,6 +126,8 @@ interface AdventureContextType {
   /** The signed-in trainer's couple row, null while solo. Loaded alongside the
    *  profile so `LinkPartner` and other consumers can react to link state. */
   couple: Couple | null;
+  /** False while we're still finding out who is signed in and which couple is theirs. */
+  accountChecked: boolean;
   /** Convenience for `!!couple`. */
   isLinked: boolean;
   /** Re-read the couple row after linking. Every shared read resolves its own
@@ -225,8 +186,9 @@ type CouponType = {
 };
 
 export const AdventureProvider = ({ children }: { children: ReactNode }) => {
-  // Always start with fresh initial itinerary - don't load from localStorage initially
-  // We'll load from Supabase first, then use localStorage only as a fallback if user is not authenticated
+  // Always start with the fresh initial itinerary. An account's stamps come from
+  // Supabase; a signed-out person's come from this phone (guestProgress.ts) once
+  // we know nobody is signed in.
   const [itineraryState, setItineraryState] = useState<ItineraryItem[]>(initialItinerary);
   
   // Photos state
@@ -274,6 +236,14 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
 
   // User auth state
   const [user, setUser] = useState<SupabaseUser | null>(null);
+  /** False until we've heard whether anyone is signed in: `user` is null before that too. */
+  const [authChecked, setAuthChecked] = useState(false);
+  /** The list on screen is this phone's signed-out one, so it may be saved as that. */
+  const [guestStopsShown, setGuestStopsShown] = useState(false);
+  // Who is signed in right now, for a load that finishes after they've left.
+  const signedInAsRef = useRef<string | null>(null);
+  signedInAsRef.current = user?.id ?? null;
+  const stillSignedInAs = useCallback((userId: string) => signedInAsRef.current === userId, []);
 
   // Trainer profile state (drives first-login onboarding gate)
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -293,6 +263,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // Couple state — null while solo. Read-only here; linking itself happens in
   // LinkPartner via `redeemInvite`, this just reflects the result.
   const [couple, setCouple] = useState<Couple | null>(null);
+  /** Whose couple `couple` is. Until it's the signed-in account, null means "not read yet". */
+  const [coupleCheckedFor, setCoupleCheckedFor] = useState<string | null>(null);
 
   // The couple's own switch for the trainer card. Starts null (unknown) so the
   // onboarding gate never flashes before the setting has loaded.
@@ -363,7 +335,10 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // Initialize user auth state and listen for changes
   useEffect(() => {
     // Get initial user. Same account, same object (see authUser.ts).
-    getCurrentUser().then((initialUser) => setUser((previousUser) => nextAuthUser(previousUser, initialUser)));
+    getCurrentUser().then((initialUser) => {
+      setUser((previousUser) => nextAuthUser(previousUser, initialUser));
+      setAuthChecked(true);
+    });
 
     // Subscribe to auth changes
     const unsubscribe = onAuthStateChange((authUser) => {
@@ -396,6 +371,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
           // Reset in-memory state immediately (prevents old user UI flash)
           setPhotos([]);
           setCoupons([]);
+          setGuestStopsShown(false);
           setItineraryState(initialItinerary);
           initialItineraryStateRef.current = [...initialItinerary];
         }
@@ -409,12 +385,24 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         
         return authUser;
       });
+      setAuthChecked(true);
     });
 
     return () => {
       unsubscribe();
     };
   }, []);
+
+  // Nobody signed in: put this phone's signed-out stamps back on the journey.
+  useEffect(() => {
+    if (!authChecked) return;
+    if (user) {
+      setGuestStopsShown(false);
+      return;
+    }
+    setItineraryState(loadGuestProgress(deviceStore(), initialItinerary));
+    setGuestStopsShown(true);
+  }, [authChecked, user]);
 
   // Load trainer profile whenever the signed-in user changes.
   // Presence of a `profiles` row (not localStorage) gates first-login onboarding,
@@ -424,6 +412,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       setProfile(null);
       setProfileChecked(false);
       setCouple(null);
+      setCoupleCheckedFor(null);
       return;
     }
 
@@ -452,6 +441,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     loadCouple().then((result) => {
       if (cancelled) return;
       setCouple(result);
+      setCoupleCheckedFor(user.id);
     });
 
     return () => {
@@ -536,6 +526,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
               // Weak signal: when progress can't be read, show the plan with
               // whatever is still waiting on this phone rather than nothing.
               const loaded = await loadStampsProgressResult(mergedItinerary);
+              if (!stillSignedInAs(user.id)) return;
               const supabaseItinerary = applyPendingStamps<ItineraryItem>(
                 loaded.ok ? loaded.data : mergedItinerary,
                 loadQueue(user.id),
@@ -557,6 +548,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
               });
             } catch (error) {
               console.error("Error loading from Supabase, using local data:", error);
+              if (!stillSignedInAs(user.id)) return;
               // Only set flag on error too, so we don't retry endlessly
               hasLoadedFromSupabase.current = true;
               initialItineraryStateRef.current = [...mergedItinerary];
@@ -574,6 +566,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         }
       } catch (error) {
         console.error("Error loading custom stamps:", error);
+        if (!stillSignedInAs(user.id)) return;
         // On error, try to load settings and use fresh defaults (respecting disabled stamps)
         try {
           const settings = await getAdminSettings();
@@ -591,7 +584,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     };
 
     loadCustomStamps();
-  }, [user]); // Only run when user changes from null to a user (initial load)
+  }, [user, stillSignedInAs]); // Only run when user changes from null to a user (initial load)
 
   // Debounce timer for Supabase sync
   const syncTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -652,6 +645,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         // hasn't written yet are kept (they're written on the next sync).
         const loaded = await loadStampsProgressResult(mergedItinerary);
         if (!loaded.ok) return;
+        if (!stillSignedInAs(user.id)) return;
         applyRemoteProgress(
           applyPendingStamps<ItineraryItem>(loaded.data, loadQueue(user.id), activeCheckpointKey)
         );
@@ -672,7 +666,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     // `couple?.id` is included so linking re-establishes the subscription on
     // the couple-scoped filter instead of staying pinned to the pre-link
     // user-scoped one until a hard refresh.
-  }, [user, couple?.id, applyRemoteProgress]);
+  }, [user, couple?.id, applyRemoteProgress, stillSignedInAs]);
 
   // Save to localStorage and sync to Supabase whenever itineraryState changes.
   //
@@ -686,6 +680,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       // Always save to localStorage (immediate, always succeeds)
       saveItineraryToStorage(defaultPortion);
     }
+
+    if (shouldSaveGuestProgress({ signedIn: !!user, guestStopsShown })) saveGuestProgress(deviceStore(), itineraryState);
 
     // Only sync once signed in and the first cloud load has set the baseline,
     // so the starting list is never written over the cloud's.
@@ -783,7 +779,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         clearTimeout(syncTimerRef.current);
       }
     };
-  }, [itineraryState, user]);
+  }, [itineraryState, user, guestStopsShown]);
 
   // Refresh photos from IndexedDB - memoized to prevent infinite loops
   const refreshPhotos = useCallback(async () => {
@@ -1232,13 +1228,14 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       // hasn't written yet are kept (they're written on the next sync).
       const loaded = await loadStampsProgressResult(mergedItinerary);
       if (!loaded.ok) return;
+      if (!stillSignedInAs(user.id)) return;
       applyRemoteProgress(
         applyPendingStamps<ItineraryItem>(loaded.data, loadQueue(user.id), activeCheckpointKey)
       );
     } catch (error) {
       console.error("Error reloading stamps from cloud:", error);
     }
-  }, [user, applyRemoteProgress]);
+  }, [user, applyRemoteProgress, stillSignedInAs]);
 
   // Submit handler for first-login trainer onboarding
   const handleOnboardingSubmit = useCallback(async (data: { displayName: string; birthday: string; trainerName: string; avatarId: string; teamId: string }) => {
@@ -1526,6 +1523,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         user,
         profile,
         couple,
+        accountChecked: authChecked && (!user || coupleCheckedFor === user.id),
         isLinked: !!couple,
         updateProfile,
         claimDrop,

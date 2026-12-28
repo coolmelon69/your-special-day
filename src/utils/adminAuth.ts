@@ -2,7 +2,8 @@
 //
 // There is no admin password. The admin panel is owner-only: the session this
 // file gates is granted only after the caller is confirmed to be the couple's
-// owner (AdminLoginPage, from the signed-in user and their couple row). Even
+// owner (AdminLoginPage, from the signed-in user and their couple row), and the
+// page checks that again before it opens (ProtectedRoute, adminAccess.ts). Even
 // so, this session is a UI convenience, not a security boundary — anyone
 // authenticated could call the admin RPCs or table writes directly. The real
 // enforcement lives server-side: every admin RPC and every admin table's RLS

@@ -5,6 +5,8 @@ import {
   isAuthenticated,
   shouldRedirectToLogin,
 } from "@/utils/adminAuth";
+import { adminGate } from "@/utils/adminAccess";
+import { useAdventure } from "@/contexts/AdventureContext";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -12,7 +14,21 @@ interface ProtectedRouteProps {
 
 const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
   const location = useLocation();
-  const authenticated = isAuthenticated();
+  const { user, couple, accountChecked } = useAdventure();
+  // The session note alone opens nothing: see adminAccess.ts.
+  const gate = adminGate({
+    session: isAuthenticated(),
+    checked: accountChecked,
+    userId: user?.id ?? null,
+    coupleOwnerId: couple?.ownerId ?? null,
+  });
+
+  // An owner reloading the page: wait, rather than bounce through the sign-in.
+  if (gate === "checking") {
+    return <main className="min-h-screen bg-background" aria-busy="true" />;
+  }
+
+  const authenticated = gate === "open";
 
   if (shouldRedirectToLogin(currentPathname(), authenticated)) {
     return <Navigate to={ADMIN_LOGIN_PATH} state={{ from: location }} replace />;

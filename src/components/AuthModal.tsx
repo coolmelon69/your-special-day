@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, Mail, Lock, UserPlus, LogIn, KeyRound } from "lucide-react";
 import { signUp, signIn, resetPassword, type SignUpResult, type SignInResult } from "@/utils/auth";
+import { signUpStep } from "@/utils/signUpStep";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -18,6 +19,8 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  /** Registered, and now waiting for them to confirm by email: no form to fill in. */
+  const awaitingEmail = activeTab === "register" && successMessage !== null;
 
   const handleTabChange = (tab: "login" | "register" | "forgot-password") => {
     setActiveTab(tab);
@@ -90,11 +93,18 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
 
     try {
       const result: SignUpResult = await signUp(email.trim(), password);
-      
-      if (result.error) {
-        setError(result.error.message || "Failed to register. Please try again.");
-      } else if (result.user) {
-        // Success - close modal and trigger callback
+      const next = signUpStep(result, email.trim());
+
+      if (next.kind === "error") {
+        setError(next.message);
+      } else if (next.kind === "check-email") {
+        // Not signed in yet: stay open and say what to do next.
+        setEmail("");
+        setPassword("");
+        setConfirmPassword("");
+        setSuccessMessage(next.message);
+      } else {
+        // Signed in - close modal and trigger callback
         setEmail("");
         setPassword("");
         setConfirmPassword("");
@@ -205,13 +215,15 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
               )}
             </div>
             <h2 className="font-serif text-2xl md:text-3xl font-bold text-foreground mb-1.5">
-              {activeTab === "login" ? "Welcome back" : activeTab === "register" ? "Create account" : "Reset password"}
+              {activeTab === "login" ? "Welcome back" : activeTab === "register" ? (awaitingEmail ? "One more step" : "Create account") : "Reset password"}
             </h2>
             <p className="text-sm text-muted-foreground">
               {activeTab === "login"
                 ? "Sign in to sync your progress."
                 : activeTab === "register"
-                ? "Create an account to get started."
+                ? awaitingEmail
+                  ? "Your email needs confirming first."
+                  : "Create an account to get started."
                 : "Enter your email to receive a password reset link."}
             </p>
           </div>
@@ -245,6 +257,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
           {/* Success message */}
           {successMessage && (
             <motion.div
+              role="status"
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               className="mb-4 p-3 rounded-lg bg-green-500/10 border border-green-500/30"
@@ -320,7 +333,13 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
           )}
 
           {/* Register Form */}
-          {activeTab === "register" && (
+          {awaitingEmail && (
+            <button type="button" onClick={() => handleTabChange("login")} className={submitClass}>
+              <LogIn className="w-4 h-4" />
+              Go to login
+            </button>
+          )}
+          {activeTab === "register" && !awaitingEmail && (
             <form onSubmit={handleRegister} className="space-y-4">
               <div>
                 <label className={labelClass}>Email</label>

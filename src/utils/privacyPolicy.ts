@@ -30,7 +30,6 @@ export const OUTSIDE_SERVICES: ReadonlyArray<{ name: string; hosts: string[] }> 
     hosts: [
       "fonts.googleapis.com",
       "fonts.gstatic.com",
-      "encrypted-tbn0.gstatic.com",
       "www.google.com",
     ],
   },

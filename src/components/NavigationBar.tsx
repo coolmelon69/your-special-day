@@ -26,6 +26,7 @@ import { useState, useEffect } from "react";
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { NavLink } from "./NavLink";
 import { isAuthenticated, isSiteUnlocked } from "@/utils/adminAuth";
+import { ownsCouple } from "@/utils/adminAccess";
 import { hasSiteAccess } from "@/utils/siteAccess";
 import AuthModal from "./AuthModal";
 import { getCurrentUser, signOut, onAuthStateChange } from "@/utils/auth";
@@ -78,12 +79,13 @@ interface NavItem {
 const NavigationBar = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const authenticated = isAuthenticated();
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const { trainerCardEnabled, profile, isLinked, siteLockEnabled } = useAdventure();
+  const { trainerCardEnabled, profile, isLinked, siteLockEnabled, user: account, couple } = useAdventure();
+  /** Same question the admin page asks, so the link never leads to a closed door. */
+  const adminOpen = isAuthenticated() && ownsCouple(account?.id, couple?.ownerId);
   /** Same question App's gate asks, asked the same way: an admin who switched
    *  the site password off opens every page, so the bar must offer every page
    *  — reading the unlock session alone left it stuck on the café-only set. */
@@ -179,7 +181,7 @@ const NavigationBar = () => {
     { path: "/diary", label: "Diary", icon: BookHeart },
     ...(trainerCardEnabled ? [{ path: "/trainer-card", label: "Profile", icon: IdCard }] : []),
     { path: "/cafes", label: "Cafés", icon: Coffee },
-    ...(authenticated ? [{ path: "/admin", label: "Admin", icon: Shield }] : []),
+    ...(adminOpen ? [{ path: "/admin", label: "Admin", icon: Shield }] : []),
     // Last in the row so it reads as an invitation at the end of the set,
     // not as another place the site expects you to already know about.
     ...(showPairPrompt
