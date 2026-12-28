@@ -8,6 +8,7 @@ import { HelmetProvider } from "react-helmet-async";
 import { AdventureProvider, useAdventure } from "@/contexts/AdventureContext";
 import NavigationBar from "@/components/NavigationBar";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import LocationNotice from "@/components/LocationNotice";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import HomePage from "./pages/HomePage";
 import StampsPage from "./pages/StampsPage";
@@ -134,6 +135,7 @@ const SiteContent = ({
       </ErrorBoundary>
       <ErrorBoundary>
         <DayReminders />
+        <LocationNotice />
       </ErrorBoundary>
       <ErrorBoundary resetKeys={[location.pathname]}>
         <AnimatedRoutes />
