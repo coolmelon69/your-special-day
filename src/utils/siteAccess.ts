@@ -47,7 +47,8 @@ export const isAlwaysOpenPath = (pathname: string): boolean =>
 
 /**
  * The auth app_metadata role that marks a site owner, the only accounts
- * allowed to switch the site lock (critical issue #2), and nothing else.
+ * allowed to switch the site lock (critical issue #2) and the crystal ball,
+ * and nothing else.
  * app_metadata can be set only from the Supabase dashboard or service role,
  * so nobody can grant it to themselves. RLS on global_admin_settings checks
  * the same claim (sql/2026-12-19-site-lock-owner.sql and
@@ -62,7 +63,7 @@ export const isSiteOwnerMetadata = (appMetadata: unknown): boolean =>
   (appMetadata as Record<string, unknown>).site_role === SITE_OWNER_ROLE;
 
 /**
- * Whether this account may change the whole site's setting, the site lock. Being a couple's owner
+ * Whether this account may change the whole site's settings, the lock and the crystal ball. Being a couple's owner
  * (is_pair_owner) never counts: any new account becomes one by making a
  * partner invite. Only the app_metadata role does.
  */
