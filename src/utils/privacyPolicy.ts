@@ -62,7 +62,7 @@ export const SAVED_TABLES: Record<string, string | null> = {
   admin_settings: "settings",
   cafe_categories: "lists",
   cafe_places: "ratings",
-  coin_rewards: null,
+  coin_rewards: "settings",
   global_admin_settings: null,
   item_shop: "shop items",
   shop_settings: "settings",

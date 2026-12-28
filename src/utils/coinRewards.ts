@@ -17,6 +17,11 @@
  * They are display truth only here; `award_coins` and `record_drop` read the
  * same rows themselves inside the transaction that pays.
  *
+ * Each couple has its own set (sql/per-couple-coins/). No query here names a
+ * couple: row level security hands back the signed-in person's own, and lets
+ * only whoever set the couple up change them. No partner means the standard
+ * amounts, which nobody can change.
+ *
  * The table also carries `drop_common`, `drop_rare` and `rare_chance`
  * (sql/2026-08-30-drop-tuning.sql). Those are settings, not payouts — see
  * `coinRewardKeys.ts` — and `award_coins` refuses to pay them.

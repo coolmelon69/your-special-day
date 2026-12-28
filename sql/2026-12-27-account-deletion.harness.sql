@@ -166,3 +166,6 @@ insert into item_shop (owner_id, slug, price, name, action, created_by, edited_b
   (who('a'), 'custom-a', 5, 'Made by a', 'x', who('a'), who('b')),
   (who('a'), 'custom-b', 5, 'Made by b', 'x', who('b'), who('a'));
 insert into shop_settings (owner_id) values (null), (who('a')), (who('b')), (who('c')), (who('s'));
+-- Coin amounts are filed the same way, as sql/per-couple-coins/ leaves them.
+create table public.coin_rewards (owner_id uuid references auth.users(id) on delete cascade, key text not null, amount integer not null default 0, updated_at timestamptz not null default now(), unique nulls not distinct (owner_id, key));
+insert into coin_rewards (owner_id, key, amount) values (null, 'level', 10), (who('a'), 'level', 17), (who('b'), 'level', 99), (who('c'), 'level', 18), (who('s'), 'level', 15);
