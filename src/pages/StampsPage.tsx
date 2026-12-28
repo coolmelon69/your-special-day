@@ -131,7 +131,7 @@ const StampsPage = () => {
       });
       playStampSound();
       void flushOffline();
-      toast("Stamped. That stop is on a different plan from the one showing now.");
+      toast("Stamped. That stop isn't on the plan showing now.");
       return;
     }
     const updatedItem: ItineraryItem = { ...item, isPast: true, isActive: false, checkedAt: now };

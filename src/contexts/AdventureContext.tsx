@@ -311,10 +311,15 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // Both belong to whoever is signed in, so another person signing in here
   // starts over. Linking a partner reloads the page.
   useEffect(() => {
-    let cancelled = false;
     setTrainerCardEnabled(null);
     setTrainerConfig(DEFAULT_TRAINER_CONFIG);
     setTrainerConfigReady(false);
+  }, [user?.id]);
+
+  // Reading them again for the same person keeps what's on screen meanwhile: a
+  // setup form half filled in must not be swapped out under them.
+  useEffect(() => {
+    let cancelled = false;
     if (!accountSettled) return;
     loadCoupleSettings().then(async (couple) => {
       // Couldn't be read: this device's last copy of the switch will do.
@@ -416,6 +421,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       // kept under their id, so it goes when they're next signed in here.
       if (previousId && stopsForRef.current === previousId) queueNewStamps(previousId, itineraryRef.current);
       signedInAsRef.current = nextId;
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
 
       // Safety reset: ensure no per-user data bleeds across accounts
       forgetLastStops(deviceStore());
