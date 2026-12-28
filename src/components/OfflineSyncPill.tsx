@@ -5,13 +5,10 @@ import { clearFailed } from "@/utils/offlineSync";
 
 /** What became of the photos that couldn't be sent, in plain words. */
 const photoTrouble = (refused: number, missing: number): string | null => {
-  if (refused > 0) {
-    return refused === 1
-      ? "A photo couldn't be sent. It's still on this phone. Tap to try again."
-      : `${refused} photos couldn't be sent. They're still on this phone. Tap to try again.`;
-  }
-  if (missing === 0) return null;
-  return missing === 1 ? "A photo was lost from this phone before it could be sent" : `${missing} photos were lost from this phone before they could be sent`;
+  const lines: string[] = [];
+  if (missing > 0) lines.push(missing === 1 ? "A photo was lost from this phone before it could be sent." : `${missing} photos were lost from this phone before they could be sent.`);
+  if (refused > 0) lines.push(refused === 1 ? "A photo couldn't be sent. It's still on this phone. Tap to try again." : `${refused} photos couldn't be sent. They're still on this phone. Tap to try again.`);
+  return lines.join(" ") || null;
 };
 
 /**

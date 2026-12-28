@@ -45,10 +45,3 @@ export const mergeCloudPhotos = <T extends SyncPhoto>(local: T[], cloud: T[]): T
   const keptLocal = local.filter((photo) => !cloudIds.has(photo.id) && notInCloudYet(photo));
   return [...fromCloud, ...keptLocal];
 };
-
-/**
- * Photos already in Storage whose cloud row failed: worth writing the row again.
- * A photo that never reached Storage is kept but not uploaded here.
- */
-export const photosToRetry = <T extends SyncPhoto>(photos: T[]): T[] =>
-  photos.filter((photo) => !!photo.storageUrl && photo.cloudSynced === false);

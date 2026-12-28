@@ -30,12 +30,11 @@ import { getActivePlanId, setActivePlanId, activeCheckpointKey } from "@/utils/a
 import { getSignedPhotoUrl, storagePathFromValue } from "@/utils/signedPhoto";
 import { supabase as supabaseClient } from "@/utils/supabaseClient";
 import { changedStops, markSynced, mergeRemoteProgress } from "@/utils/progressSync";
-import { mergeCloudPhotos, notInCloudYet, photosToRetry } from "@/utils/photoMerge";
+import { mergeCloudPhotos, notInCloudYet } from "@/utils/photoMerge";
 import type { PhotosState } from "@/utils/galleryView";
 import { markUpNext } from "@/utils/upNext";
 import { nextProfile, profileGate, type ProfileRead } from "@/utils/profileLoad";
 import { nextAuthUser } from "@/utils/authUser";
-import { syncCheckpointPhoto } from "@/utils/supabaseSync";
 import { deviceStore, loadGuestProgress, saveGuestProgress, shouldSaveGuestProgress } from "@/utils/guestProgress";
 import { applyPendingStamps, keepUnsyncedPhotos, pendingPhotoIds } from "@/utils/offlineQueue";
 import {
@@ -45,6 +44,7 @@ import {
   queuedPhotoOwners,
   dropQueuedStamps,
   flushOfflineQueue,
+  flushWaitingPhotos,
   sentSoFar,
   subscribeOfflineQueue,
   currentStatus,
@@ -908,6 +908,9 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     try {
       // Best-effort: delete cloud metadata + storage object (if logged in)
       const existing = await photoStorage.getPhoto(photoId);
+      // From this phone first: if it was still waiting, or on its way, it must
+      // not go up any more, or be missed.
+      await photoStorage.deletePhoto(photoId);
       if (user) {
         dropQueuedPhoto(user.id, photoId);
         try {
@@ -924,7 +927,6 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         }
       }
 
-      await photoStorage.deletePhoto(photoId);
       await refreshPhotos();
     } catch (error) {
       console.error("Error deleting photo:", error);
@@ -955,13 +957,6 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         const known = new Set(before.filter((photo) => !notInCloudYet(photo)).map((photo) => photo.id));
         for (const photo of local) {
           if (!keep.has(photo.id) && known.has(photo.id)) await photoStorage.deletePhoto(photo.id);
-        }
-
-        // Uploaded photos whose cloud row failed: write the row again.
-        for (const photo of photosToRetry(merged)) {
-          if (await syncCheckpointPhoto(photo)) {
-            await photoStorage.updatePhoto(photo.id, { cloudSynced: true });
-          }
         }
       }
       await refreshPhotos();
@@ -1386,16 +1381,20 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // ---- Weak signal mode: send what's waiting whenever the signal may be back.
   const [offlineStatus, setOfflineStatus] = useState<OfflineStatus>({ label: "all-synced", pending: 0 });
 
+  const sendPhotos = useCallback(async (): Promise<void> => {
+    if (!user) return;
+    const { synced } = await flushWaitingPhotos(user.id);
+    if (synced > 0) await refreshPhotos(); // they have an address now
+  }, [user, refreshPhotos]);
+
+  /** Resolves how many stamps, drops and coins are still waiting. Photos go up beside them. */
   const flushOffline = useCallback(async (): Promise<number> => {
     if (!user) return 0;
+    void sendPhotos();
     const { synced, pending } = await flushOfflineQueue(user.id);
-    if (synced > 0) {
-      // Drops and coins may have landed; photos may have new Storage URLs.
-      await refetchProfile(user.id);
-      await refreshPhotos();
-    }
+    if (synced > 0) await refetchProfile(user.id); // drops and coins may have landed
     return pending;
-  }, [user, refreshPhotos, refetchProfile]);
+  }, [user, sendPhotos, refetchProfile]);
 
   /**
    * Save a new photo on this phone first, then send it. Resolves once it is
@@ -1416,7 +1415,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         attempts: 0,
       });
       const send = async () => {
-        await flushOffline();
+        await sendPhotos();
         const now = await photoStorage.getPhoto(photo.id);
         if (now?.cloudSynced) return stillSignedInAs(user.id) ? now.storageUrl : undefined;
         // It has to wait here, so ask the browser not to tidy it away when the phone runs low.
@@ -1425,7 +1424,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       };
       return { sent: send() };
     },
-    [user, upsertPhoto, flushOffline, stillSignedInAs]
+    [user, upsertPhoto, sendPhotos, stillSignedInAs]
   );
 
   useEffect(() => {

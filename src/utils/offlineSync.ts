@@ -10,6 +10,7 @@
 import { supabase, isSupabaseAvailable } from "./supabaseClient";
 import { getCurrentSession } from "./auth";
 import { currentScope, deleteCheckpointPhoto, scopeColumns, scopeConflict } from "./supabaseSync";
+import type { Photo } from "@/components/TimelineSection";
 import * as photoStorage from "./photoStorage";
 import { removeSentPhoto, sendPhoto } from "./photoUpload";
 import { storagePathFromValue } from "./signedPhoto";
@@ -111,7 +112,7 @@ export const opId = (kind: string, key: string): string => `${kind}:${key}:${Dat
 
 // ------------------------------------------------------------- status
 
-let flushing = false;
+let flushing = 0;
 let sentCount = 0;
 /** How many saved actions have reached the server since the page opened. */
 export const sentSoFar = (): number => sentCount;
@@ -132,7 +133,7 @@ export const currentStatus = (userId: string | null): OfflineStatus => {
   const queue = loadQueue(userId);
   const { refused, missing } = photoProblems(queue);
   return {
-    ...syncStatus(queue, { online, flushing, failed: failedCount }),
+    ...syncStatus(queue, { online, flushing: flushing > 0, failed: failedCount }),
     ...(refused ? { refusedPhotos: refused } : {}),
     ...(missing ? { missingPhotos: missing } : {}),
   };
@@ -170,6 +171,11 @@ const failure = (error: MaybeError, status?: number): ExecResult => {
 
 const NO_SCOPE: ExecResult = { ok: false, error: { message: "no scope (offline or signed out)" } };
 
+/** Sent since the page opened, for a phone with no room to note it on the photo itself. */
+const sentPhotos = new Set<string>();
+
+const isSignedIn = async (userId: string): Promise<boolean> => (await getCurrentSession())?.user.id === userId;
+
 const sendQueuedPhoto = async (userId: string, op: PhotoOp): Promise<ExecResult> => {
   if (!supabase) return NO_SCOPE;
   let photo = await photoStorage.readPhoto(op.photoId); // a phone that can't look right now throws: try later
@@ -185,7 +191,10 @@ const sendQueuedPhoto = async (userId: string, op: PhotoOp): Promise<ExecResult>
     path = sent.path;
     // `cloudSynced: false` until its row is in: without it a cloud reload takes
     // the photo for one that was deleted on the other phone, and drops it.
-    photo = await photoStorage.updatePhoto(photo.id, { storageUrl: path, cloudSynced: false, ownerId: userId });
+    const marked: Photo = { ...photo, storageUrl: path, cloudSynced: false, ownerId: userId };
+    photo = await photoStorage
+      .updatePhoto(photo.id, { storageUrl: path, cloudSynced: false, ownerId: userId })
+      .catch(() => marked); // no room to note it: carry on, the cloud is where it's going
     if (!photo) {
       await removeSentPhoto(path); // deleted here while it was going up
       return { ok: true };
@@ -210,14 +219,15 @@ const sendQueuedPhoto = async (userId: string, op: PhotoOp): Promise<ExecResult>
   );
   if (error) return failure(error, status);
 
-  if (!(await photoStorage.updatePhoto(photo.id, { cloudSynced: true }))) {
+  sentPhotos.add(photo.id);
+  if (!(await photoStorage.updatePhoto(photo.id, { cloudSynced: true }).catch(() => photo))) {
     await deleteCheckpointPhoto(photo.id);
     await removeSentPhoto(path);
     return { ok: true };
   }
 
   // Give the stamp the image, unless it already has one. Best effort.
-  await supabase.rpc("set_stamp_photo", { p_stamp_key: op.stampKey, p_image_url: path });
+  if (await isSignedIn(userId)) await supabase.rpc("set_stamp_photo", { p_stamp_key: op.stampKey, p_image_url: path });
 
   return { ok: true, imageUrl: path };
 };
@@ -230,10 +240,9 @@ const sendQueuedPhoto = async (userId: string, op: PhotoOp): Promise<ExecResult>
 const asOwner =
   <Op extends QueuedOp>(userId: string, send: (op: Op) => Promise<ExecResult>) =>
   async (op: Op): Promise<ExecResult> => {
-    const signedIn = async () => (await getCurrentSession())?.user.id === userId;
-    if (!(await signedIn())) return NO_SCOPE;
+    if (!(await isSignedIn(userId))) return NO_SCOPE;
     const result = await send(op);
-    return result.ok || (await signedIn()) ? result : NO_SCOPE;
+    return result.ok || (await isSignedIn(userId)) ? result : NO_SCOPE;
   };
 
 const executorsFor = (userId: string): Executors => ({
@@ -327,24 +336,31 @@ export const claimDropOrQueue = async (userId: string, source: string): Promise<
 // ---------------------------------------------------------------- flush
 
 /**
- * Send what's waiting. One flush at a time: a call made while one is running
- * waits for it, then sends whatever is still due. Resolves how many ops went
- * through and how many are still waiting.
+ * Photos are sent apart from everything else: one that is stuck going up on a
+ * weak signal must not hold back the small things (stamps, drops, coins).
  */
-const stillWaiting = (queue: QueueState): number => syncStatus(queue, { online: true, flushing: false, failed: 0 }).pending;
+type Lane = "photos" | "rest";
+const laneOf = (op: QueuedOp): Lane => (op.kind === "photo" ? "photos" : "rest");
 
-let inFlight: Promise<{ synced: number; pending: number }> | null = null;
+const stillWaiting = (queue: QueueState, lane: Lane): number =>
+  queue.ops.filter((op) => laneOf(op) === lane && !(op.kind === "photo" && op.problem)).length;
 
-export const flushOfflineQueue = async (userId: string): Promise<{ synced: number; pending: number }> => {
-  while (inFlight) await inFlight.catch(() => undefined);
+const inFlight = new Map<string, Promise<FlushOutcome>>();
+type FlushOutcome = { synced: number; pending: number };
 
-  const run = async () => {
-    const waiting = await photoStorage.waitingPhotos(userId);
-    const saved = loadQueue(userId); // after the wait, so nothing queued meanwhile is written over
-    const sent = queueWaitingPhotos(saved, waiting);
+const flushLane = async (userId: string, lane: Lane): Promise<FlushOutcome> => {
+  const key = `${lane}:${userId}`;
+  while (inFlight.has(key)) await inFlight.get(key)!.catch(() => undefined);
+
+  const run = async (): Promise<FlushOutcome> => {
+    // Read before the queue, so nothing queued during the wait is written over.
+    const waiting = lane === "photos" ? (await photoStorage.waitingPhotos(userId)).filter((photo) => !sentPhotos.has(photo.id)) : [];
+    const saved = loadQueue(userId);
+    const queue = queueWaitingPhotos(saved, waiting);
+    const sent: QueueState = { ops: queue.ops.filter((op) => laneOf(op) === lane) };
     if (sent.ops.length === 0) return { synced: 0, pending: 0 };
-    if (sent !== saved) saveQueue(userId, sent);
-    flushing = true;
+    if (queue !== saved) saveQueue(userId, queue);
+    flushing++;
     window.dispatchEvent(new Event(CHANGED_EVENT));
     try {
       const result = await flushQueue(sent, executorsFor(userId), Date.now());
@@ -354,21 +370,32 @@ export const flushOfflineQueue = async (userId: string): Promise<{ synced: numbe
       }
       sentCount += result.synced;
       const next = reconcileAfterFlush(sent, result.queue, loadQueue(userId));
-      flushing = false;
+      flushing--;
       saveQueue(userId, next);
-      return { synced: result.synced, pending: stillWaiting(next) };
+      return { synced: result.synced, pending: stillWaiting(next, lane) };
     } catch (error) {
       console.error("Weak signal mode: flush failed:", error);
-      flushing = false;
+      flushing--;
       window.dispatchEvent(new Event(CHANGED_EVENT));
-      return { synced: 0, pending: stillWaiting(loadQueue(userId)) };
+      return { synced: 0, pending: stillWaiting(loadQueue(userId), lane) };
     }
   };
 
-  inFlight = run();
+  const running = run();
+  inFlight.set(key, running);
   try {
-    return await inFlight;
+    return await running;
   } finally {
-    inFlight = null;
+    inFlight.delete(key);
   }
 };
+
+/**
+ * Send the stamps, drops and coins that are waiting. One flush at a time: a
+ * call made while one is running waits for it, then sends whatever is still
+ * due. Resolves how many went through and how many are still waiting.
+ */
+export const flushOfflineQueue = (userId: string): Promise<FlushOutcome> => flushLane(userId, "rest");
+
+/** The same for photos. This can take minutes on a weak signal. */
+export const flushWaitingPhotos = (userId: string): Promise<FlushOutcome> => flushLane(userId, "photos");

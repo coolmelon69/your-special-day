@@ -83,8 +83,18 @@ const inStore = async <T = void>(
   });
 };
 
+/**
+ * Whose photo it is. An older version of the site saved none: then it is known
+ * from its folder in the cloud, once the picture is up.
+ */
+const ownerOf = (photo: Photo): string | undefined =>
+  photo.ownerId ?? (photo.cloudSynced === false ? photo.storageUrl?.match(/^([0-9a-z-]+)\//i)?.[1] : undefined);
+
 /** Photos with no owner were saved signed out, or by an older version of the site. */
-const visibleTo = (viewerId: string | null) => (photo: Photo) => !photo.ownerId || photo.ownerId === viewerId;
+const visibleTo = (viewerId: string | null) => (photo: Photo) => {
+  const owner = ownerOf(photo);
+  return !owner || owner === viewerId;
+};
 
 const newestFirst = (photos: Photo[]) => photos.sort((a, b) => b.timestamp - a.timestamp);
 
@@ -150,14 +160,14 @@ export const deletePhoto = async (photoId: string): Promise<void> => {
 
 /** What `ownerId` still has to send from this phone. */
 export const waitingPhotos = async (ownerId: string): Promise<Photo[]> =>
-  (await getAllPhotos(ownerId)).filter((photo) => photo.ownerId === ownerId && notInCloudYet(photo));
+  (await getAllPhotos(ownerId)).filter((photo) => ownerOf(photo) === ownerId && notInCloudYet(photo));
 
 /** What everyone but `ownerId` still has to send from this phone. */
 export const othersWaitingPhotos = (ownerId: string | null): Promise<Photo[]> =>
   inStore<Photo[]>("readonly", (store, done) => {
     const request = store.getAll();
     request.onsuccess = () =>
-      done((request.result as Photo[]).filter((photo) => photo.ownerId && photo.ownerId !== ownerId && notInCloudYet(photo)));
+      done((request.result as Photo[]).filter((photo) => ownerOf(photo) && ownerOf(photo) !== ownerId && notInCloudYet(photo)));
   });
 
 const deleteWhere = (gone: (photo: Photo) => boolean, change?: (photo: Photo) => Photo): Promise<void> =>
@@ -185,5 +195,8 @@ export const clearPhotosOf = (viewerId: string | null): Promise<void> => deleteW
 export const forgetOthersPhotos = (nextId: string | null, queuedFor: Map<string, string>): Promise<void> =>
   deleteWhere(
     (photo) => !photo.ownerId || (photo.ownerId !== nextId && !notInCloudYet(photo)),
-    (photo) => (!photo.ownerId && queuedFor.has(photo.id) ? { ...photo, ownerId: queuedFor.get(photo.id) } : photo),
+    (photo) => {
+      const ownerId = ownerOf(photo) ?? queuedFor.get(photo.id);
+      return photo.ownerId || !ownerId ? photo : { ...photo, ownerId };
+    },
   );

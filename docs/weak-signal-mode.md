@@ -116,6 +116,8 @@ stale phone can never push "not collected" for a stamp it didn't touch.
   owner. The photo store is what counts: each flush puts back any waiting photo
   the queue is missing. A photo the server refuses stays and the pill says so,
   and one whose picture is gone is reported instead of counted as sent.
+  Photos are sent apart from stamps, drops and coins, so a photo stuck going up
+  holds nothing else back.
 - Not done: the manual phone checks below (no browser here), and coins in the
   reveal still read 0 while they wait (the pill shows them as waiting).
 - Known limit: "reset after collect wins" compares the server's time with the
