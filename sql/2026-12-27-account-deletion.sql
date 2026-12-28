@@ -1,6 +1,7 @@
 -- Account deletion, the database half. Run in the Supabase SQL editor. Safe to
 -- run again. Run sql/diary-postcards/2026-12-27-diary-postcards.sql and
--- sql/per-couple-shop/2026-12-27-per-couple-shop.sql before it.
+-- sql/per-couple-shop/2026-12-27-per-couple-shop.sql and
+-- sql/per-couple-coins/2026-12-28-per-couple-coins.sql before it.
 -- Tests: bash sql/2026-12-27-account-deletion.run-local.sh
 --
 -- delete_account_data(person, rule) removes one person in a single
@@ -171,6 +172,9 @@ begin
         delete from shop_settings where owner_id = v_partner;
         update item_shop set owner_id = v_partner where owner_id = p_user;
         update shop_settings set owner_id = v_partner where owner_id = p_user;
+        -- The coin amounts are filed the same way and go with it.
+        delete from coin_rewards where owner_id = v_partner;
+        update coin_rewards set owner_id = v_partner where owner_id = p_user;
       end if;
 
       -- Only one plan may be live. The pair's live plan is the one in use.

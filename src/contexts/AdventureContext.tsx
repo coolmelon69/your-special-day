@@ -1306,6 +1306,11 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
    * the payouts itself and pays the new ones either way.
    */
   const rewardsRef = useRef<Promise<Record<string, number> | null> | null>(null);
+  // Each couple has its own amounts, so signing in as someone else or linking a
+  // partner reads them again.
+  useEffect(() => {
+    rewardsRef.current = null;
+  }, [user?.id, couple?.id]);
   const dropTuning = useCallback(async () => {
     rewardsRef.current ??= loadCoinRewards();
     const amounts = await rewardsRef.current;
