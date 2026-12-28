@@ -1,6 +1,6 @@
 -- Someone with no partner can set up their whole date, and it survives linking.
 --
--- NOT RUN YET. Order: this file first, then the site. The site from before
+-- LIVE Dec 28 2026 (migration plan_before_linking), before the site. The site from before
 -- keeps working: no answer, name or argument changes.
 --
 -- Before: a person with no couple couldn't start over their own stamps or
