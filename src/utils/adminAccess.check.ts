@@ -25,7 +25,7 @@ const login = strip("src/pages/AdminLoginPage.tsx");
 const nav = strip("src/components/NavigationBar.tsx");
 const context = strip("src/contexts/AdventureContext.tsx");
 const link = strip("src/components/LinkPartner.tsx");
-const invite = strip("src/components/admin/PartnerLink.tsx");
+const invite = strip("src/components/admin/PartnerLink.tsx").replace(/\s+/g, " ");
 
 const known = { checked: true, failed: false, userId: null, coupleOwnerId: null };
 const gate = async (i: Partial<Account & { session: boolean }>) => (await load()).adminGate({ session: true, ...known, ...i });
