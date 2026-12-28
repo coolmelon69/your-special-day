@@ -1,7 +1,7 @@
 -- Stamps and spent coupons are changed by the server, not written by the
 -- browser. Step 2 of 2.
 --
--- NOT RUN YET. Only after step 1 is in and the site that uses it is live: from
+-- LIVE since Dec 28 2026 (migration close_direct_stamp_writes). Only after step 1 is in and the site that uses it is live: from
 -- here on, a page left open from before can't save a stamp until it is reloaded.
 --
 -- Everyone still reads their own stamps and coupons, and their couple's.

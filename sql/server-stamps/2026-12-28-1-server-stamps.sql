@@ -1,7 +1,7 @@
 -- Stamps and spent coupons are changed by the server, not written by the
 -- browser. Step 1 of 2.
 --
--- NOT RUN YET. Order: this file, then the site, then step 2
+-- LIVE since Dec 28 2026 (migration server_stamps). Order: this file, then the site, then step 2
 -- (2026-12-28-2-close-direct-writes.sql). The site from before keeps working
 -- until step 2.
 --
