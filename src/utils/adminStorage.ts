@@ -534,7 +534,7 @@ export const readAdminSettings = async (): Promise<{ settings: AdminSettings; ok
     return { settings: mergedSettings, ok, couponsOk };
   } catch (error) {
     console.error("Error getting admin settings:", error);
-    return { settings: DEFAULT_SETTINGS, ok: false };
+    return { settings: DEFAULT_SETTINGS, ok: false, couponsOk: false };
   }
 };
 

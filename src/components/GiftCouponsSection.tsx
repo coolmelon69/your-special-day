@@ -170,6 +170,8 @@ const AchievementSeal = ({
 
 const SEAL_TILTS = [-7, 4, -3];
 
+/** How long the page says "loading" before it says the coupons aren't coming. */
+const BOOK_PATIENCE_MS = 15000;
 const NOTHING_SPENT: AchievementDataType = { redeemedCouponIds: [], achievementsUnlocked: [], achievementTimestamps: {} };
 
 interface GiftCouponsSectionProps {
@@ -264,7 +266,11 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
   }, [user]);
 
   // What's spent comes from the database only, and the book waits for it: a
-  // spent coupon must never look like one still to spend.
+  // spent coupon must never look like one still to spend. Read again whenever
+  // the coupons are, since the partner may have spent one meanwhile.
+  const couponsFailed = couponsStatus === "failed";
+  const couponsInRef = useRef(false);
+  couponsInRef.current = couponsStatus === "ready";
   useEffect(() => {
     setSpentFailed(false);
     if (!user) {
@@ -272,32 +278,52 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
       setSpentFor(null);
       return;
     }
+    // A book that is about to open waits for the new answer.
+    if (!couponsInRef.current) setSpentFor(null);
+
     let cancelled = false;
-    readCouponAchievements()
-      .then((data) => {
+    const readSpent = async () => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
         if (cancelled) return;
-        showAchievements(data);
-        setSpentFor(user.id);
         try {
-          localStorage.setItem(ACHIEVEMENT_STORAGE_KEY, JSON.stringify(data));
-        } catch (err) {
-          console.error("Error saving to localStorage:", err);
+          const data = await readCouponAchievements();
+          if (cancelled) return;
+          showAchievements(data);
+          setSpentFor(user.id);
+          try {
+            localStorage.setItem(ACHIEVEMENT_STORAGE_KEY, JSON.stringify(data));
+          } catch (err) {
+            console.error("Error saving to localStorage:", err);
+          }
+          return;
+        } catch (error) {
+          console.error("Error loading achievement data:", error);
         }
-      })
-      .catch((error) => {
-        console.error("Error loading achievement data:", error);
-        if (!cancelled) setSpentFailed(true);
-      });
+      }
+      if (!cancelled) setSpentFailed(true);
+    };
+    void readSpent();
     return () => {
       cancelled = true;
     };
-  }, [user, spentTry, showAchievements]);
+  }, [user, spentTry, couponsFailed, showAchievements]);
 
-  const bookStatus: StopsStatus =
+  const readStatus: StopsStatus =
     !user ? "ready"
-    : couponsStatus === "failed" || (spentFailed && spentFor !== user.id) ? "failed"
+    : couponsFailed || (spentFailed && spentFor !== user.id) ? "failed"
     : couponsStatus === "ready" && spentFor === user.id ? "ready"
     : "loading";
+
+  // A connection that never answers ends in the message too.
+  const [gaveUp, setGaveUp] = useState(false);
+  useEffect(() => {
+    setGaveUp(false);
+    if (readStatus !== "loading") return;
+    const patience = setTimeout(() => setGaveUp(true), BOOK_PATIENCE_MS);
+    return () => clearTimeout(patience);
+  }, [readStatus, spentTry]);
+  const bookStatus = readStatus === "loading" && gaveUp ? "failed" : readStatus;
 
   const retryBook = useCallback(() => {
     void refreshCoupons();
@@ -306,7 +332,7 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
 
   // Try by itself once the signal is back.
   useEffect(() => {
-    if (bookStatus !== "failed") return;
+    if (bookStatus === "ready") return;
     window.addEventListener("online", retryBook);
     return () => window.removeEventListener("online", retryBook);
   }, [bookStatus, retryBook]);
