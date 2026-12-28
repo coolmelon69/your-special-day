@@ -21,29 +21,55 @@ export type SiteGateView = "loading" | "lockscreen" | "site";
  * The gate's one decision. `siteLockEnabled` is the admin toggle as loaded
  * from Supabase, or `null` while that load is still in flight.
  * `passwordLocked` is true on a private page this session hasn't unlocked.
+ * `lockExempt` skips the lock for the public landing page and the launch host.
  */
 export const siteGateView = (
   siteLockEnabled: boolean | null,
-  passwordLocked: boolean
+  passwordLocked: boolean,
+  lockExempt = false
 ): SiteGateView => {
   // Unlocked session or public page: nothing to wait for.
-  if (!passwordLocked) return "site";
+  if (!passwordLocked || lockExempt) return "site";
   // Toggle still loading: show neither the password screen (it would flash
   // and vanish when the lock is off) nor the site (the lock might be on).
   if (siteLockEnabled === null) return "loading";
   return siteLockEnabled ? "lockscreen" : "site";
 };
 
+export const LAUNCH_HOSTNAME = "launch-special-day.vercel.app";
+
+export const isLaunchHostname = (hostname: string): boolean =>
+  hostname === LAUNCH_HOSTNAME;
+
+const normalizePath = (pathname: string): string => pathname.replace(/\/$/, "") || "/";
+
+/**
+ * Public marketing surface: `/launch` on every host, and `/` on the launch
+ * hostname. Other hosts keep serving the couple app at `/`.
+ */
+export const isLandingRequest = (pathname: string, hostname = ""): boolean => {
+  const path = normalizePath(pathname);
+  return path === "/launch" || (isLaunchHostname(hostname) && path === "/");
+};
+
 /**
  * Pages anyone can open whatever the site lock says, signed in or not: the
- * privacy policy, deleting your own account, and the site lock's own switch,
- * which shows a sign-in to anyone but a site owner. Exact matches only, so
- * nothing private sits under them by accident.
+ * privacy policy, deleting your own account, the site lock's own switch,
+ * which shows a sign-in to anyone but a site owner, and the public launch
+ * landing page. Exact matches only, so nothing private sits under them by
+ * accident.
  */
-const ALWAYS_OPEN_PATHS = ["/privacy", "/delete-account", "/site-lock"];
+const ALWAYS_OPEN_PATHS = ["/privacy", "/delete-account", "/site-lock", "/launch"];
 
-export const isAlwaysOpenPath = (pathname: string): boolean =>
-  ALWAYS_OPEN_PATHS.includes(pathname.replace(/\/$/, ""));
+export const isAlwaysOpenPath = (pathname: string, hostname = ""): boolean =>
+  ALWAYS_OPEN_PATHS.includes(pathname.replace(/\/$/, "")) || isLandingRequest(pathname, hostname);
+
+/**
+ * Admin site lock never blocks the public landing page, and never blocks any
+ * request on the dedicated launch hostname.
+ */
+export const isSiteLockExempt = (pathname: string, hostname = ""): boolean =>
+  isLaunchHostname(hostname) || isLandingRequest(pathname, hostname);
 
 /**
  * The auth app_metadata role that marks a site owner, the only accounts

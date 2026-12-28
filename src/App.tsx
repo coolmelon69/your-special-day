@@ -34,8 +34,9 @@ import PrintGiftsPage from "./pages/PrintGiftsPage";
 import PrivacyPage from "./pages/PrivacyPage";
 import DeleteAccountPage from "./pages/DeleteAccountPage";
 import SiteLockPage from "./pages/SiteLockPage";
+import LandingPage from "./pages/LandingPage";
 import { isSiteUnlocked } from "@/utils/adminAuth";
-import { isAlwaysOpenPath, siteGateView } from "@/utils/siteAccess";
+import { isAlwaysOpenPath, isLandingRequest, isSiteLockExempt, siteGateView } from "@/utils/siteAccess";
 import { useDayReminders } from "@/hooks/useDayReminders";
 
 // Day-of reminders run app-wide while the site is open (see useDayReminders).
@@ -114,7 +115,12 @@ const SiteContent = ({
 }) => {
   const { siteLockSetting } = useAdventure();
   const location = useLocation();
-  const view = siteGateView(siteLockSetting, passwordLocked);
+  const hostname = window.location.hostname;
+  const view = siteGateView(
+    siteLockSetting,
+    passwordLocked,
+    isSiteLockExempt(location.pathname, hostname)
+  );
 
   // The nav sits outside the page's boundary, so one page crashing leaves the
   // nav on screen and she can still get to every other page. The boundary
@@ -173,7 +179,15 @@ const SiteGate = () => {
 // The lock's page must not be swapped for the password screen it turns on.
 const SiteOrOpenPage = () => {
   const { pathname } = useLocation();
-  if (!isAlwaysOpenPath(pathname)) return <SiteGate />;
+  const hostname = window.location.hostname;
+  if (isLandingRequest(pathname, hostname)) {
+    return (
+      <ErrorBoundary resetKeys={[pathname]}>
+        <LandingPage />
+      </ErrorBoundary>
+    );
+  }
+  if (!isAlwaysOpenPath(pathname, hostname)) return <SiteGate />;
   return (
     <ErrorBoundary resetKeys={[pathname]}>
       <Routes>

@@ -52,6 +52,32 @@ assert.equal(isAlwaysOpenPath("/site-lock"), true);
 assert.equal(isAlwaysOpenPath("/site-lock/"), true);
 for (const p of ["/site-lock/x", "/site-lockx", "/admin", "/admin/login"]) assert.equal(isAlwaysOpenPath(p), false, p);
 
+import { isLandingRequest, isLaunchHostname, isSiteLockExempt, LAUNCH_HOSTNAME } from "./siteAccess.ts";
+assert.equal(LAUNCH_HOSTNAME, "launch-special-day.vercel.app");
+assert.equal(isLaunchHostname("launch-special-day.vercel.app"), true);
+assert.equal(isLaunchHostname("www.adamdanial.xyz"), false);
+assert.equal(isLaunchHostname("special-day-alpha.vercel.app"), false);
+assert.equal(isLaunchHostname("localhost"), false);
+assert.equal(isAlwaysOpenPath("/launch"), true);
+assert.equal(isAlwaysOpenPath("/launch/"), true);
+assert.equal(isAlwaysOpenPath("/"), false);
+assert.equal(isAlwaysOpenPath("/", "www.adamdanial.xyz"), false);
+assert.equal(isAlwaysOpenPath("/", "special-day-alpha.vercel.app"), false);
+assert.equal(isAlwaysOpenPath("/", "localhost"), false);
+assert.equal(isAlwaysOpenPath("/", "launch-special-day.vercel.app"), true);
+assert.equal(isLandingRequest("/launch", "localhost"), true);
+assert.equal(isLandingRequest("/", "localhost"), false);
+assert.equal(isLandingRequest("/", "launch-special-day.vercel.app"), true);
+assert.equal(isLandingRequest("/stamps", "launch-special-day.vercel.app"), false);
+assert.equal(isSiteLockExempt("/launch", "localhost"), true);
+assert.equal(isSiteLockExempt("/", "launch-special-day.vercel.app"), true);
+assert.equal(isSiteLockExempt("/stamps", "launch-special-day.vercel.app"), true);
+assert.equal(isSiteLockExempt("/", "www.adamdanial.xyz"), false);
+assert.equal(isSiteLockExempt("/stamps", "localhost"), false);
+for (const p of ["/launch/x", "/launchpad", "/Launch"]) assert.equal(isAlwaysOpenPath(p), false, p);
+
+console.log("siteAccess.check.ts: launch landing assertions passed");
+
 // canEditSiteWide: a brand-new account that just made a partner invite is a
 // "pair owner" in the database, but that must not make it a site owner.
 assert.equal(canEditSiteWide({ isPairOwner: true, appMetadata: {} }), false);
