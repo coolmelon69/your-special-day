@@ -3,6 +3,7 @@ import { Sparkles } from "lucide-react";
 import PokeCoin from "@/components/PokeCoin";
 import CountUp from "react-countup";
 import type { ItemDetails, Rarity } from "@/utils/pokeItems";
+import { useDialogLayer } from "@/hooks/useDialogLayer";
 
 interface PokeStopRevealModalProps {
   isOpen: boolean;
@@ -49,6 +50,11 @@ const PokeStopRevealModal = ({
   const reduceMotion = useReducedMotion();
   const isCoinsOnly = variant === "coins";
   const isRare = rarity === "rare";
+  // Continue is the only way out, so Escape is Continue.
+  const canContinue = isCoinsOnly || !!item || !!note;
+  const panelRef = useDialogLayer(isOpen, () => {
+    if (canContinue) onContinue();
+  });
 
   return (
   <AnimatePresence>
@@ -76,7 +82,12 @@ const PokeStopRevealModal = ({
           }
         />
         <motion.div
-          className="relative w-full max-w-sm bg-white rounded-2xl border-4 border-[hsl(210_90%_55%)] p-6 text-center"
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reveal-title"
+          tabIndex={-1}
+          className="relative w-full max-w-sm outline-none bg-white rounded-2xl border-4 border-[hsl(210_90%_55%)] p-6 text-center"
           initial={{ scale: 0.8, y: 20 }}
           animate={{ scale: 1, y: 0 }}
           exit={{ scale: 0.8, y: 20 }}
@@ -90,6 +101,7 @@ const PokeStopRevealModal = ({
           </motion.div>
 
           <motion.p
+            id="reveal-title"
             className="mt-3 text-lg font-bold text-[hsl(210_90%_40%)]"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}

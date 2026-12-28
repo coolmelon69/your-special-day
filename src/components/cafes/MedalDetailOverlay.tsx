@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import useEmblaCarousel from "embla-carousel-react";
@@ -21,6 +21,7 @@ import type { AchievementTierProgress } from "@/utils/cafeAchievements";
 import Medal3D from "@/components/cafes/Medal3D";
 import { TIER_LABEL } from "@/components/cafes/PinBadge";
 import { cn } from "@/lib/utils";
+import { useDialogLayer } from "@/hooks/useDialogLayer";
 
 const ICONS: Record<string, LucideIcon> = {
   Compass,
@@ -56,7 +57,8 @@ const MedalDetailOverlay = ({ achievements, openIndex, onClose }: MedalDetailOve
       !(event.target as HTMLElement | null)?.closest?.("[data-medal]"),
   });
   const [current, setCurrent] = useState(openIndex ?? 0);
-  const dialogRef = useRef<HTMLDivElement>(null);
+  // Escape, focus, and the page behind held still so a swipe moves medals, not the grid.
+  const dialogRef = useDialogLayer(isOpen, onClose);
 
   useEffect(() => {
     if (!embla) return;
@@ -76,31 +78,16 @@ const MedalDetailOverlay = ({ achievements, openIndex, onClose }: MedalDetailOve
     setCurrent(openIndex);
   }, [openIndex, embla]);
 
-  // Keyboard: arrows walk the collection, Escape leaves it.
+  // Keyboard: arrows walk the collection.
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
       if (event.key === "ArrowLeft") embla?.scrollPrev();
       if (event.key === "ArrowRight") embla?.scrollNext();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, embla, onClose]);
-
-  // Lock the page behind the overlay so a swipe moves medals, not the grid.
-  useEffect(() => {
-    if (!isOpen) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (isOpen) dialogRef.current?.focus();
-  }, [isOpen]);
+  }, [isOpen, embla]);
 
   const scrollPrev = useCallback(() => embla?.scrollPrev(), [embla]);
   const scrollNext = useCallback(() => embla?.scrollNext(), [embla]);

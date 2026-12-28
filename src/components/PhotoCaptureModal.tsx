@@ -5,6 +5,7 @@ import { Camera, Upload, X, AlertCircle } from "lucide-react";
 import { compressImage } from "@/utils/photoProcessing";
 import { openCamera, requestBackCamera, type CameraHandle } from "@/utils/cameraSession";
 import { isVideoFrameReady, isBlankCapture } from "@/utils/cameraCapture";
+import { useDialogLayer } from "@/hooks/useDialogLayer";
 
 interface PhotoCaptureModalProps {
   isOpen: boolean;
@@ -27,6 +28,8 @@ const PhotoCaptureModal = ({
   const [isCapturing, setIsCapturing] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const panelRef = useDialogLayer(isOpen, onClose);
 
   const cameraRef = useRef<CameraHandle | null>(null);
   const liveStreamRef = useRef<MediaStream | null>(null);
@@ -156,7 +159,12 @@ const PhotoCaptureModal = ({
 
         {/* Modal */}
         <motion.div
-          className="relative w-full max-w-md"
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="photo-capture-title"
+          tabIndex={-1}
+          className="relative w-full max-w-md outline-none"
           initial={{ scale: 0.8, y: 20 }}
           animate={{ scale: 1, y: 0 }}
           exit={{ scale: 0.8, y: 20 }}
@@ -168,6 +176,7 @@ const PhotoCaptureModal = ({
               {/* Close button */}
               <button
                 onClick={onClose}
+                aria-label="Close"
                 className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center bg-muted/20 border border-border hover:bg-muted/50 rounded-full transition-colors"
               >
                 <X className="w-4 h-4 text-foreground/70 hover:text-foreground" />
@@ -175,6 +184,7 @@ const PhotoCaptureModal = ({
 
               {/* Title */}
               <h3
+                id="photo-capture-title"
                 className="font-serif text-xl md:text-2xl text-primary font-semibold mb-4 text-center"
                 style={{
                   letterSpacing: "0.02em",

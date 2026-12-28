@@ -31,6 +31,7 @@ import PokeStopMarker from "@/components/PokeStopMarker";
 import { activeCheckpointKey } from "@/utils/activePlan";
 import { toast } from "sonner";
 import DayRemindersSwitch from "@/components/DayRemindersSwitch";
+import { useDialogLayer } from "@/hooks/useDialogLayer";
 
 const StampsPage = () => {
   const location = useLocation();
@@ -56,6 +57,12 @@ const StampsPage = () => {
     note: string | null;
     coins: number;
   } | null>(null);
+
+  const closeStamp = () => {
+    setSelectedEvent(null);
+    setLocationError(null);
+  };
+  const stampPanelRef = useDialogLayer(selectedEvent !== null, closeStamp);
 
   // Reload stamps data from Supabase when navigating to this page
   // This ensures fresh data every time the user visits the Stamps page
@@ -471,15 +478,25 @@ const StampsPage = () => {
               {/* Backdrop */}
               <div 
                 className="fixed inset-0 bg-[hsl(0_0%_0%)] bg-opacity-70"
-                onClick={() => {
-                  setSelectedEvent(null);
-                  setLocationError(null);
-                }}
+                onClick={closeStamp}
               />
               
               {/* Modal */}
               <motion.div
-                className="relative my-auto w-full max-w-md"
+                ref={stampPanelRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label={
+                  // The same name as the heading inside, so a secret stop stays one.
+                  selectedEvent.is_secret &&
+                  !itineraryState.some(
+                    (stop) => stop.isPast && stop.time === selectedEvent.time && stop.title === selectedEvent.title,
+                  )
+                    ? "Mystery Stop"
+                    : selectedEvent.title
+                }
+                tabIndex={-1}
+                className="relative my-auto w-full max-w-md outline-none"
                 initial={{ scale: 0.8, y: 20 }}
                 animate={{ scale: 1, y: 0 }}
                 exit={{ scale: 0.8, y: 20 }}
@@ -488,10 +505,7 @@ const StampsPage = () => {
                 <div className="relative bg-card border border-border rounded-2xl p-6 md:p-7 shadow-romantic">
                   {/* Close button */}
                   <button
-                    onClick={() => {
-                      setSelectedEvent(null);
-                      setLocationError(null);
-                    }}
+                    onClick={closeStamp}
                     aria-label="Close"
                     className="absolute top-3 right-3 w-11 h-11 flex items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground hover:border-foreground transition-colors"
                   >

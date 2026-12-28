@@ -18,6 +18,7 @@
  */
 
 import { stopBaseKey, type KeyedStop } from "./stopKey.ts";
+import { byTimeOfDay } from "./stopTime.ts";
 
 export const LEGACY_PLAN_ID = "original";
 export const LEGACY_PLAN_NAME = "Original plan";
@@ -275,14 +276,16 @@ export const buildJourney = <S extends JourneyStop>(input: {
     return journey;
   }
 
-  // No order yet: defaults first, then custom, de-duplicated by time-title.
+  // No order yet: by time of day. Defaults first, then custom, de-duplicated
+  // by time-title, is the order that settles ties. `my_drop_stops` in the
+  // database does the same (sql/stop-order/).
   const byKey = new Map<string, S | JourneyStop>();
   for (const s of base) byKey.set(stopBaseKey(s), s);
   for (const s of converted) {
     const key = stopBaseKey(s);
     if (!byKey.has(key)) byKey.set(key, s);
   }
-  return Array.from(byKey.values());
+  return byTimeOfDay(Array.from(byKey.values()), (s) => s.time);
 };
 
 /** Today's single journey (admin settings), as the legacy plan. */

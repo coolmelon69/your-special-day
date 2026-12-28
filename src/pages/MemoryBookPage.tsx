@@ -17,6 +17,7 @@ import { Eyebrow, KineticHeading, EditorialFigure } from "@/components/editorial
 import DevelopFilmPanel from "@/components/DevelopFilmPanel";
 import { mosaicLayout, stepPhotoIndex, type MosaicVariant } from "@/utils/memoryBookMosaic";
 import { cn } from "@/lib/utils";
+import { useDialogLayer } from "@/hooks/useDialogLayer";
 
 const ACHIEVEMENT_STORAGE_KEY = "coupon-achievements";
 
@@ -197,6 +198,7 @@ const MemoryBookPage = () => {
   const handleCloseModal = () => {
     setSelectedPhoto(null);
   };
+  const photoPanelRef = useDialogLayer(selectedPhoto !== null, handleCloseModal);
 
   // Previous / next inside the open stop, so photos behind a "+N" tile are reachable.
   const stepSelectedPhoto = (delta: number) => {
@@ -217,7 +219,6 @@ const MemoryBookPage = () => {
   useEffect(() => {
     if (!selectedPhoto) return;
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSelectedPhoto(null);
       if (e.key === "ArrowLeft") stepSelectedPhoto(-1);
       if (e.key === "ArrowRight") stepSelectedPhoto(1);
     };
@@ -501,7 +502,12 @@ const MemoryBookPage = () => {
               onClick={handleCloseModal}
             >
               <motion.div
-                className="relative bg-card border border-border rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-auto shadow-glow"
+                ref={photoPanelRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label={`Photo from ${selectedPhoto.page.checkpoint.title}`}
+                tabIndex={-1}
+                className="relative bg-card border border-border rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-auto overscroll-contain shadow-glow outline-none"
                 initial={{ scale: 0.9, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.9, opacity: 0 }}
@@ -536,6 +542,7 @@ const MemoryBookPage = () => {
                     </motion.button>
                     <motion.button
                       onClick={handleCloseModal}
+                      aria-label="Close photo"
                       className="p-2 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-all"
                       whileHover={{ scale: 1.05 }}
                       whileTap={{ scale: 0.95 }}

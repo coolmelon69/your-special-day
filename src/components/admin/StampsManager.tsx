@@ -31,6 +31,7 @@ import { withStampXp } from "@/utils/coupleSettings";
 import { stampKeyOf } from "@/utils/trainerCard";
 import { LEGACY_PLAN_ID, planProgressKey, setPlanStops, type DatePlan } from "@/utils/datePlans";
 import { duplicateStampDraft, insertAfter, carryStampXp } from "@/utils/duplicateAdminItems";
+import { byTimeOfDay } from "@/utils/stopTime";
 
 const AVAILABLE_SPRITES = Object.keys(sprites);
 
@@ -305,11 +306,17 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
     }
   };
 
-  const orderedItems = buildOrderedStampList(initialItinerary, stamps, stampOrder);
   const isItemHidden = (item: StampListItem) =>
     item.type === "default"
       ? disabledDefaultStamps.includes(item.stamp.title)
       : Boolean(item.stamp.hidden) || excludedStops.includes(`custom:${item.stamp.id}`);
+
+  // With no order saved, the site shows the stops by time, so list them that way.
+  const listedItems = buildOrderedStampList(initialItinerary, stamps, stampOrder);
+  const orderedItems =
+    stampOrder.length > 0
+      ? listedItems
+      : byTimeOfDay(listedItems, (item) => item.stamp.time, (item) => !isItemHidden(item));
 
   const storedXp = (stamp: StampListItem["stamp"]) => String(trainerConfig.stampXp?.[stampKeyOf(stamp)] ?? "");
 

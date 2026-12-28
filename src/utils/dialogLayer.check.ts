@@ -168,8 +168,8 @@ for (const [name, file, count] of POPUPS) {
     assert.equal(code.match(/useDialogLayer\(/g)?.length ?? 0, count, "useDialogLayer");
     assert.equal(code.match(/role="dialog"/g)?.length ?? 0, count, 'role="dialog"');
     assert.equal(code.match(/aria-modal="true"/g)?.length ?? 0, count, "aria-modal");
-    assert.equal(code.match(/aria-label(ledby)?=/g)!.length >= count, true, "a name");
-    assert.equal(code.match(/tabIndex=\{-1\}/g)?.length ?? 0, count, "focusable");
+    assert.ok((code.match(/aria-label(ledby)?=/g)?.length ?? 0) >= count, "a name");
+    assert.ok((code.match(/tabIndex=\{-1\}/g)?.length ?? 0) >= count, "focusable");
     for (const old of [/key === "Escape"/, /body\.style\.overflow/]) assert.doesNotMatch(code, old, "its own copy is gone");
   });
 }

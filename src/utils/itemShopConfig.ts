@@ -246,11 +246,11 @@ export const loadShopOpen = async (): Promise<boolean> => {
       .from("shop_settings")
       .select("open")
       .eq("id", "shop")
-      .single();
+      .maybeSingle(); // signed out there is no row, and .single() makes that a 406
 
     if (error) {
       if (error.code === NO_TABLE) console.warn(SETTINGS_HINT);
-      else if (error.code !== "PGRST116") console.error("Error loading shop settings:", error);
+      else console.error("Error loading shop settings:", error);
       return true;
     }
 

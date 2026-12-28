@@ -31,6 +31,7 @@ import { getSignedPhotoUrl, storagePathFromValue } from "@/utils/signedPhoto";
 import { supabase as supabaseClient } from "@/utils/supabaseClient";
 import { changedStops, markSynced, mergeRemoteProgress } from "@/utils/progressSync";
 import { mergeCloudPhotos, photosToRetry } from "@/utils/photoMerge";
+import type { PhotosState } from "@/utils/galleryView";
 import { nextProfile, profileGate, type ProfileRead } from "@/utils/profileLoad";
 import { nextAuthUser } from "@/utils/authUser";
 import { syncCheckpointPhoto } from "@/utils/supabaseSync";
@@ -119,7 +120,10 @@ interface AdventureContextType {
   coupons: Array<{ id: number | string; title: string; description: string; emoji: string; color: string; requiredStamps: number; category?: string; priceCoins?: number }>;
   refreshCoupons: () => Promise<void>;
   reloadStampsFromCloud: () => Promise<void>;
-  reloadPhotosFromCloud: () => Promise<void>;
+  /** Resolves false when the photos couldn't be read. */
+  reloadPhotosFromCloud: () => Promise<boolean>;
+  /** How this account's photos are coming along. "ready" when signed out. */
+  photosState: PhotosState;
   /** The date plan the journey is showing; null until the first load picks it. */
   livePlan: DatePlan | null;
   user: SupabaseUser | null;
@@ -196,6 +200,9 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   
   // Photos state
   const [photos, setPhotos] = useState<Photo[]>([]);
+
+  // Whose photos the cloud has answered for, and whether it could read them.
+  const [photosRead, setPhotosRead] = useState<{ userId: string; ok: boolean } | null>(null);
 
   // Which saved date plan is live. Set by resolveLiveJourney on every load.
   const [livePlan, setLivePlan] = useState<DatePlan | null>(null);
@@ -957,8 +964,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   }, [refreshPhotos, user]);
 
   // Load photos from Supabase and merge into IndexedDB (cross-device sync)
-  const reloadPhotosFromCloud = useCallback(async () => {
-    if (!user) return;
+  const reloadPhotosFromCloud = useCallback(async (): Promise<boolean> => {
+    if (!user) return false;
     try {
       const photosResult = await loadCheckpointPhotosResult();
       if (photosResult.ok) {
@@ -983,16 +990,37 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         }
       }
       await refreshPhotos();
+      return photosResult.ok;
     } catch (error) {
       console.error("Error reloading photos from cloud:", error);
+      return false;
     }
   }, [user, refreshPhotos]);
 
-  // Pull latest photos whenever a user logs in
+  // Pull latest photos whenever a user logs in. A failed read is tried again a
+  // few times: it used to leave the gallery empty until the page was reloaded.
   useEffect(() => {
-    if (!user) return;
-    reloadPhotosFromCloud();
+    if (!user) {
+      setPhotosRead(null);
+      return;
+    }
+    let cancelled = false;
+    const readPhotos = async () => {
+      let ok = false;
+      for (let attempt = 0; attempt < 3 && !ok && !cancelled; attempt++) {
+        if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+        if (!cancelled) ok = await reloadPhotosFromCloud();
+      }
+      if (!cancelled) setPhotosRead({ userId: user.id, ok });
+    };
+    void readPhotos();
+    return () => {
+      cancelled = true;
+    };
   }, [user, reloadPhotosFromCloud]);
+
+  const photosState: PhotosState =
+    !user ? "ready" : photosRead?.userId !== user.id ? "loading" : photosRead.ok ? "ready" : "failed";
 
   // Refresh coupons - memoized to prevent infinite loops
   // Only load custom coupons if user is authenticated
@@ -1507,6 +1535,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         reloadStampsFromCloud,
         livePlan,
         reloadPhotosFromCloud,
+        photosState,
         user,
         profile,
         couple,
