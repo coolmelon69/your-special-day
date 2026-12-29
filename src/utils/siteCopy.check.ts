@@ -348,7 +348,17 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/GiftCouponsSection.tsx",
       before: "Every stamp you press prints one more ticket into the book.",
-      after: "Every stamp you press adds one more ticket to the book.",
+      after: "More stamps open more coupons.",
+    },
+    {
+      file: "src/components/GiftCouponsSection.tsx",
+      before: "Every stamp you collect unlocks one.",
+      after: "A coupon opens once you have enough stamps, and the number is printed on it.",
+    },
+    {
+      file: "src/components/GiftClaimSlip.tsx",
+      before: "Camera won't read? Pull to type the code",
+      after: "Enter a code",
     },
     {
       file: "src/components/VoucherModal.tsx",

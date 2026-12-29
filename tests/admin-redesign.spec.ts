@@ -18,7 +18,7 @@ const sideways = (page: Page) => page.evaluate(() => document.documentElement.sc
 
 test("opens on a contents page that reaches every section", async ({ page }) => {
   await gotoMobile(page, "/admin");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Customise");
   for (const name of ["Date plans", "Coupons", "Gifts", "Shop", "Diary cards", "Wrapped", "Home page", "Partner and coins", "Trainer ranks"]) {
     await page.goto("/admin");
     await page.getByRole("main").getByRole("button", { name: new RegExp(`^${name}`) }).first().click();
@@ -27,7 +27,7 @@ test("opens on a contents page that reaches every section", async ({ page }) => 
   }
   // The site lock isn't the couple's, so it isn't here, not even by link.
   await page.goto("/admin#site");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Admin");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Customise");
   await expect(page.getByRole("switch", { name: /Site lock/ })).toHaveCount(0);
 });
 
