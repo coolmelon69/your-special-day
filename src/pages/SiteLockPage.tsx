@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { getCurrentUser, onAuthStateChange } from "@/utils/auth";
 import { isSiteOwner } from "@/utils/couples";
 import { supabase } from "@/utils/supabaseClient";
-import { loadGlobalAdminSettings, saveCrystalBall, saveSiteLock } from "@/utils/supabaseSync";
+import { loadGlobalAdminSettings, saveCrystalBall, saveSiteLock, saveWrappedCustomAudio, saveWrappedEnabled } from "@/utils/supabaseSync";
 
 const MIN_PASSWORD = 4;
 
@@ -39,12 +39,60 @@ const CrystalBallSwitch = ({ startsOn }: { startsOn: boolean }) => {
   );
 };
 
+const WrappedSwitches = ({ wrappedStartsOn, customStartsOn }: { wrappedStartsOn: boolean; customStartsOn: boolean }) => {
+  const [wrappedOn, setWrappedOn] = useState(wrappedStartsOn);
+  const [customOn, setCustomOn] = useState(customStartsOn);
+  const [switching, setSwitching] = useState<"wrapped" | "custom" | null>(null);
+
+  const flipWrapped = async (next: boolean) => {
+    setSwitching("wrapped");
+    setWrappedOn(next);
+    if (!(await saveWrappedEnabled(next))) {
+      setWrappedOn(!next);
+      toast.error("Couldn't change Wrapped. Please try again.");
+    }
+    setSwitching(null);
+  };
+
+  const flipCustom = async (next: boolean) => {
+    setSwitching("custom");
+    setCustomOn(next);
+    if (!(await saveWrappedCustomAudio(next))) {
+      setCustomOn(!next);
+      toast.error("Couldn't change custom songs. Please try again.");
+    }
+    setSwitching(null);
+  };
+
+  return (
+    <div className={cn(sheetCls, "mt-5")}>
+      <SettingRow title="Wrapped" note="The recap couples play at the end of the day. Turn it off to hide it from everyone." htmlFor="wrapped-on">
+        <BigSwitch id="wrapped-on" checked={wrappedOn} disabled={switching !== null} onCheckedChange={(next) => void flipWrapped(next)} />
+      </SettingRow>
+      <SettingRow
+        title="Your own song"
+        note={wrappedOn ? "Couples can upload a song for Wrapped. Turn it off to keep the built-in songs only." : "Turn Wrapped on first."}
+        htmlFor="wrapped-custom-audio"
+      >
+        <BigSwitch
+          id="wrapped-custom-audio"
+          checked={customOn}
+          disabled={!wrappedOn || switching !== null}
+          onCheckedChange={(next) => void flipCustom(next)}
+        />
+      </SettingRow>
+    </div>
+  );
+};
+
 /** The site owner's switches, and the lock's password. Rendered only for a site owner; the database refuses anyone else anyway. */
 const SiteSwitches = () => {
   const { ask } = useAdminTools();
   /** Null while loading, or when it couldn't be read: better no switch than a wrong one. */
   const [lockOn, setLockOn] = useState<boolean | null>(null);
   const [crystalBallOn, setCrystalBallOn] = useState(true);
+  const [wrappedOn, setWrappedOn] = useState(true);
+  const [customAudioOn, setCustomAudioOn] = useState(true);
   const [failed, setFailed] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [password, setPassword] = useState("");
@@ -57,6 +105,8 @@ const SiteSwitches = () => {
     loadGlobalAdminSettings().then((site) => {
       if (cancelled) return;
       setCrystalBallOn(site?.crystalBallEnabled ?? true);
+      setWrappedOn(site?.wrappedEnabled ?? true);
+      setCustomAudioOn(site?.wrappedCustomAudioEnabled ?? true);
       setLockOn(site?.siteLockEnabled ?? null);
       setFailed(!site);
     });
@@ -163,6 +213,7 @@ const SiteSwitches = () => {
         </form>
       </div>
       <CrystalBallSwitch startsOn={crystalBallOn} />
+      <WrappedSwitches wrappedStartsOn={wrappedOn} customStartsOn={customAudioOn} />
     </>
   );
 };

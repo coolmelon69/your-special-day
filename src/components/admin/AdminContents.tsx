@@ -12,6 +12,8 @@ import { useAdventure } from "@/contexts/AdventureContext";
 import { useShopOpen } from "@/hooks/useShopOpen";
 import { cn } from "@/lib/utils";
 import { adminGroups, countLine, type AdminSectionId } from "@/utils/adminSections";
+import { useWrappedSite } from "@/hooks/useWrappedSite";
+import { adminSectionsForWrapped } from "@/utils/wrappedSite";
 import { getAdminSettings, getAllCustomCoupons, loadHiddenDefaults } from "@/utils/adminStorage";
 import { loadCustomCouponsResult } from "@/utils/supabaseSync";
 import { isSiteOwner, loadCouple } from "@/utils/couples";
@@ -46,6 +48,7 @@ const loadLines = (add: (lines: Lines) => void) => {
 const AdminContents = ({ onOpen, onLogout }: { onOpen: (id: AdminSectionId) => void; onLogout: () => void }) => {
   const { itineraryState, stopsStatus, livePlan } = useAdventure();
   const shopOpen = useShopOpen();
+  const { wrappedOn } = useWrappedSite();
   const [plan, setPlan] = useState<DatePlan | null>(livePlan);
   const [lines, setLines] = useState<Lines>({});
   /** Site owners also get a way to the site lock, which isn't part of the couple's panel. */
@@ -114,7 +117,10 @@ const AdminContents = ({ onOpen, onLogout }: { onOpen: (id: AdminSectionId) => v
       </section>
 
       <div className="lg:columns-2 lg:gap-8">
-        {adminGroups().map((group) => (
+        {adminGroups()
+          .map((group) => ({ ...group, sections: adminSectionsForWrapped(group.sections, wrappedOn) }))
+          .filter((group) => group.sections.length > 0)
+          .map((group) => (
           <section key={group.id} className="break-inside-avoid">
             <GroupLabel>{group.label}</GroupLabel>
             <ul className={sheetCls}>

@@ -24,6 +24,8 @@ import { iconBtn } from "@/components/admin/kit/styles";
 import { cn } from "@/lib/utils";
 import { logout } from "@/utils/adminAuth";
 import { ADMIN_SECTIONS, adminGroups, sectionFromHash, type AdminSectionId } from "@/utils/adminSections";
+import { useWrappedSite } from "@/hooks/useWrappedSite";
+import { adminSectionsForWrapped, wrappedShows } from "@/utils/wrappedSite";
 
 type View = AdminSectionId | "contents";
 
@@ -84,7 +86,11 @@ const AdminShell = () => {
   const { hash } = useLocation();
   const navigate = useNavigate();
   const main = useRef<HTMLElement>(null);
-  const wanted: View = sectionFromHash(hash);
+  const { wrappedOn } = useWrappedSite();
+  const wanted: View = (() => {
+    const next = sectionFromHash(hash);
+    return next === "wrapped" && !wrappedShows(wrappedOn) ? "contents" : next;
+  })();
   const [view, setView] = useState<View>(wanted);
 
   // The link decides the section. When the browser's own back or forward
@@ -124,7 +130,9 @@ const AdminShell = () => {
       navigate("/admin/login", { replace: true });
     });
 
-  const groups = adminGroups();
+  const groups = adminGroups()
+    .map((group) => ({ ...group, sections: adminSectionsForWrapped(group.sections, wrappedOn) }))
+    .filter((group) => group.sections.length > 0);
   const Section = view === "contents" ? null : SECTIONS[view];
   const switcher: MenuItem[] = [
     { id: "contents", label: "Contents", icon: ADMIN_ICONS.contents },

@@ -1190,7 +1190,7 @@ export const loadAdminSettings = async (): Promise<AdminSettings | null> => {
 // and coupons.
 
 /** Flip one of the site owner's switches. Only a site owner's save is accepted; false when it wasn't. */
-const saveSiteSwitch = async (column: "site_lock_enabled" | "crystal_ball_enabled", on: boolean): Promise<boolean> => {
+const saveSiteSwitch = async (column: "site_lock_enabled" | "crystal_ball_enabled" | "wrapped_enabled" | "wrapped_custom_audio_enabled", on: boolean): Promise<boolean> => {
   if (!isSupabaseAvailable() || !supabase) return false;
   const now = new Date().toISOString();
   // A refused update raises no error, it just changes no row.
@@ -1205,9 +1205,11 @@ const saveSiteSwitch = async (column: "site_lock_enabled" | "crystal_ball_enable
 
 export const saveSiteLock = (locked: boolean): Promise<boolean> => saveSiteSwitch("site_lock_enabled", locked);
 export const saveCrystalBall = (on: boolean): Promise<boolean> => saveSiteSwitch("crystal_ball_enabled", on);
+export const saveWrappedEnabled = (on: boolean): Promise<boolean> => saveSiteSwitch("wrapped_enabled", on);
+export const saveWrappedCustomAudio = (on: boolean): Promise<boolean> => saveSiteSwitch("wrapped_custom_audio_enabled", on);
 
 /** Load the whole site's row. Anyone can read it, signed in or not. Null if it can't be read. */
-export const loadGlobalAdminSettings = async (): Promise<(HiddenDefaults & { siteLockEnabled: boolean; crystalBallEnabled: boolean; lastModified: number }) | null> => {
+export const loadGlobalAdminSettings = async (): Promise<(HiddenDefaults & { siteLockEnabled: boolean; crystalBallEnabled: boolean; wrappedEnabled: boolean; wrappedCustomAudioEnabled: boolean; lastModified: number }) | null> => {
   if (!isSupabaseAvailable() || !supabase) {
     return null;
   }
@@ -1231,6 +1233,8 @@ export const loadGlobalAdminSettings = async (): Promise<(HiddenDefaults & { sit
       // Unknown counts as locked, the safe side.
       siteLockEnabled: data.site_lock_enabled ?? true,
       crystalBallEnabled: data.crystal_ball_enabled ?? true,
+      wrappedEnabled: data.wrapped_enabled ?? true,
+      wrappedCustomAudioEnabled: data.wrapped_custom_audio_enabled ?? true,
       lastModified: new Date(data.last_modified).getTime(),
     };
   } catch (error) {

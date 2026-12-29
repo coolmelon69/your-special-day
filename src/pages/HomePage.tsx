@@ -8,11 +8,14 @@ import FortuneTellerSection from "@/components/FortuneTellerSection";
 import Footer from "@/components/Footer";
 import { useCrystalBall } from "@/hooks/useCrystalBall";
 import { useHeroCopy } from "@/hooks/useHeroCopy";
+import { useWrappedSite } from "@/hooks/useWrappedSite";
 import { heroDescription, heroPageTitle } from "@/utils/heroCopy";
+import { wrappedShows } from "@/utils/wrappedSite";
 
 const HomePage = () => {
   const heroCopy = useHeroCopy();
   const showCrystalBall = useCrystalBall();
+  const { wrappedOn } = useWrappedSite();
 
   return (
     <>
@@ -24,7 +27,7 @@ const HomePage = () => {
       <main className="overflow-x-hidden pt-16 md:pt-20">
         <HeroSection copy={heroCopy} />
         <GallerySection />
-        <WrappedTeaserCard />
+        {wrappedShows(wrappedOn) && wrappedOn && <WrappedTeaserCard />}
         {showCrystalBall && <FortuneTellerSection />}
         <Footer />
         <Link 

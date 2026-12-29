@@ -21,6 +21,8 @@ import { useCustomWrappedSlides } from "@/hooks/useCustomWrappedSlides";
 import { useWrappedTemplateCopy } from "@/hooks/useWrappedTemplateCopy";
 import { FALLBACK_SOUNDTRACK_SRC } from "@/utils/wrappedSoundtrack";
 import { resolveWrappedAudioSrc } from "@/utils/wrappedAudio";
+import { useWrappedSite } from "@/hooks/useWrappedSite";
+import { wrappedShows } from "@/utils/wrappedSite";
 
 /** Long enough for the contact sheet to drift past at a readable pace. */
 const GALLERY_DURATION_MS = 12000;
@@ -28,6 +30,7 @@ const GALLERY_DURATION_MS = 12000;
 const WrappedPage = () => {
   const navigate = useNavigate();
   const { stopsStatus } = useAdventure();
+  const { wrappedOn } = useWrappedSite();
   const stats = useWrappedStats(useSpentCouponCount());
   const customSlides = useCustomWrappedSlides();
   const { copy, ready: copyReady } = useWrappedTemplateCopy();
@@ -100,8 +103,16 @@ const WrappedPage = () => {
       <Helmet>
         <title>Your 2025 Wrapped - Your Special Day</title>
       </Helmet>
-      {/* The story starts playing by itself, so it waits for its numbers. */}
-      {stopsStatus === "ready" && copyReady && audioReady ? (
+      {!wrappedShows(wrappedOn) ? (
+        <main className="grid min-h-screen place-items-center bg-background px-6 text-center">
+          <div>
+            <p className="font-serif text-2xl text-foreground">Wrapped isn't available right now</p>
+            <button type="button" className="mt-6 min-h-11 rounded-full bg-primary px-6 py-2 text-primary-foreground" onClick={() => navigate("/")}>
+              Back home
+            </button>
+          </div>
+        </main>
+      ) : stopsStatus === "ready" && copyReady && audioReady ? (
         <StoryShell
           key={runKey}
           slides={slides}

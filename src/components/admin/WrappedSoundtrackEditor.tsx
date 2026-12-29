@@ -11,6 +11,8 @@ import { loadCouple } from "@/utils/couples";
 import { canEditWrappedCopy } from "@/utils/wrappedCopyScope";
 import { ACCEPT_AUDIO_TYPES, checkAudioBytes, checkAudioFile } from "@/utils/audioUploadGuard";
 import { deleteCoupleAudio, signCoupleAudio, uploadCoupleAudio } from "@/utils/wrappedAudio";
+import { loadGlobalAdminSettings } from "@/utils/supabaseSync";
+import { customAudioAllowed, playedSoundtrackId } from "@/utils/wrappedSite";
 import {
   WRAPPED_SOUNDTRACKS,
   clearCustomSoundtrack,
@@ -47,6 +49,7 @@ const WrappedSoundtrackEditor = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [canEdit, setCanEdit] = useState(false);
+  const [customAudioOn, setCustomAudioOn] = useState(true);
   const [playingId, setPlayingId] = useState<WrappedSoundtrackId | null>(null);
   const [bufferingId, setBufferingId] = useState<WrappedSoundtrackId | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -74,10 +77,12 @@ const WrappedSoundtrackEditor = () => {
   };
 
   useEffect(() => {
-    Promise.all([getWrappedTemplateCopy(), currentScope(), loadCouple()])
-      .then(([loaded, scope, couple]) => {
+    Promise.all([getWrappedTemplateCopy(), currentScope(), loadCouple(), loadGlobalAdminSettings()])
+      .then(([loaded, scope, couple, site]) => {
+        const customOn = customAudioAllowed(site?.wrappedCustomAudioEnabled);
+        setCustomAudioOn(customOn);
         setSaved(loaded);
-        setDraft(soundtrackChoiceFromCopy(loaded));
+        setDraft(soundtrackChoiceFromCopy({ ...loaded, soundtrack: playedSoundtrackId(loaded, customOn) }));
         setOwnerId(scope?.userId ?? null);
         setCanEdit(canEditWrappedCopy(scope, couple?.ownerId ?? null));
       })
@@ -92,7 +97,8 @@ const WrappedSoundtrackEditor = () => {
   if (failed) return <Empty>Couldn't load the soundtrack. Reload the page to try again.</Empty>;
   if (!saved) return <Loading />;
 
-  const savedChoice = soundtrackChoiceFromCopy(saved);
+  const savedChoice = soundtrackChoiceFromCopy({ ...saved, soundtrack: playedSoundtrackId(saved, customAudioOn) });
+  const tracks = WRAPPED_SOUNDTRACKS.filter((track) => customAudioOn || track.id !== "custom");
   const customName = removedCustom ? undefined : (draftFile?.name ?? draft.name ?? savedChoice.name);
   const customDuration = removedCustom ? undefined : (draft.duration ?? savedChoice.duration);
   const hasCustomSong = Boolean(!removedCustom && (draftFile || draft.path || savedChoice.path));
@@ -180,6 +186,7 @@ const WrappedSoundtrackEditor = () => {
 
   const persist = async () => {
     if (!canEdit) return;
+    if (!customAudioOn && draft.id === "custom") return;
     if (draft.id === "custom" && !draftFile && !draft.path && !savedChoice.path) {
       setFileError("Pick a song first.");
       return;
@@ -207,12 +214,21 @@ const WrappedSoundtrackEditor = () => {
       const previousPath = saved.soundtrackPath;
       let next = copyWithSoundtrackChoice(saved, nextChoice);
       if (removedCustom) next = clearCustomSoundtrack({ ...next, soundtrack: nextChoice.id === "custom" ? "beside_you" : nextChoice.id });
+      if (!customAudioOn && saved.soundtrack === "custom") {
+        next = {
+          ...next,
+          soundtrack: nextChoice.id === "beside_you" ? "custom" : nextChoice.id,
+          soundtrackPath: saved.soundtrackPath,
+          soundtrackName: saved.soundtrackName,
+          soundtrackDuration: saved.soundtrackDuration,
+        };
+      }
       const reachedServer = await updateWrappedTemplateCopy(next);
-      if (previousPath && previousPath !== next.soundtrackPath) {
+      if (customAudioOn && previousPath && previousPath !== next.soundtrackPath) {
         await deleteCoupleAudio(previousPath);
       }
       setSaved(next);
-      setDraft(soundtrackChoiceFromCopy(next));
+      setDraft(soundtrackChoiceFromCopy({ ...next, soundtrack: playedSoundtrackId(next, customAudioOn) }));
       setDraftFile(null);
       setRemovedCustom(false);
       if (reachedServer) toast.success("Saved");
@@ -245,8 +261,8 @@ const WrappedSoundtrackEditor = () => {
 
   const moveSelection = (from: WrappedSoundtrackId, delta: number) => {
     if (!canEdit) return;
-    const index = WRAPPED_SOUNDTRACKS.findIndex((track) => track.id === from);
-    const next = WRAPPED_SOUNDTRACKS[(index + delta + WRAPPED_SOUNDTRACKS.length) % WRAPPED_SOUNDTRACKS.length];
+    const index = tracks.findIndex((track) => track.id === from);
+    const next = tracks[(index + delta + tracks.length) % tracks.length];
     setDraft((current) => ({ ...current, id: next.id }));
     radioRefs.current[next.id]?.focus();
   };
@@ -258,7 +274,7 @@ const WrappedSoundtrackEditor = () => {
       </p>
 
       <div role="radiogroup" aria-label="Soundtrack" className={sheetCls}>
-        {WRAPPED_SOUNDTRACKS.map((track) => {
+        {tracks.map((track) => {
           const selected = draft.id === track.id;
           const playing = playingId === track.id;
           const buffering = bufferingId === track.id;
