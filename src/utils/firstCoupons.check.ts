@@ -18,8 +18,12 @@ const scan = read("src/pages/ScanQRPage.tsx");
 const sync = read("src/utils/supabaseSync.ts");
 
 const cases: Array<[string, () => void]> = [
-  ["the built-in coupons never stand in for a signed-in person's own", () =>
-    assert.match(page, /const coupons: Coupon\[\] = user \|\| contextCoupons\.length > 0/)],
+  ["made-up coupons never stand in for a signed-in person's own", () => {
+    assert.match(page, /const coupons: Coupon\[\] = contextCoupons\.map/);
+    assert.match(context, /opening\.account \? \[\] : SAMPLE_COUPONS/);
+    assert.match(context, /if \(!user\) \{[^}]*setCoupons\(SAMPLE_COUPONS\);\s*return;/);
+    assert.equal(context.match(/setCoupons\(SAMPLE_COUPONS\)/g)?.length, 1);
+  }],
   ["the book waits for its coupons and for what's spent", () => {
     assert.match(page, /couponsIn && spentFor === user\.id \? "ready"/);
     assert.match(page, /if \(bookStatus !== "ready"\) \{\s*return <NotReady/);
@@ -31,7 +35,7 @@ const cases: Array<[string, () => void]> = [
     assert.match(reader, /if \(error\) throw error/);
   }],
   ["a book read only in part isn't called ready", () => {
-    assert.match(context, /if \(user && !wholeBook\) \{\s*setCouponsFailedFor\(user\.id\)/);
+    assert.match(context, /if \(!wholeBook\) \{\s*setCouponsFailedFor\(user\.id\)/);
     assert.match(context, /couponsFor === user\.id \? "ready"/);
   }],
   ["scanning before the coupons are in doesn't call a coupon unknown", () =>

@@ -284,7 +284,7 @@ const ScanQRPage = () => {
             className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 font-mono text-[11px] uppercase tracking-[0.16em] text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             <Keyboard className="h-4 w-4" aria-hidden="true" />
-            Type the code instead
+            Enter a code
           </button>
         </div>
 

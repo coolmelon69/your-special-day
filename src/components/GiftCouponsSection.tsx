@@ -7,6 +7,7 @@ import TicketVoucher from "./TicketVoucher";
 import GiftClaimSlip from "./GiftClaimSlip";
 import VoucherModal, { FINE_PRINT } from "./VoucherModal";
 import { NotReady } from "./StopsNotReady";
+import SampleNote from "./SampleNote";
 import { DisplayHeading } from "@/components/editorial";
 import { cn } from "@/lib/utils";
 import { useAdventure } from "@/contexts/AdventureContext";
@@ -33,37 +34,6 @@ export interface Coupon {
   /** Coin price to unlock this coupon. Undefined/0 means free. */
   priceCoins?: number;
 }
-
-// The built-in coupons, for someone who isn't signed in
-const defaultCoupons: Coupon[] = [
-  {
-    id: 1,
-    title: "Free Zoo Negara Entry",
-    description: "A fun day exploring the zoo together!",
-    emoji: "🦁",
-    color: "from-pink-400 to-rose-500",
-    requiredStamps: 1,
-    category: "adventure",
-  },
-  {
-    id: 2,
-    title: "Dinner Choice",
-    description: "Pick any restaurant, my treat!",
-    emoji: "🍽️",
-    color: "from-amber-400 to-orange-500",
-    requiredStamps: 2,
-    category: "romantic",
-  },
-  {
-    id: 3,
-    title: "Movie Pick",
-    description: "You choose the movie, no complaints!",
-    emoji: "🎬",
-    color: "from-purple-400 to-indigo-500",
-    requiredStamps: 3,
-    category: "romantic",
-  },
-];
 
 interface Achievement {
   id: string;
@@ -211,10 +181,8 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
     prevUnlockedRef.current = data.achievementsUnlocked;
   }, []);
 
-  // The built-in ones only stand in for someone who isn't signed in: a couple
-  // may have hidden them, and theirs can be spent.
-  const coupons: Coupon[] = user || contextCoupons.length > 0
-    ? contextCoupons.map(c => ({
+  // Someone who isn't signed in has the samples (utils/sampleDay.ts) in here.
+  const coupons: Coupon[] = contextCoupons.map(c => ({
         id: convertCouponId(c.id),
         title: c.title,
         description: c.description,
@@ -223,8 +191,7 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
         requiredStamps: c.requiredStamps,
         category: c.category,
         priceCoins: c.priceCoins,
-      }))
-    : defaultCoupons;
+      }));
 
   const walletCoins = profile?.coins ?? 0;
 
@@ -457,10 +424,17 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
             </DisplayHeading>
 
             <p className="mt-5 max-w-[52ch] text-lg leading-relaxed text-muted-foreground">
-              Every stamp you collect unlocks one. Each ticket is a promise I'll keep.{" "}
+              A coupon opens once you have enough stamps, and the number is printed on it. Each ticket is a
+              promise I'll keep.{" "}
               {/* The couple's own line. Until it's in, the usual one holds its space unseen. */}
               <span className={cn("break-words", !words && "invisible")}>{(words ?? HERO_DEFAULTS).coupons}</span>
             </p>
+
+            {!user && (
+              <SampleNote className="mt-6">
+                These coupons are made up, to show how the book works. With an account you write your own.
+              </SampleNote>
+            )}
 
             <p className="mt-7 border-t border-dashed border-[hsl(var(--stock-shade))] pt-4 font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
               Issued {String(issued).padStart(3, "0")}
@@ -591,7 +565,7 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
             Go and collect more <em>stamps</em><span className="dot-accent">.</span>
           </DisplayHeading>
           <p className="mb-8 mt-4 text-lg text-muted-foreground">
-            Every stamp you press adds one more ticket to the book.
+            More stamps open more coupons.
           </p>
           <Link
             to="/stamps"

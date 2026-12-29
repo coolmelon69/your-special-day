@@ -1,3 +1,4 @@
+import { SAMPLE_COUPONS, SAMPLE_STOPS } from "@/utils/sampleDay";
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from "react";
 import { initialItinerary, type ItineraryItem, type Photo } from "@/components/TimelineSection";
 import * as photoStorage from "@/utils/photoStorage";
@@ -221,36 +222,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   const [livePlan, setLivePlan] = useState<DatePlan | null>(opening.last?.plan ?? null);
   const livePlanRef = useRef(livePlan);
   
-  // Coupons state - initialize with defaults, or empty until an account's own are read
-  const [coupons, setCoupons] = useState<CouponType[]>(() => opening.account ? [] : [
-    {
-      id: 1,
-      title: "Free Zoo Negara Entry",
-      description: "A fun day exploring the zoo together!",
-      emoji: "🦁",
-      color: "from-pink-400 to-rose-500",
-      requiredStamps: 1,
-      category: "adventure",
-    },
-    {
-      id: 2,
-      title: "Dinner Choice",
-      description: "Pick any restaurant, my treat!",
-      emoji: "🍽️",
-      color: "from-amber-400 to-orange-500",
-      requiredStamps: 2,
-      category: "romantic",
-    },
-    {
-      id: 3,
-      title: "Movie Pick",
-      description: "You choose the movie, no complaints!",
-      emoji: "🎬",
-      color: "from-purple-400 to-indigo-500",
-      requiredStamps: 3,
-      category: "romantic",
-    },
-  ]);
+  // Coupons state - the samples for a visitor, or empty until an account's own are read
+  const [coupons, setCoupons] = useState<CouponType[]>(() => opening.account ? [] : SAMPLE_COUPONS);
 
   /** The account `coupons` was read for, whole. */
   const [couponsFor, setCouponsFor] = useState<string | null>(null);
@@ -512,7 +485,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       setGuestStopsShown(false);
       return;
     }
-    setItineraryState(loadGuestProgress(deviceStore(), initialItinerary));
+    setItineraryState(loadGuestProgress(deviceStore(), SAMPLE_STOPS));
     setGuestStopsShown(true);
   }, [authChecked, user]);
 
@@ -1018,6 +991,13 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     // Only the newest read may fill the book: an older one can be someone else's.
     const run = ++couponsRun.current;
     setCouponsFailedFor(null);
+    if (!user) {
+      // Nobody signed in: the made-up ones, with nothing to read or to hide.
+      couponsForRef.current = null;
+      setCouponsFor(null);
+      setCoupons(SAMPLE_COUPONS);
+      return;
+    }
     try {
       let wholeBook = true;
       let disabledIds: number[] = [];
@@ -1062,34 +1042,30 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       ].filter((coupon) => !disabledIds.includes(coupon.id as number));
 
       let customCoupons: any[] = [];
-      if (user) {
-        console.log("Loading custom coupons for user:", user.email);
-        try {
-          const couponsResult = await loadCustomCouponsResult();
-          if (couponsResult.ok) {
-            customCoupons = couponsResult.data;
-            // Only this phone's copy: a private window keeps none, and the book is fine without.
-            await saveCustomCouponsToIndexedDB(couponsResult.data).catch((err) =>
-              console.warn("Failed to keep a copy of the custom coupons:", err)
-            );
-            console.log("Using Supabase coupons:", customCoupons.length);
-          } else {
-            wholeBook = false;
-            customCoupons = await getAllCustomCoupons();
-            console.log("Supabase unavailable, using IndexedDB coupons:", customCoupons.length);
-          }
-        } catch (customError) {
-          console.warn("Could not load custom coupons from Supabase:", customError);
+      console.log("Loading custom coupons for user:", user.email);
+      try {
+        const couponsResult = await loadCustomCouponsResult();
+        if (couponsResult.ok) {
+          customCoupons = couponsResult.data;
+          // Only this phone's copy: a private window keeps none, and the book is fine without.
+          await saveCustomCouponsToIndexedDB(couponsResult.data).catch((err) =>
+            console.warn("Failed to keep a copy of the custom coupons:", err)
+          );
+          console.log("Using Supabase coupons:", customCoupons.length);
+        } else {
           wholeBook = false;
-          try {
-            customCoupons = await getAllCustomCoupons();
-            console.log("Fallback to IndexedDB coupons:", customCoupons.length);
-          } catch (fallbackError) {
-            console.warn("Could not load custom coupons from IndexedDB:", fallbackError);
-          }
+          customCoupons = await getAllCustomCoupons();
+          console.log("Supabase unavailable, using IndexedDB coupons:", customCoupons.length);
         }
-      } else {
-        console.log("User not logged in - showing default coupons only");
+      } catch (customError) {
+        console.warn("Could not load custom coupons from Supabase:", customError);
+        wholeBook = false;
+        try {
+          customCoupons = await getAllCustomCoupons();
+          console.log("Fallback to IndexedDB coupons:", customCoupons.length);
+        } catch (fallbackError) {
+          console.warn("Could not load custom coupons from IndexedDB:", fallbackError);
+        }
       }
 
       /* Same as the stamps above: a hidden coupon leaves the book entirely,
@@ -1146,61 +1122,26 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
          were given, not earned, so they carry no stamp requirement and no
          price. `couponOrder` never mentions them — the admin panel orders the
          catalogue, and a gift only exists once it has been claimed. */
-      if (user) {
-        try {
-          const claimedGifts = await loadClaimedGifts();
-          mergedCoupons = [...mergedCoupons, ...claimedGifts.map(giftToCoupon)];
-        } catch (giftError) {
-          console.warn("Could not load claimed mystery gifts:", giftError);
-        }
+      try {
+        const claimedGifts = await loadClaimedGifts();
+        mergedCoupons = [...mergedCoupons, ...claimedGifts.map(giftToCoupon)];
+      } catch (giftError) {
+        console.warn("Could not load claimed mystery gifts:", giftError);
       }
 
       if (run !== couponsRun.current) return;
-      if (user && !wholeBook) {
+      if (!wholeBook) {
         setCouponsFailedFor(user.id);
         if (couponsForRef.current === user.id) return; // the book in hand is better
       } else {
-        couponsForRef.current = user?.id ?? null;
-        setCouponsFor(couponsForRef.current);
+        couponsForRef.current = user.id;
+        setCouponsFor(user.id);
       }
       setCoupons(mergedCoupons);
     } catch (error) {
       console.error("Error refreshing coupons:", error);
       if (run !== couponsRun.current) return;
-      if (user) {
-        setCouponsFailedFor(user.id);
-        return;
-      }
-      // Fallback to defaults only
-      setCoupons([
-        {
-          id: 1,
-          title: "Free Zoo Negara Entry",
-          description: "A fun day exploring the zoo together!",
-          emoji: "🦁",
-          color: "from-pink-400 to-rose-500",
-          requiredStamps: 1,
-          category: "adventure",
-        },
-        {
-          id: 2,
-          title: "Dinner Choice",
-          description: "Pick any restaurant, my treat!",
-          emoji: "🍽️",
-          color: "from-amber-400 to-orange-500",
-          requiredStamps: 2,
-          category: "romantic",
-        },
-        {
-          id: 3,
-          title: "Movie Pick",
-          description: "You choose the movie, no complaints!",
-          emoji: "🎬",
-          color: "from-purple-400 to-indigo-500",
-          requiredStamps: 3,
-          category: "romantic",
-        },
-      ]);
+      setCouponsFailedFor(user.id);
     }
   }, [user]);
 

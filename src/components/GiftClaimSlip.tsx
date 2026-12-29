@@ -146,7 +146,7 @@ const GiftClaimSlip = () => {
           </motion.span>
 
           <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted-foreground transition-colors group-hover:text-[hsl(330_62%_38%)]">
-            {open ? "Fold the slip away" : "Camera won't read? Pull to type the code"}
+            {open ? "Fold the slip away" : "Enter a code"}
           </span>
 
           <motion.span

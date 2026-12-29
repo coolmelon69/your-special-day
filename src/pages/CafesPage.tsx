@@ -13,11 +13,14 @@ import CategoryCard from "@/components/cafes/CategoryCard";
 import CafeStats from "@/components/cafes/CafeStats";
 import CafesFailed from "@/components/cafes/CafesFailed";
 import SampleGuide from "@/components/cafes/SampleGuide";
+import { usePageLook } from "@/hooks/usePageLook";
 import { useCafeLists, useCreateCategory } from "@/hooks/useCafes";
 
 const CafesPage = () => {
   const { view, categories, places, retry } = useCafeLists();
   const createCategory = useCreateCategory();
+  const look = usePageLook();
+  const ours = look === "couple";
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [name, setName] = useState("");
   const [icon, setIcon] = useState("🍽");
@@ -56,14 +59,36 @@ const CafesPage = () => {
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             className="mb-10 md:mb-14"
           >
-            <Eyebrow no="Nº 06">The hunt</Eyebrow>
-            <DisplayHeading className="mt-4">
-              Everywhere we <em>ate</em>, ranked<span className="dot-accent">.</span>
-            </DisplayHeading>
-            <p className="mt-4 max-w-xl font-sans text-base leading-relaxed text-muted-foreground">
-              One list per craving. Add the places we want to try, tick them off when we go, and the
-              scores decide the winner.
-            </p>
+            {/* A linked couple keeps the heading they have always had (utils/pageLook.ts).
+                Until it's known whose page this is, the words hold their space unseen. */}
+            <div className={look === null ? "invisible" : undefined}>
+              <Eyebrow no="Nº 06">{ours ? "The hunt" : "Cafés"}</Eyebrow>
+              <DisplayHeading className="mt-4">
+                {ours ? (
+                  <>
+                    Everywhere we <em>ate</em>, ranked
+                  </>
+                ) : (
+                  <>
+                    Places you've <em>eaten</em>, ranked
+                  </>
+                )}
+                <span className="dot-accent">.</span>
+              </DisplayHeading>
+              <p className="mt-4 max-w-xl font-sans text-base leading-relaxed text-muted-foreground">
+                {ours ? (
+                  <>
+                    One list per craving. Add the places we want to try, tick them off when we go, and the
+                    scores decide the winner.
+                  </>
+                ) : (
+                  <>
+                    One list per craving. Add the places you want to try, tick them off when you go, and the
+                    scores decide the winner.
+                  </>
+                )}
+              </p>
+            </div>
             <Link
               to="/cafes/achievements"
               className="tap-44 mt-4 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wide text-primary hover:text-primary/80"
@@ -104,7 +129,9 @@ const CafesPage = () => {
                     Nothing on the list yet.
                   </p>
                   <p className="mx-auto mt-2 max-w-sm font-sans text-sm text-muted-foreground">
-                    Start with the one we argue about most, like fish and chips, matcha or nasi lemak.
+                    {ours
+                      ? "Start with the one we argue about most, like fish and chips, matcha or nasi lemak."
+                      : "Start with the one you argue about most, like fish and chips, matcha or nasi lemak."}
                   </p>
                 </div>
               )}

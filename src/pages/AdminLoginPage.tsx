@@ -66,7 +66,7 @@ const AdminLoginPage = () => {
   return (
     <>
       <Helmet>
-        <title>Admin Login - Your Special Day</title>
+        <title>Customise - Your Special Day</title>
       </Helmet>
       <main className="min-h-screen flex items-center justify-center bg-background px-4 pt-16 md:pt-20">
         <motion.div
@@ -81,7 +81,7 @@ const AdminLoginPage = () => {
                 <Lock className="w-5 h-5" />
               </div>
               <h1 className="font-serif text-2xl md:text-3xl font-bold text-foreground mb-1.5">
-                Admin panel
+                Customise your day
               </h1>
               <p className="text-sm text-muted-foreground">
                 {signedIn
@@ -105,7 +105,7 @@ const AdminLoginPage = () => {
             {turnedAway && (
               <div className="p-3 rounded-lg bg-muted/40 border border-border">
                 <p className="text-sm text-muted-foreground">
-                  Your partner set up the date you two share, so only their account can open the admin panel.
+                  Your partner set up the date you two share, so only their account can customise it.
                 </p>
               </div>
             )}
@@ -124,7 +124,7 @@ const AdminLoginPage = () => {
 
             {signedIn && !turnedAway && !adminAccount.failed && (
               <p className="text-sm text-muted-foreground">
-                {mayOpen ? "Opening the admin panel…" : "Checking your account…"}
+                {mayOpen ? "Opening the Customise page…" : "Checking your account…"}
               </p>
             )}
           </div>

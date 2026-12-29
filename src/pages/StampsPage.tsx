@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useLocation } from "react-router-dom";
 import StampCollectionSection from "@/components/StampCollectionSection";
+import SampleNote from "@/components/SampleNote";
 import StopsNotReady from "@/components/StopsNotReady";
 import Footer from "@/components/Footer";
 import { useAdventure } from "@/contexts/AdventureContext";
@@ -349,6 +350,11 @@ const StampsPage = () => {
                 Check in at each place, take a photo and press the stamp. Every checkpoint unlocks a
                 little reward.
               </p>
+              {!user && stopsReady && (
+                <SampleNote className="mt-6">
+                  These six stops are made up, to show how a day looks. With an account you add your own.
+                </SampleNote>
+              )}
               <DayRemindersSwitch />
             </motion.div>
 

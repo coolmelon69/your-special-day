@@ -77,7 +77,7 @@ const AdminContents = ({ onOpen, onLogout }: { onOpen: (id: AdminSectionId) => v
 
   return (
     <div>
-      <SectionHead title="Admin" />
+      <SectionHead title="Customise" />
 
       <section aria-label="Live now" className="mt-5 rounded-2xl bg-accent p-4 md:p-5">
         <div className="flex items-start justify-between gap-3">

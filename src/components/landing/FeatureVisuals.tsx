@@ -85,7 +85,7 @@ export const CouponsVisual = () => (
         <span className="absolute -bottom-1.5 -right-[7px] h-3 w-3 rounded-full bg-background shadow-[inset_0_0_0_1px_#e3d9ea]" />
         <div className="font-mono text-[8px] font-medium uppercase tracking-[0.1em] text-rose">Unlocked · 4 / 4 Stamps</div>
         <div className="mt-1 font-serif text-[20px] font-semibold leading-[1.08] text-foreground sm:text-[23px]">One Spontaneous Gelato Stop</div>
-        <div className="mt-[5px] text-[12px] text-muted-foreground">Show this to your partner, or scan the QR at the counter</div>
+        <div className="mt-[5px] text-[12px] text-muted-foreground">Show this to your partner to redeem it.</div>
       </div>
       <div className="flex flex-col items-center justify-center gap-1.5 rounded-r-[13px] bg-[linear-gradient(180deg,#faf5fd_0%,#fdf8fb_100%)] p-3">
         <QrMark />
@@ -95,8 +95,8 @@ export const CouponsVisual = () => (
     <div className="grid grid-cols-[1fr_72px] rounded-[14px] border border-[#e3d9ea] bg-[#f8f5fb] opacity-[0.78] sm:grid-cols-[1fr_84px]">
       <div className="border-r-[1.5px] border-dashed border-[#dfd4e8] p-3.5 sm:px-5 sm:py-[18px]">
         <div className="font-mono text-[8px] font-medium uppercase tracking-[0.1em] text-muted-foreground">Locked · 2 Stamps to Go</div>
-        <div className="mt-1 font-serif text-[20px] font-semibold leading-[1.08] text-foreground">Mystery Dinner Reveal</div>
-        <div className="mt-[5px] text-[11.5px] text-muted-foreground">Unlocks automatically at Stop 06</div>
+        <div className="mt-1 font-serif text-[20px] font-semibold leading-[1.08] text-foreground">Dinner Out, You Choose</div>
+        <div className="mt-[5px] text-[11.5px] text-muted-foreground">Opens at 6 stamps</div>
       </div>
       <div className="flex items-center justify-center rounded-r-[13px] bg-[linear-gradient(180deg,#faf5fd_0%,#fdf8fb_100%)] p-3">
         <span className="font-mono text-[9px] text-muted-foreground">LOCKED</span>
