@@ -9,13 +9,14 @@
 /** The middle of Kuala Lumpur: nobody's own place. */
 const KL = { latitude: 3.139, longitude: 101.6869, radius: 100 };
 
+/** `formerly` keeps stamps a visitor collected on their phone under the older names. */
 export const SAMPLE_STOPS = [
-  { time: "9:00 AM", title: "Coffee stop", description: "Start with a coffee somewhere you both like", sprite: "coffee" },
-  { time: "11:00 AM", title: "Flower market", description: "Pick out something for the table", sprite: "flower" },
-  { time: "1:00 PM", title: "Lunch for two", description: "A long lunch, with nowhere to rush to", sprite: "food" },
-  { time: "3:30 PM", title: "Park walk", description: "Take the long way round and stop for a photo", sprite: "camera" },
-  { time: "6:00 PM", title: "Live music", description: "Get there early for a good seat", sprite: "music" },
-  { time: "9:00 PM", title: "Late dinner", description: "End the day at a table for two", sprite: "dinner" },
+  { time: "9:00 AM", title: "Coffee stop", formerly: "Breakfast Quest", description: "Start with a coffee somewhere you both like", sprite: "coffee" },
+  { time: "11:00 AM", title: "Flower market", formerly: "Flower Gathering", description: "Pick out something for the table", sprite: "flower" },
+  { time: "1:00 PM", title: "Lunch for two", formerly: "Feast Time", description: "A long lunch, with nowhere to rush to", sprite: "food" },
+  { time: "3:30 PM", title: "Park walk", formerly: "Memory Capture", description: "Take the long way round and stop for a photo", sprite: "camera" },
+  { time: "6:00 PM", title: "Live music", formerly: "Melody Hour", description: "Get there early for a good seat", sprite: "music" },
+  { time: "9:00 PM", title: "Late dinner", formerly: "Starlight Banquet", description: "End the day at a table for two", sprite: "dinner" },
 ].map((stop, i) => ({ ...stop, isActive: i === 0, isPast: false, location: KL }));
 
 export const SAMPLE_COUPONS = [

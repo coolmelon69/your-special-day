@@ -10,38 +10,39 @@
 
 export type PageLook = "couple" | "standard";
 
-/** Null while it isn't known which: show neither, rather than flash the wrong one. */
+/**
+ * Null while it isn't known which, and for as long as it can't be read: show
+ * neither, so a couple on a weak signal never sees the visitors' version.
+ */
 export const pageLook = (now: {
   userId: string | null;
   /** The database has said whether they have a partner. */
   checked: boolean;
   linked: boolean;
-  /** What this account saw last on this device. */
-  remembered: PageLook | null;
-  /** It couldn't be read, or took too long. */
-  gaveUp: boolean;
+  /** They had a partner last time, on this device. Having none is never remembered: that can change. */
+  remembered: boolean;
 }): PageLook | null => {
   if (!now.userId) return "standard";
   if (now.checked) return now.linked ? "couple" : "standard";
-  return now.remembered ?? (now.gaveUp ? "standard" : null);
+  return now.remembered ? "couple" : null;
 };
 
 /* ── remembered per account on this device ──────────────────────────────── */
 
 const lookKey = (userId: string): string => `page-look:${userId}`;
 
-export const readLook = (store: Pick<Storage, "getItem"> | null, userId: string): PageLook | null => {
+export const wasLinked = (store: Pick<Storage, "getItem"> | null, userId: string): boolean => {
   try {
-    const saved = store?.getItem(lookKey(userId));
-    return saved === "couple" || saved === "standard" ? saved : null;
+    return store?.getItem(lookKey(userId)) === "couple";
   } catch {
-    return null;
+    return false;
   }
 };
 
-export const rememberLook = (store: Pick<Storage, "setItem"> | null, userId: string, look: PageLook): void => {
+export const rememberLinked = (store: Pick<Storage, "setItem" | "removeItem"> | null, userId: string, linked: boolean): void => {
   try {
-    store?.setItem(lookKey(userId), look);
+    if (linked) store?.setItem(lookKey(userId), "couple");
+    else store?.removeItem(lookKey(userId));
   } catch {
     // Storage blocked: the page asks the database each time.
   }

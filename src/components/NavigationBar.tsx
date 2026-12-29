@@ -159,7 +159,7 @@ const NavigationBar = () => {
           </Link>
 
           {/* ── Desktop: the nav is set, not decorated ── */}
-          <div className="hidden items-center gap-4 whitespace-nowrap lg:flex xl:gap-5 2xl:gap-7">
+          <div className="hidden items-center gap-3.5 whitespace-nowrap lg:flex xl:gap-5 2xl:gap-7">
             {navItems.map((item) => {
               const isActive = location.pathname === item.path;
               const Icon = item.icon;

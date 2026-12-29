@@ -22,6 +22,8 @@ type GuestStop = {
   isActive: boolean;
   isPast: boolean;
   checkedAt?: string | null;
+  /** What this stop was called when an older visit was saved. */
+  formerly?: string;
 };
 type GuestStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -63,13 +65,14 @@ export const loadGuestProgress = <T extends GuestStop>(store: GuestStore | null,
   if (!saved || typeof saved.done !== "object" || saved.done === null) return journey;
 
   const done = saved.done as Record<string, unknown>;
+  const formerKey = (stop: T): string => stopBaseKey({ ...stop, title: stop.formerly ?? stop.title });
   const checkedAt = (stop: T): string | undefined => {
-    const at = done[stopBaseKey(stop)];
+    const at = done[stopBaseKey(stop)] ?? done[formerKey(stop)];
     return typeof at === "string" ? at : undefined;
   };
   const left = journey.filter((stop) => checkedAt(stop) === undefined);
   // The stop that was active may have been removed since: the next one left is.
-  const active = left.find((stop) => stopBaseKey(stop) === saved.active) ?? left[0];
+  const active = left.find((stop) => stopBaseKey(stop) === saved.active || formerKey(stop) === saved.active) ?? left[0];
   return journey.map((stop) => {
     const at = checkedAt(stop);
     if (at === undefined) return { ...stop, isPast: false, isActive: stop === active };
