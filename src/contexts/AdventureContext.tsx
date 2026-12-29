@@ -20,7 +20,7 @@ import {
 } from "@/utils/coinRewards";
 import { DEFAULT_TRAINER_CONFIG, type TrainerCardConfig } from "@/utils/trainerCard";
 import { resolveCoupleSettings } from "@/utils/coupleSettings";
-import { fromBeforeSwap, keepsZooCoupon, starterCoupons } from "@/utils/starterCoupons";
+import { keepsZooCoupon, rememberedZoo, rememberZoo, starterCoupons, type StarterCoupon } from "@/utils/starterCoupons";
 import { loadCoupleSettings } from "@/utils/supabaseSync";
 import { loadClaimedGifts, giftToCoupon } from "@/utils/mysteryGifts";
 import TrainerOnboarding from "@/components/TrainerOnboarding";
@@ -88,6 +88,8 @@ const readLiveStops = async (): Promise<LiveStops | null> => {
 /** How long a page says "loading" before it says the stops aren't coming. */
 const STOPS_PATIENCE_MS = 15000;
 const NO_STOPS: ItineraryItem[] = [];
+/** How long the coupons wait to hear about the couple. */
+const COUPLE_PATIENCE_MS = 4000;
 
 /** Only the live plan's photos; other plans keep theirs for when they're live again. */
 const photosForLivePlan = (all: Photo[]): Photo[] =>
@@ -112,6 +114,8 @@ interface AdventureContextType {
   refreshPhotos: () => Promise<void>;
   coupons: Array<{ id: number | string; title: string; description: string; emoji: string; color: string; requiredStamps: number; category?: string; priceCoins?: number }>;
   refreshCoupons: () => Promise<void>;
+  /** The coupons that come with this book, hidden ones too. Null until known. */
+  builtInCoupons: StarterCoupon[] | null;
   /** Whether `coupons` is the whole book of whoever is looking. Until it's "ready" it can be empty or an old copy. */
   couponsStatus: StopsStatus;
   reloadStampsFromCloud: () => Promise<void>;
@@ -226,6 +230,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // Coupons state - the samples for a visitor, or empty until an account's own are read
   const [coupons, setCoupons] = useState<CouponType[]>(() => opening.account ? [] : SAMPLE_COUPONS);
 
+  const [builtInCoupons, setBuiltInCoupons] = useState<StarterCoupon[] | null>(null);
   /** The account `coupons` was read for, whole. */
   const [couponsFor, setCouponsFor] = useState<string | null>(null);
   const couponsForRef = useRef(couponsFor);
@@ -996,6 +1001,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       // Nobody signed in: the made-up ones, with nothing to read or to hide.
       couponsForRef.current = null;
       setCouponsFor(null);
+      setBuiltInCoupons(null);
       setCoupons(SAMPLE_COUPONS);
       return;
     }
@@ -1003,7 +1009,11 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       let wholeBook = true;
       let disabledIds: number[] = [];
       let couponOrder: string[] = [];
-      const coupleRead = loadCoupleResult(user.id);
+      // Only the first coupon's words depend on it, so the book doesn't wait long.
+      const coupleRead = Promise.race([
+        loadCoupleResult(user.id),
+        new Promise<{ ok: false }>((resolve) => setTimeout(() => resolve({ ok: false }), COUPLE_PATIENCE_MS)),
+      ]);
       try {
         const { settings, couponsOk } = await readAdminSettings();
         wholeBook = couponsOk;
@@ -1014,12 +1024,14 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       }
 
       let customCoupons: any[] = [];
+      let customCouponsRead = false;
       let oldestCouponAt: number | null = null;
       console.log("Loading custom coupons for user:", user.email);
       try {
         const couponsResult = await loadCustomCouponsResult();
         if (couponsResult.ok) {
           customCoupons = couponsResult.data;
+          customCouponsRead = true;
           if (customCoupons.length > 0) oldestCouponAt = Math.min(...customCoupons.map((coupon) => coupon.createdAt));
           // Only this phone's copy: a private window keeps none, and the book is fine without.
           await saveCustomCouponsToIndexedDB(couponsResult.data).catch((err) =>
@@ -1042,17 +1054,16 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         }
       }
 
-      // Which first coupon this book has is up to whoever owns it. Without the
-      // couple, only an account from before the swap is sure to have the old one.
+      // Books from before the swap keep their first coupon. If the couple can't
+      // be read, go by what this phone last knew, then by the account's own age.
       const pair = await coupleRead;
-      if (pair.ok === false && !fromBeforeSwap(user.created_at)) wholeBook = false;
-      const keepsZoo = keepsZooCoupon({
-        userId: user.id,
-        accountCreatedAt: user.created_at,
-        couple: pair.ok ? pair.couple : null,
-        oldestCouponAt,
-      });
-      const defaultCoupons: CouponType[] = starterCoupons(keepsZoo).filter((coupon) => !disabledIds.includes(coupon.id));
+      const known = pair.ok === true && customCouponsRead;
+      const answer = keepsZooCoupon({ accountCreatedAt: user.created_at, couple: pair.ok === true ? pair.couple : null, oldestCouponAt });
+      const keepsZoo = known ? answer : rememberedZoo(deviceStore(), user.id) ?? answer;
+      if (known) rememberZoo(deviceStore(), user.id, keepsZoo);
+      const builtIns = starterCoupons(keepsZoo);
+      if (run === couponsRun.current) setBuiltInCoupons(builtIns);
+      const defaultCoupons: CouponType[] = builtIns.filter((coupon) => !disabledIds.includes(coupon.id));
 
       /* Same as the stamps above: a hidden coupon leaves the book entirely,
          including one she already unlocked. The row and its place in
@@ -1466,6 +1477,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         refreshPhotos,
         coupons,
         refreshCoupons,
+        builtInCoupons,
         couponsStatus,
         reloadStampsFromCloud,
         livePlan,

@@ -25,7 +25,7 @@ import { loadCustomCouponsResult } from "@/utils/supabaseSync";
 import { getCurrentUser } from "@/utils/auth";
 import { resetCoupon, resetAllCoupons, convertCouponId } from "@/utils/redeemCoupon";
 import { useAdventure } from "@/contexts/AdventureContext";
-import { keepsZooCoupon, starterCoupons, type StarterCoupon } from "@/utils/starterCoupons";
+import type { StarterCoupon } from "@/utils/starterCoupons";
 import { duplicateCouponDraft, insertAfter } from "@/utils/duplicateAdminItems";
 
 type DefaultCoupon = StarterCoupon;
@@ -128,9 +128,9 @@ const CouponsManager = () => {
   /** What the form held when it opened, to tell whether anything changed. */
   const [openedWith, setOpenedWith] = useState<CouponForm>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
-  // The same first coupon as in the couple's book.
-  const { user, couple } = useAdventure();
-  const builtIns = starterCoupons(keepsZooCoupon({ userId: user?.id, accountCreatedAt: user?.created_at, couple }));
+  // The same ones as in the couple's book.
+  const { builtInCoupons } = useAdventure();
+  const builtIns = builtInCoupons ?? [];
   const latestToggle = useRef<(id: string) => Promise<void>>(async () => {});
 
   useEffect(() => {
@@ -416,7 +416,7 @@ const CouponsManager = () => {
     }
   };
 
-  if (isLoading) return <Loading />;
+  if (isLoading || !builtInCoupons) return <Loading />;
 
   const hiddenCount = orderedItems.filter(isItemHidden).length;
   const actionsFor = (item: CouponListItem, index: number) =>

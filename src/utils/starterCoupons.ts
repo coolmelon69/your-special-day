@@ -21,7 +21,7 @@ export interface StarterCoupon {
 }
 
 /** Accounts made before this moment had the zoo coupon in their book. */
-export const COUPON_SWAP_AT = Date.parse("2026-12-29T16:30:00Z");
+export const COUPON_SWAP_AT = Date.parse("2026-12-29T17:00:00Z");
 
 const ZOO: StarterCoupon = {
   id: 1,
@@ -67,27 +67,45 @@ const REST: StarterCoupon[] = [
 export const starterCoupons = (keepsZoo: boolean): StarterCoupon[] => [keepsZoo ? ZOO : NEUTRAL, ...REST];
 
 /** Not knowing counts as before: an unreadable date never changes someone's book. */
-export const fromBeforeSwap = (at: string | number | null | undefined): boolean => {
+const fromBeforeSwap = (at: string | number | null | undefined): boolean => {
   const time = typeof at === "number" ? at : Date.parse(at ?? "");
   return Number.isNaN(time) || time < COUPON_SWAP_AT;
 };
 
 interface Book {
-  userId: string | undefined;
   accountCreatedAt: string | null | undefined;
-  couple: { ownerId: string; partnerId: string | null; createdAt: string | null } | null;
-  /** When the oldest of the couple's own coupons was written, if there are any. */
+  couple: { partnerId: string | null; createdAt: string | null } | null;
+  /** When the oldest of the coupons they wrote was made, if there are any. */
   oldestCouponAt?: number | null;
 }
 
 /**
- * Whether this person's book is one that had the zoo coupon.
+ * Whether this is a book that had the zoo coupon.
  *
- * Linking gives a partner the owner's book, so the owner's age decides for
- * both. A partner can't read when the owner signed up, but a couple or a
- * coupon from before the swap can only belong to an account from before it.
+ * A partner can't read when the other one signed up, so two linked people go
+ * by what both can read: when they paired, and the coupons they share. That
+ * way they always see the same words.
  */
-export const keepsZooCoupon = ({ userId, accountCreatedAt, couple, oldestCouponAt = null }: Book): boolean =>
-  couple && couple.partnerId === userId
-    ? fromBeforeSwap(couple.createdAt) || (oldestCouponAt !== null && fromBeforeSwap(oldestCouponAt))
-    : fromBeforeSwap(accountCreatedAt);
+export const keepsZooCoupon = ({ accountCreatedAt, couple, oldestCouponAt = null }: Book): boolean =>
+  (oldestCouponAt !== null && fromBeforeSwap(oldestCouponAt)) || fromBeforeSwap(couple?.partnerId ? couple.createdAt : accountCreatedAt);
+
+/* ── remembered per account on this device, for when the couple can't be read ── */
+
+const bookKey = (userId: string): string => `first-coupon:${userId}`;
+
+export const rememberedZoo = (store: Pick<Storage, "getItem"> | null, userId: string): boolean | null => {
+  try {
+    const kept = store?.getItem(bookKey(userId));
+    return kept === "zoo" ? true : kept === "neutral" ? false : null;
+  } catch {
+    return null;
+  }
+};
+
+export const rememberZoo = (store: Pick<Storage, "setItem"> | null, userId: string, keepsZoo: boolean): void => {
+  try {
+    store?.setItem(bookKey(userId), keepsZoo ? "zoo" : "neutral");
+  } catch {
+    // Storage blocked: the database is asked each time.
+  }
+};
