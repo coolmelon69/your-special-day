@@ -61,8 +61,8 @@ test("6 the samples speak for nobody, and point at no one's own place", () => {
 test("6 the built-in stops and coupons that accounts use haven't moved", () => {
   const stops = read("src/components/TimelineSection.tsx");
   for (const title of ["Breakfast Quest", "Flower Gathering", "Feast Time", "Memory Capture", "Melody Hour", "Starlight Banquet"]) assert.ok(stops.includes(`title: "${title}"`), title);
-  for (const file of ["src/contexts/AdventureContext.tsx", "src/components/admin/CouponsManager.tsx"])
-    for (const title of ["Free Zoo Negara Entry", "Dinner Choice", "Movie Pick"]) assert.ok(read(file).includes(`title: "${title}"`), `${file}: ${title}`);
+  const coupons = read("src/utils/starterCoupons.ts");
+  for (const title of ["Free Zoo Negara Entry", "Dinner Choice", "Movie Pick"]) assert.ok(coupons.includes(`title: "${title}"`), title);
 });
 test("7 a coupon really opens at its own number of stamps, in the app and in the database", () => {
   assert.match(read("src/components/GiftCouponsSection.tsx"), /completedStamps >= coupon\.requiredStamps/);

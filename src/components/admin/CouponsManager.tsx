@@ -24,41 +24,11 @@ import {
 import { loadCustomCouponsResult } from "@/utils/supabaseSync";
 import { getCurrentUser } from "@/utils/auth";
 import { resetCoupon, resetAllCoupons, convertCouponId } from "@/utils/redeemCoupon";
+import { useAdventure } from "@/contexts/AdventureContext";
+import { keepsZooCoupon, starterCoupons, type StarterCoupon } from "@/utils/starterCoupons";
 import { duplicateCouponDraft, insertAfter } from "@/utils/duplicateAdminItems";
 
-/** The coupons that come with the site. Exported for the count on the contents page. */
-// eslint-disable-next-line react-refresh/only-export-components
-export const DEFAULT_COUPONS = [
-  {
-    id: 1,
-    title: "Free Zoo Negara Entry",
-    description: "A fun day exploring the zoo together!",
-    emoji: "🦁",
-    color: "from-pink-400 to-rose-500",
-    requiredStamps: 1,
-    category: "adventure",
-  },
-  {
-    id: 2,
-    title: "Dinner Choice",
-    description: "Pick any restaurant, my treat!",
-    emoji: "🍽️",
-    color: "from-amber-400 to-orange-500",
-    requiredStamps: 2,
-    category: "romantic",
-  },
-  {
-    id: 3,
-    title: "Movie Pick",
-    description: "You choose the movie, no complaints!",
-    emoji: "🎬",
-    color: "from-purple-400 to-indigo-500",
-    requiredStamps: 3,
-    category: "romantic",
-  },
-];
-
-type DefaultCoupon = (typeof DEFAULT_COUPONS)[number];
+type DefaultCoupon = StarterCoupon;
 
 type CouponListItem =
   | { type: "default"; coupon: DefaultCoupon; id: string }
@@ -158,6 +128,9 @@ const CouponsManager = () => {
   /** What the form held when it opened, to tell whether anything changed. */
   const [openedWith, setOpenedWith] = useState<CouponForm>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  // The same first coupon as in the couple's book.
+  const { user, couple } = useAdventure();
+  const builtIns = starterCoupons(keepsZooCoupon({ userId: user?.id, accountCreatedAt: user?.created_at, couple }));
   const latestToggle = useRef<(id: string) => Promise<void>>(async () => {});
 
   useEffect(() => {
@@ -279,7 +252,7 @@ const CouponsManager = () => {
     }
   };
 
-  const orderedItems = buildOrderedCouponList(DEFAULT_COUPONS, coupons, couponOrder);
+  const orderedItems = buildOrderedCouponList(builtIns, coupons, couponOrder);
   const isItemHidden = (item: CouponListItem) =>
     item.type === "default" ? disabledDefaultCoupons.includes(item.coupon.id) : Boolean(item.coupon.hidden);
   const priceOf = (item: CouponListItem) => (item.type === "custom" ? item.coupon.priceCoins ?? 0 : 0);
@@ -311,7 +284,7 @@ const CouponsManager = () => {
      until Save, and the saved copy is a brand new custom coupon (new id, so no
      redemptions carry over), placed right under the original. */
   const openCopy = (item: CouponListItem) => {
-    const draft = duplicateCouponDraft(item.coupon, [...DEFAULT_COUPONS, ...coupons]);
+    const draft = duplicateCouponDraft(item.coupon, [...builtIns, ...coupons]);
     show(
       { mode: "copy", sourceKey: item.id },
       {
@@ -562,7 +535,7 @@ const CouponsManager = () => {
                 />
               </Field>
               <Field label="Title" htmlFor="coupon-title">
-                <input id="coupon-title" className={inputCls} value={form.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Free Zoo Entry" required />
+                <input id="coupon-title" className={inputCls} value={form.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Breakfast in bed" required />
               </Field>
             </div>
             <Field label="Description" htmlFor="coupon-description">

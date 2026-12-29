@@ -57,7 +57,7 @@ const cases: Array<[string, () => void]> = [
   ["one list only: the book and the editor can't drift apart", () => {
     for (const file of ["src/contexts/AdventureContext.tsx", "src/components/admin/CouponsManager.tsx"]) {
       const code = readFileSync(file, "utf8");
-      assert.doesNotMatch(code, /zoo/i, file);
+      assert.doesNotMatch(code, /Zoo Negara|title: "(Dinner Choice|Movie Pick)"/, file);
       assert.match(code, /starterCoupons\(/, file);
     }
   }],

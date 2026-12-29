@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Lock, LogOut, Pencil } from "lucide-react";
-import { DEFAULT_COUPONS } from "@/components/admin/CouponsManager";
 import { LiveMark, formatPlanDate } from "@/components/admin/DatePlansManager";
 import { ADMIN_ICONS } from "@/components/admin/adminIcons";
 import { GroupLabel, SectionHead } from "@/components/admin/kit/Parts";
@@ -13,11 +12,15 @@ import { useShopOpen } from "@/hooks/useShopOpen";
 import { cn } from "@/lib/utils";
 import { adminGroups, countLine, type AdminSectionId } from "@/utils/adminSections";
 import { getAdminSettings, getAllCustomCoupons, loadHiddenDefaults } from "@/utils/adminStorage";
+import { starterCoupons } from "@/utils/starterCoupons";
 import { loadCustomCouponsResult } from "@/utils/supabaseSync";
 import { isSiteOwner, loadCouple } from "@/utils/couples";
 import { withLegacyPlan, type DatePlan } from "@/utils/datePlans";
 import { loadDatePlans } from "@/utils/datePlansSync";
 import { listMyMysteryGifts } from "@/utils/mysteryGifts";
+
+/** Counted by id, which is the same whichever first coupon a book has. */
+const BUILT_IN_COUPONS = starterCoupons(true);
 
 type Lines = Partial<Record<AdminSectionId, string>>;
 
@@ -29,8 +32,8 @@ const loadLines = (add: (lines: Lines) => void) => {
       // What's in the cloud wins over this device's copy, as in the section itself.
       const custom = saved.ok ? saved.data : kept;
       const off = (ours ?? local).disabledDefaultCoupons ?? [];
-      const hidden = custom.filter((c) => c.hidden).length + DEFAULT_COUPONS.filter((c) => off.includes(c.id)).length;
-      return { coupons: countLine(custom.length + DEFAULT_COUPONS.length, hidden, "coupon") };
+      const hidden = custom.filter((c) => c.hidden).length + BUILT_IN_COUPONS.filter((c) => off.includes(c.id)).length;
+      return { coupons: countLine(custom.length + BUILT_IN_COUPONS.length, hidden, "coupon") };
     }),
   );
   void quietly(

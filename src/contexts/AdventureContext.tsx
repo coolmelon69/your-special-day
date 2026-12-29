@@ -20,6 +20,7 @@ import {
 } from "@/utils/coinRewards";
 import { DEFAULT_TRAINER_CONFIG, type TrainerCardConfig } from "@/utils/trainerCard";
 import { resolveCoupleSettings } from "@/utils/coupleSettings";
+import { fromBeforeSwap, keepsZooCoupon, starterCoupons } from "@/utils/starterCoupons";
 import { loadCoupleSettings } from "@/utils/supabaseSync";
 import { loadClaimedGifts, giftToCoupon } from "@/utils/mysteryGifts";
 import TrainerOnboarding from "@/components/TrainerOnboarding";
@@ -1002,6 +1003,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       let wholeBook = true;
       let disabledIds: number[] = [];
       let couponOrder: string[] = [];
+      const coupleRead = loadCoupleResult(user.id);
       try {
         const { settings, couponsOk } = await readAdminSettings();
         wholeBook = couponsOk;
@@ -1011,42 +1013,14 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         console.warn("Could not load admin settings for coupons, using defaults:", settingsError);
       }
 
-      const defaultCoupons: CouponType[] = [
-        {
-          id: 1,
-          title: "Free Zoo Negara Entry",
-          description: "A fun day exploring the zoo together!",
-          emoji: "🦁",
-          color: "from-pink-400 to-rose-500",
-          requiredStamps: 1,
-          category: "adventure",
-        },
-        {
-          id: 2,
-          title: "Dinner Choice",
-          description: "Pick any restaurant, my treat!",
-          emoji: "🍽️",
-          color: "from-amber-400 to-orange-500",
-          requiredStamps: 2,
-          category: "romantic",
-        },
-        {
-          id: 3,
-          title: "Movie Pick",
-          description: "You choose the movie, no complaints!",
-          emoji: "🎬",
-          color: "from-purple-400 to-indigo-500",
-          requiredStamps: 3,
-          category: "romantic",
-        },
-      ].filter((coupon) => !disabledIds.includes(coupon.id as number));
-
       let customCoupons: any[] = [];
+      let oldestCouponAt: number | null = null;
       console.log("Loading custom coupons for user:", user.email);
       try {
         const couponsResult = await loadCustomCouponsResult();
         if (couponsResult.ok) {
           customCoupons = couponsResult.data;
+          if (customCoupons.length > 0) oldestCouponAt = Math.min(...customCoupons.map((coupon) => coupon.createdAt));
           // Only this phone's copy: a private window keeps none, and the book is fine without.
           await saveCustomCouponsToIndexedDB(couponsResult.data).catch((err) =>
             console.warn("Failed to keep a copy of the custom coupons:", err)
@@ -1067,6 +1041,18 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
           console.warn("Could not load custom coupons from IndexedDB:", fallbackError);
         }
       }
+
+      // Which first coupon this book has is up to whoever owns it. Without the
+      // couple, only an account from before the swap is sure to have the old one.
+      const pair = await coupleRead;
+      if (pair.ok === false && !fromBeforeSwap(user.created_at)) wholeBook = false;
+      const keepsZoo = keepsZooCoupon({
+        userId: user.id,
+        accountCreatedAt: user.created_at,
+        couple: pair.ok ? pair.couple : null,
+        oldestCouponAt,
+      });
+      const defaultCoupons: CouponType[] = starterCoupons(keepsZoo).filter((coupon) => !disabledIds.includes(coupon.id));
 
       /* Same as the stamps above: a hidden coupon leaves the book entirely,
          including one she already unlocked. The row and its place in
