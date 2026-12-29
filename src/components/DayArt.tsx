@@ -26,7 +26,7 @@ const Cup = () => (
 );
 
 export const DayArt = ({ className }: { className?: string }) => (
-  <svg viewBox="0 0 460 460" role="img" aria-label="A drawing of a day out: four stops on a route, a photo, a stamp and a coupon" data-art="day" className={className}>
+  <svg viewBox="0 0 460 460" role="img" aria-label="A drawing of a day out: three stops on a route, a photo, a stamp and a coupon" data-art="day" className={className}>
     <defs>
       <linearGradient id="day-sky" x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stopColor="hsl(var(--lilac-light))" />
