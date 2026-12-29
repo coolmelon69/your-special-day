@@ -7,7 +7,9 @@ import { toast } from "sonner";
 import { Eyebrow, DisplayHeading, StatBlock } from "@/components/editorial";
 import AchievementCard from "@/components/cafes/AchievementCard";
 import MedalDetailOverlay from "@/components/cafes/MedalDetailOverlay";
-import { useCafeCategories, useAllCafePlaces } from "@/hooks/useCafes";
+import CafeSignIn from "@/components/cafes/CafeSignIn";
+import CafesFailed from "@/components/cafes/CafesFailed";
+import { useCafeLists } from "@/hooks/useCafes";
 import { computeAchievements, type AchievementTierProgress } from "@/utils/cafeAchievements";
 import { burstConfetti } from "@/utils/particles";
 import { playStampSound } from "@/utils/sound";
@@ -29,12 +31,8 @@ const activeIdForTrack = (track: AchievementTierProgress[]): string | null =>
   track.find((tier) => !tier.unlocked)?.id ?? null;
 
 const CafeAchievementsPage = () => {
-  const categories = useCafeCategories();
-  const places = useAllCafePlaces();
-
-  const isPending = categories.isPending || places.isPending;
-  const error = (categories.error ?? places.error) as Error | null;
-  const achievements = computeAchievements(categories.data ?? [], places.data ?? []);
+  const { view, categories, places, retry } = useCafeLists();
+  const achievements = computeAchievements(categories, places);
   const tracks = groupByTrack(achievements);
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
 
@@ -43,7 +41,7 @@ const CafeAchievementsPage = () => {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   useEffect(() => {
-    if (isPending || error) return;
+    if (view !== "ready") return;
     const seen = getSeenAchievementIds();
     const fresh = achievements.filter((a) => a.unlocked && !seen.has(a.id));
     if (fresh.length === 0) return;
@@ -60,7 +58,7 @@ const CafeAchievementsPage = () => {
     // Runs once achievements finish loading; achievements is recomputed every
     // render from stable query data, so it isn't a dependency here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPending, error]);
+  }, [view]);
 
   return (
     <>
@@ -90,15 +88,21 @@ const CafeAchievementsPage = () => {
             </DisplayHeading>
           </motion.header>
 
-          {isPending && (
-            <p className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+          {view === "loading" && (
+            <p role="status" className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
               Tallying up…
             </p>
           )}
 
-          {error && <p className="font-sans text-sm text-destructive">{error.message}</p>}
+          {view === "signed-out" && (
+            <CafeSignIn title="Your badges go here">
+              Log in to see yours, or create an account and earn the first one.
+            </CafeSignIn>
+          )}
 
-          {!isPending && !error && (
+          {view === "failed" && <CafesFailed onRetry={retry} />}
+
+          {view === "ready" && (
             <>
               <StatBlock
                 value={unlockedCount}

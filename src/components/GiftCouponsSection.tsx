@@ -10,6 +10,8 @@ import { NotReady } from "./StopsNotReady";
 import { DisplayHeading } from "@/components/editorial";
 import { cn } from "@/lib/utils";
 import { useAdventure } from "@/contexts/AdventureContext";
+import { useHeroCopy } from "@/hooks/useHeroCopy";
+import { HERO_DEFAULTS } from "@/utils/heroCopy";
 import { redeemErrorMessage } from "@/utils/couponMessages";
 import {
   readCouponAchievements,
@@ -180,6 +182,7 @@ interface GiftCouponsSectionProps {
 
 const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
   const { coupons: contextCoupons, couponsStatus, refreshCoupons, refreshProfile, user, profile } = useAdventure();
+  const words = useHeroCopy();
   const [redeemedCoupons, setRedeemedCoupons] = useState<number[]>([]);
   const [selectedCoupon, setSelectedCoupon] = useState<Coupon | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -454,8 +457,9 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
             </DisplayHeading>
 
             <p className="mt-5 max-w-[52ch] text-lg leading-relaxed text-muted-foreground">
-              Every stamp you collect unlocks one. Each ticket is a promise I'll keep.
-              jangan malu-malu, guna je tau tau TAU!!!
+              Every stamp you collect unlocks one. Each ticket is a promise I'll keep.{" "}
+              {/* The couple's own line. Until it's in, the usual one holds its space unseen. */}
+              <span className={cn("break-words", !words && "invisible")}>{(words ?? HERO_DEFAULTS).coupons}</span>
             </p>
 
             <p className="mt-7 border-t border-dashed border-[hsl(var(--stock-shade))] pt-4 font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">

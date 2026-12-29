@@ -971,39 +971,34 @@ export const reorderCustomWrappedSlides = async (orderedIds: string[]): Promise<
 /**
  * Get the couple's (or solo account's) wording for the built-in /wrapped
  * slides, merged over the defaults. Order: the couple's own row, this
- * device's newer unsynced edit of it, the old global row as starting text,
- * then the defaults (see pickWrappedCopy).
+ * device's newer unsynced edit of it, then the defaults (see pickWrappedCopy).
  */
 export const getWrappedTemplateCopy = async (): Promise<WrappedTemplateCopy> => {
   try {
     const scope = await currentScope();
-    // Signed out: no per-scope cache to read; show the global starting text.
-    const cacheKey = scope ? wrappedCopyCacheKey(scope) : null;
+    if (!scope) return WRAPPED_TEMPLATE_DEFAULTS;
+    const cacheKey = wrappedCopyCacheKey(scope);
 
     let cache: WrappedCopySource<WrappedTemplateCopy> = null;
-    if (cacheKey) {
-      try {
-        const database = await getDB();
-        const store = database
-          .transaction([STORES.WRAPPED_TEMPLATE], "readonly")
-          .objectStore(STORES.WRAPPED_TEMPLATE);
-        const local = await new Promise<WrappedTemplateCopy | null>((resolve, reject) => {
-          const request = store.get(cacheKey);
-          request.onsuccess = () => resolve(request.result ?? null);
-          request.onerror = () => reject(new Error("Failed to get wrapped template copy"));
-        });
-        if (local) cache = { content: local, updatedAt: local.updatedAt || 0 };
-      } catch (cacheError) {
-        console.warn("Could not read cached wrapped template copy:", cacheError);
-      }
+    try {
+      const database = await getDB();
+      const store = database
+        .transaction([STORES.WRAPPED_TEMPLATE], "readonly")
+        .objectStore(STORES.WRAPPED_TEMPLATE);
+      const local = await new Promise<WrappedTemplateCopy | null>((resolve, reject) => {
+        const request = store.get(cacheKey);
+        request.onsuccess = () => resolve(request.result ?? null);
+        request.onerror = () => reject(new Error("Failed to get wrapped template copy"));
+      });
+      if (local) cache = { content: local, updatedAt: local.updatedAt || 0 };
+    } catch (cacheError) {
+      console.warn("Could not read cached wrapped template copy:", cacheError);
     }
 
-    const { mine, starter } = await loadWrappedTemplateCopy(scope);
+    const mine = await loadWrappedTemplateCopy(scope);
 
-    // Keep this device's cache of the couple's own row current. Only the
-    // couple's own text is cached, never the global starter, so a later
-    // save by the setter can't be shadowed by a stale starter copy.
-    if (cacheKey && mine && (!cache || mine.updatedAt > cache.updatedAt)) {
+    // Keep this device's cache of the couple's own row current.
+    if (mine && (!cache || mine.updatedAt > cache.updatedAt)) {
       getDB()
         .then((db) => {
           db.transaction([STORES.WRAPPED_TEMPLATE], "readwrite")
@@ -1015,7 +1010,7 @@ export const getWrappedTemplateCopy = async (): Promise<WrappedTemplateCopy> => 
         });
     }
 
-    return mergeWrappedTemplateCopy(pickWrappedCopy({ mine, cache, starter }));
+    return mergeWrappedTemplateCopy(pickWrappedCopy({ mine, cache }));
   } catch (error) {
     console.error("Error getting wrapped template copy:", error);
     return WRAPPED_TEMPLATE_DEFAULTS;

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Play, Heart } from 'lucide-react';
 import { Eyebrow, DisplayHeading } from '@/components/editorial';
+import { useAdventure } from '@/contexts/AdventureContext';
 import { useCustomWrappedSlides } from '@/hooks/useCustomWrappedSlides';
 import { useWrappedStats } from '@/hooks/useWrappedStats';
 import { chapterCount } from '@/utils/wrappedChapters';
@@ -10,7 +11,9 @@ import { chapterCount } from '@/utils/wrappedChapters';
 const WrappedTeaserCard = () => {
   const navigate = useNavigate();
   const [imageError, setImageError] = useState(false);
-  const chapters = chapterCount(useWrappedStats().galleryPhotos.length > 0, useCustomWrappedSlides().length);
+  const { stopsStatus } = useAdventure();
+  const { galleryPhotos, year } = useWrappedStats();
+  const chapters = chapterCount(galleryPhotos.length > 0, useCustomWrappedSlides().length);
 
   return (
     <motion.section
@@ -32,9 +35,12 @@ const WrappedTeaserCard = () => {
 
           {/* Text side */}
           <div className="relative z-10 p-8 md:p-12 flex flex-col justify-center">
-            <Eyebrow no="2025">Year in Review</Eyebrow>
-            <DisplayHeading as="h2" className="mt-4">
-              Your year, <em>wrapped</em>
+            {/* The year comes from the stops, so these keep their space until those are in. */}
+            <Eyebrow no={year ? String(year) : undefined} className={stopsStatus === 'loading' ? 'invisible' : ''}>
+              {year ? 'Year in Review' : 'Your day, wrapped'}
+            </Eyebrow>
+            <DisplayHeading as="h2" className={stopsStatus === 'loading' ? 'invisible mt-4' : 'mt-4'}>
+              Your {year ? 'year' : 'day'}, <em>{year ? 'wrapped' : 'played back'}</em>
               <span className="dot-accent">.</span>
             </DisplayHeading>
             <p className="text-lg text-muted-foreground max-w-[44ch] mt-5">

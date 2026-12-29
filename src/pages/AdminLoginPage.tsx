@@ -44,7 +44,8 @@ const AdminLoginPage = () => {
 
   const goToAdmin = () => {
     const from = (location.state as { from?: Location })?.from;
-    navigate(from?.pathname || "/admin", { replace: true });
+    // With its section, so a link like /admin#plans opens the date plans.
+    navigate(from ? `${from.pathname}${from.hash}` : "/admin", { replace: true });
   };
 
   // Signed in and running the date: use the live admin session or start one, and

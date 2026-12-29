@@ -3,6 +3,7 @@ import { DisplayHeading, EditorialFigure, Eyebrow, Pill, StatBlock } from "@/com
 import { formatClock, formatDuration, timeOutWords } from "@/utils/wrappedStats";
 import type { WrappedStats } from "@/types/wrapped";
 import type { CustomWrappedSlide, WrappedSlideIcon, WrappedTemplateCopy } from "@/types/admin";
+import { introWords } from "./copy";
 import { applyHeadingTokens, applyTokens } from "@/utils/wrappedTemplate";
 import PolaroidStack from "./PolaroidStack";
 
@@ -22,22 +23,26 @@ const Frame = ({ children, center = false }: { children: React.ReactNode; center
   </div>
 );
 
-export const IntroSlide = ({ stats, copy }: SlideProps) => (
-  <Frame center>
-    <Eyebrow no="Nº 01" className="mb-6">
-      {copy.intro.eyebrow}
-    </Eyebrow>
-    <DisplayHeading className="mb-6">
-      {copy.intro.heading.before}
-      <br />
-      <em>{copy.intro.heading.emphasis}</em>
-      {copy.intro.heading.after}
-    </DisplayHeading>
-    <p className="font-mono text-[13px] uppercase tracking-[0.12em] text-muted-foreground mt-4">
-      {stats.isMock ? copy.intro.mockHint : copy.intro.hint}
-    </p>
-  </Frame>
-);
+export const IntroSlide = ({ stats, copy }: SlideProps) => {
+  const intro = introWords(copy.intro, stats.year);
+
+  return (
+    <Frame center>
+      <Eyebrow no="Nº 01" className="mb-6">
+        {intro.eyebrow}
+      </Eyebrow>
+      <DisplayHeading className="mb-6">
+        {intro.heading.before}
+        <br />
+        <em>{intro.heading.emphasis}</em>
+        {intro.heading.after}
+      </DisplayHeading>
+      <p className="font-mono text-[13px] uppercase tracking-[0.12em] text-muted-foreground mt-4">
+        {stats.isMock ? intro.mockHint : intro.hint}
+      </p>
+    </Frame>
+  );
+};
 
 export const NumbersSlide = ({ stats, copy }: SlideProps) => (
   <Frame>

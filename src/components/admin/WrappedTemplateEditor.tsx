@@ -66,6 +66,7 @@ const SLIDES: SlideSpec[] = [
     blurb: "The opening card, the first thing they see.",
     eyebrow: ["intro", "eyebrow"],
     heading: ["intro", "heading"],
+    sample: { year: String(new Date().getFullYear()) },
     fields: [
       { label: "Hint", path: ["intro", "hint"] },
       { label: "Mock hint (shown when nothing was collected)", path: ["intro", "mockHint"] },

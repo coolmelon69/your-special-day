@@ -19,6 +19,7 @@ import { Eyebrow, KineticHeading, EditorialFigure } from "@/components/editorial
 import DevelopFilmPanel from "@/components/DevelopFilmPanel";
 import { mosaicLayout, stepPhotoIndex, type MosaicVariant } from "@/utils/memoryBookMosaic";
 import { cn } from "@/lib/utils";
+import { useHeroCopy } from "@/hooks/useHeroCopy";
 import { useDialogLayer } from "@/hooks/useDialogLayer";
 
 const ACHIEVEMENT_STORAGE_KEY = "coupon-achievements";
@@ -77,6 +78,7 @@ const MemoryBookPage = () => {
 
 const MemoryBook = () => {
   const { getAllPhotos, itineraryState, stopsStatus, deletePhoto, refreshPhotos, reloadPhotosFromCloud, user, coupons, upsertPhoto } = useAdventure();
+  const words = useHeroCopy();
   const location = useLocation();
   const [pages, setPages] = useState<MemoryBookPage[]>([]);
   const [undevelopedPhotos, setUndevelopedPhotos] = useState<Photo[]>([]);
@@ -165,7 +167,7 @@ const MemoryBook = () => {
       });
       const displayCouponsRedeemed = redeemedCouponTitles.filter((t) => t !== "Treasure claimed").length;
       const stats = { stampsCompleted, stampsTotal, couponsRedeemed, redeemedCouponTitles, displayCouponsRedeemed };
-      const html = await generateMemoryBookHTML(pages, stats);
+      const html = await generateMemoryBookHTML(pages, stats, words?.bookDate);
       downloadMemoryBook(html);
     } catch (error) {
       console.error("Error generating memory book:", error);

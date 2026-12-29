@@ -29,6 +29,8 @@ const FIELDS: { id: Field; label: string; hint?: string; rows?: number }[] = [
   { id: "heading", label: "Big headline", rows: 3 },
   { id: "pink", label: "Words in pink", hint: "Type them exactly as they appear in the headline." },
   { id: "intro", label: "Text underneath", hint: "Leave empty to hide it.", rows: 4 },
+  { id: "coupons", label: "Line on the coupon page", hint: "Ends the opening on your coupon page. Leave empty to hide it.", rows: 2 },
+  { id: "bookDate", label: "Date on the memory book receipt", hint: "For example the day you got together. Leave empty to hide it." },
 ];
 
 const ERRORS: Partial<Record<Status, string>> = {
@@ -40,7 +42,7 @@ const ERRORS: Partial<Record<Status, string>> = {
 
 const same = (a: HeroCopy, b: HeroCopy) => FIELDS.every(({ id }) => a[id] === b[id]);
 
-/** Admin → Home page: the words at the top of this couple's main page. */
+/** Admin → Home page: this couple's own words (see utils/heroCopy.ts). */
 const HomePageEditor = () => {
   const { user } = useAdventure();
   /** What the main page shows now. Null until it has loaded. */
@@ -87,7 +89,7 @@ const HomePageEditor = () => {
 
   useUnsaved("page", changed);
 
-  const intro = <SectionHead title="Home page" sub="The words at the top of your main page. Only the two of you see them." />;
+  const intro = <SectionHead title="Home page" sub="The words at the top of your main page, and a line each on two others. Only the two of you see them." />;
 
   if (!live) {
     return (
@@ -171,7 +173,7 @@ const HomePageEditor = () => {
           ) : status === "saved" ? (
             <p className="flex flex-wrap items-center gap-x-2 text-foreground">
               <Check className="h-4 w-4 text-primary" />
-              Saved. Your main page is updated.
+              Saved. Your pages are updated.
               <Link to="/" className="inline-flex min-h-11 items-center underline underline-offset-4">
                 View main page
               </Link>

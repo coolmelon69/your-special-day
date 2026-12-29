@@ -19,7 +19,7 @@ const LEFT_ALONE: Record<string, RegExp> = {
 };
 
 const shipped = (readdirSync("src", { recursive: true }) as string[])
-  .map((f) => `src/${f.replaceAll("\\", "/")}`)
+  .map((f) => `src/${f.split("\\").join("/")}`)
   .filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".check.ts"));
 
 /** Lines a visitor could see: comments are dropped. */
@@ -63,8 +63,8 @@ test("the footer has the product's name, the year and links, and nobody's name",
   const footer = read("src/components/Footer.tsx");
   assert.match(footer, /Your Special Day/);
   assert.match(footer, /\{year\}/);
-  assert.match(footer, /to="\/privacy"/);
-  assert.match(footer, /to="\/cafes"/);
+  assert.match(footer, /to: "\/privacy"/);
+  assert.match(footer, /to: "\/cafes"/);
   assert.doesNotMatch(footer, /made by hand|built by/i);
 });
 test("the coupon page's line is the couple's own, from the same place as the header", () => {

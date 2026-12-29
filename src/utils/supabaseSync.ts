@@ -26,7 +26,7 @@ export type LoadResult<T> = { ok: true; data: T } | { ok: false };
 //   - solo:    user_id = auth.uid() AND couple_id IS NULL
 // The helpers below make every query below match one of those shapes exactly
 // — drifting from them doesn't error, it just silently returns nothing.
-// Global tables (global_admin_settings, wrapped_template_copy), couple_settings
+// Global tables (global_admin_settings), couple_settings
 // (filed under whoever set the couple up) and personal paths (profiles, record_drop, buy_sku,
 // buy_item) are untouched — they stay keyed by user_id / are singleton rows.
 // ---------------------------------------------------------------------------
@@ -1287,8 +1287,9 @@ export const saveCoupleSettings = async (changes: Partial<CoupleSettings>): Prom
 // Critical issue #2: the old single global row (`wrapped_template_copy`, id
 // 'global') let any signed-in account rewrite everyone's /wrapped wording.
 // Each scope now has its own row in `couple_wrapped_copy`, written only by the
-// couple's setter (RLS checks couples.owner_id). The global row stays as
-// read-only starting text for a couple that hasn't saved its own yet.
+// couple's setter (RLS checks couples.owner_id). The global row is one couple's
+// own words and is no longer read: a couple with nothing saved gets the
+// built-in ones.
 // See docs/per-couple-wrapped-text.md.
 
 const missingTable = (code: string | undefined) => code === "PGRST205" || code === "42P01";
@@ -1340,56 +1341,33 @@ const toSource = (
   return { content, updatedAt };
 };
 
-/**
- * Load the caller's own /wrapped wording (`mine`, null when signed out or not
- * saved yet) and the old global row (`starter`). The /wrapped page itself is
- * public, so the starter is read without auth.
- */
+/** Load the caller's own /wrapped wording, or null when none is saved yet. */
 export const loadWrappedTemplateCopy = async (
-  scope: Scope | null
-): Promise<{
-  mine: WrappedCopySource<WrappedTemplateCopy>;
-  starter: WrappedCopySource<WrappedTemplateCopy>;
-}> => {
-  const empty = { mine: null, starter: null };
+  scope: Scope
+): Promise<WrappedCopySource<WrappedTemplateCopy>> => {
   if (!isSupabaseAvailable() || !supabase) {
-    return empty;
+    return null;
   }
 
   try {
-    const [mineResult, starterResult] = await Promise.all([
-      scope
-        ? supabase
-            .from("couple_wrapped_copy")
-            .select("content, updated_at")
-            .eq("id", wrappedCopyRowId(scope))
-            .maybeSingle()
-        : Promise.resolve({ data: null, error: null }),
-      supabase
-        .from("wrapped_template_copy")
-        .select("content, updated_at")
-        .eq("id", "global")
-        .maybeSingle(),
-    ]);
+    const { data, error } = await supabase
+      .from("couple_wrapped_copy")
+      .select("content, updated_at")
+      .eq("id", wrappedCopyRowId(scope))
+      .maybeSingle();
 
-    if (mineResult.error) {
-      if (missingTable(mineResult.error.code)) {
+    if (error) {
+      if (missingTable(error.code)) {
         console.warn("couple_wrapped_copy table doesn't exist yet. Please run sql/2026-12-19-per-couple-wrapped-text.sql in Supabase.");
       } else {
-        console.error("Error loading wrapped template copy:", mineResult.error);
+        console.error("Error loading wrapped template copy:", error);
       }
+      return null;
     }
-    if (starterResult.error && !missingTable(starterResult.error.code)) {
-      console.error("Error loading global wrapped template copy:", starterResult.error);
-    }
-
-    return {
-      mine: mineResult.error ? null : toSource(mineResult.data),
-      starter: starterResult.error ? null : toSource(starterResult.data),
-    };
+    return toSource(data);
   } catch (error) {
     console.error("Error in loadWrappedTemplateCopy:", error);
-    return empty;
+    return null;
   }
 };
 

@@ -59,7 +59,7 @@ test("all three café pages use it, and none is left with an endless loader", ()
   for (const page of ["CafesPage", "CafeCategoryPage", "CafeAchievementsPage"]) {
     const source = readFileSync(`src/pages/${page}.tsx`, "utf8");
     assert.match(source, /signed-out/, page);
-    assert.doesNotMatch(source, /isPending/, page);
+    assert.doesNotMatch(source, /(categories|places)\.isPending|categoryPending/, page);
   }
 });
 test("nothing is asked of the database until someone is signed in", () => {

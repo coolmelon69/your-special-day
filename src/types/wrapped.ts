@@ -56,6 +56,8 @@ export interface ReceiptItem {
 export interface WrappedStats {
   /** True only when nothing at all has been collected. */
   isMock: boolean;
+  /** The year of their day: from the stamps, else the plan's date. Null when there is neither. */
+  year: number | null;
   stampsCollected: number;
   stampsTotal: number;
   /** Epoch ms, or null when nothing is collected. These two, the span and the

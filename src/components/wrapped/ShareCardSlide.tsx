@@ -46,7 +46,7 @@ const ShareCardSlide = ({ stats, onReplay }: ShareCardSlideProps) => {
         ref={cardRef}
         className="w-full max-w-sm bg-card border border-border rounded-2xl px-7 py-8"
       >
-        <Eyebrow no="2025" className="mb-5">
+        <Eyebrow no={stats.year ? String(stats.year) : undefined} className="mb-5">
           Our Wrapped
         </Eyebrow>
         <DisplayHeading as="h2" className="mb-7">

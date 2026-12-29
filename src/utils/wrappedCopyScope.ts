@@ -51,21 +51,18 @@ export const canEditWrappedCopy = (
 
 /**
  * Which copy to show: the scope's own row, unless this device's cache of that
- * same scope is newer (an unsynced edit); then the old global row as starting
- * text; then null, meaning the built-in defaults. The global row never beats
- * the couple's own text, however recently it changed.
+ * same scope is newer (an unsynced edit); then null, meaning the built-in
+ * defaults. The old site-wide row (`wrapped_template_copy`) holds one couple's
+ * own words, so it's no longer read: every new couple started out with them.
  */
 export const pickWrappedCopy = <T>({
   mine,
   cache,
-  starter,
 }: {
   mine: WrappedCopySource<T>;
   cache: WrappedCopySource<T>;
-  starter: WrappedCopySource<T>;
 }): T | null => {
   if (mine && cache) return cache.updatedAt > mine.updatedAt ? cache.content : mine.content;
   if (mine) return mine.content;
-  if (cache) return cache.content;
-  return starter ? starter.content : null;
+  return cache ? cache.content : null;
 };

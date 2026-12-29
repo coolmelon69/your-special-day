@@ -98,7 +98,7 @@ const WrappedPage = () => {
   return (
     <>
       <Helmet>
-        <title>Your 2025 Wrapped - Your Special Day</title>
+        <title>{`Your ${stats.year ? `${stats.year} ` : ""}Wrapped - Your Special Day`}</title>
       </Helmet>
       {/* The story starts playing by itself, so it waits for its numbers. */}
       {stopsStatus === "ready" && copyReady && audioReady ? (

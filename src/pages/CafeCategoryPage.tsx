@@ -19,15 +19,18 @@ import { Eyebrow, DisplayHeading } from "@/components/editorial";
 import PlaceRow, { WishlistRow } from "@/components/cafes/PlaceRow";
 import PlaceSheet from "@/components/cafes/PlaceSheet";
 import PlaceDetailSheet from "@/components/cafes/PlaceDetailSheet";
-import { useCafeCategoryBySlug, useCafePlaces, useDeleteCategory } from "@/hooks/useCafes";
+import CafeSignIn from "@/components/cafes/CafeSignIn";
+import CafesFailed from "@/components/cafes/CafesFailed";
+import { useCafeLists, useDeleteCategory } from "@/hooks/useCafes";
 import { rankPlaces, splitByStatus, type RankedPlace } from "@/utils/cafeRanking";
 import type { CafePlace, PlaceStatus } from "@/types/cafes";
 
 const CafeCategoryPage = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { category, isPending: categoryPending, error: categoryError } = useCafeCategoryBySlug(slug);
-  const places = useCafePlaces(category?.id);
+  const { view, categories, places: allPlaces, retry } = useCafeLists();
+  const category = view === "ready" ? categories.find((c) => c.slug === slug) : undefined;
+  const places = allPlaces.filter((place) => place.category_id === category?.id);
   const deleteCategory = useDeleteCategory();
 
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -59,10 +62,8 @@ const CafeCategoryPage = () => {
     setSheetOpen(true);
   };
 
-  const ranked = rankPlaces(places.data);
-  const { wishlist } = splitByStatus(places.data);
-  const isPending = categoryPending || places.isPending;
-  const error = (categoryError ?? (places.error as Error | null)) ?? null;
+  const ranked = rankPlaces(places);
+  const { wishlist } = splitByStatus(places);
 
   return (
     <>
@@ -80,22 +81,21 @@ const CafeCategoryPage = () => {
             All categories
           </Link>
 
-          {isPending && (
-            <p className="mt-10 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+          {view === "loading" && (
+            <p role="status" className="mt-10 font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
               Loading…
             </p>
           )}
 
-          {error && (
-            <div className="mt-10 rounded-lg border border-destructive/30 bg-destructive/5 p-5">
-              <p className="font-sans text-sm text-destructive">{error.message}</p>
-              <Button variant="outline" className="mt-3" onClick={() => places.refetch()}>
-                Try again
-              </Button>
-            </div>
+          {view === "signed-out" && (
+            <CafeSignIn title="Your own list goes here" className="mt-10">
+              Log in to open your lists, or create an account to start one.
+            </CafeSignIn>
           )}
 
-          {!isPending && !error && !category && (
+          {view === "failed" && <CafesFailed onRetry={retry} className="mt-10" />}
+
+          {view === "ready" && !category && (
             <div className="mt-16 text-center">
               <p className="font-serif text-3xl italic text-muted-foreground">
                 No such list.
