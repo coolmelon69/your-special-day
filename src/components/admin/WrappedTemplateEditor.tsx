@@ -23,8 +23,9 @@ import { getWrappedTemplateCopy, updateWrappedTemplateCopy } from "@/utils/admin
 import { currentScope } from "@/utils/supabaseSync";
 import { loadCouple } from "@/utils/couples";
 import { canEditWrappedCopy } from "@/utils/wrappedCopyScope";
+import { resetCopyKeepingSoundtrack } from "@/utils/wrappedSoundtrack";
 
-type SlideKey = keyof Omit<WrappedTemplateCopy, "updatedAt">;
+type SlideKey = keyof Omit<WrappedTemplateCopy, "updatedAt" | "soundtrack" | "soundtrackPath" | "soundtrackName" | "soundtrackDuration">;
 type Path = string[];
 
 /* ── immutable get/set over the copy tree ───────────────────────────── */
@@ -318,7 +319,7 @@ const WrappedTemplateEditor = () => {
     leave(async () => {
       setOpenKey(null);
       if (await ask({ title: "Reset every slide?", body: "Every slide goes back to its original words.", yes: "Reset all", danger: true })) {
-        await persist(WRAPPED_TEMPLATE_DEFAULTS, "The original words are back");
+        await persist(resetCopyKeepingSoundtrack(WRAPPED_TEMPLATE_DEFAULTS, saved), "The original words are back");
       }
     });
 

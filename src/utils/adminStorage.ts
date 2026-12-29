@@ -20,6 +20,7 @@ import { getCurrentUser } from "./auth";
 import { resolveCoupleSettings, type HiddenDefaults } from "./coupleSettings";
 import { WRAPPED_TEMPLATE_DEFAULTS } from "@/components/wrapped/copy";
 import { mergeWrappedTemplateCopy } from "./wrappedTemplate";
+import { nextWrappedCopyToPersist } from "./wrappedCopyPersist";
 import { currentScope } from "./supabaseSync";
 import { pickWrappedCopy, wrappedCopyCacheKey, type WrappedCopySource } from "./wrappedCopyScope";
 
@@ -1046,7 +1047,7 @@ export const updateWrappedTemplateCopy = async (
     request.onerror = () => reject(new Error("Failed to get current wrapped template copy"));
   });
 
-  const merged = mergeWrappedTemplateCopy({ ...current, ...copy });
+  const merged = mergeWrappedTemplateCopy(nextWrappedCopyToPersist(current, copy));
   const updated: WrappedTemplateCopy = { ...merged, updatedAt: Date.now() };
 
   await new Promise<void>((resolve, reject) => {

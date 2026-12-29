@@ -38,6 +38,7 @@ export interface DeleteDeps extends FileStore {
   /** The person they're linked with, or null. Throws if that can't be told. */
   getPartnerId: (userId: string) => Promise<string | null>;
   cards: FileStore & { copyFile: (from: string, to: string) => Promise<void> };
+  audio: FileStore;
   /** The database half. Throws if nothing was deleted. */
   deleteData: (userId: string, rule: SharedMemoriesRule) => Promise<void>;
 }
@@ -105,7 +106,7 @@ export const handleDeleteAccount = async (
   try {
     const partnerId = SHARED_MEMORIES_RULE === "handover" ? await deps.getPartnerId(userId) : null;
     if (partnerId) await handOverCards(deps, userId, partnerId);
-    for (const store of [deps, deps.cards]) {
+    for (const store of [deps, deps.cards, deps.audio]) {
       await removeAllFiles(store, userId);
       if ((await allFiles(store, userId)).length > 0) throw new Error("some files are still there");
     }
@@ -116,7 +117,7 @@ export const handleDeleteAccount = async (
   }
 
   // Another phone may have been uploading while this ran.
-  for (const store of [deps, deps.cards]) {
+  for (const store of [deps, deps.cards, deps.audio]) {
     await removeAllFiles(store, userId).catch((err) => console.error("delete-account: last sweep failed:", err));
   }
   return { status: 200, body: { status: "deleted" } };

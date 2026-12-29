@@ -21,6 +21,7 @@ export const INTRO = {
  * stats — see src/utils/wrappedTemplate.ts for the token list per slide.
  */
 export const WRAPPED_TEMPLATE_DEFAULTS: WrappedTemplateCopy = {
+  soundtrack: "beside_you",
   intro: {
     eyebrow: INTRO.eyebrow,
     heading: { before: INTRO.headingBefore, emphasis: INTRO.headingEmphasis, after: "?" },

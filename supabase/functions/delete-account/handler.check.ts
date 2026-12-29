@@ -39,6 +39,7 @@ const world = (over: Partial<DeleteDeps> = {}) => {
     `${BEN}/diary/e2/0.jpg`,
   ]);
   const cards = new Set<string>([`${ANA}/k1/front.jpg`, `${ANA}/k1/back.jpg`, `${BEN}/k2/back.jpg`]);
+  const audio = new Set<string>([`${ANA}/ours.mp3`, `${BEN}/theirs.mp3`]);
   const accounts = new Set([ANA, BEN]);
   const log: string[] = [];
   const deps: DeleteDeps = {
@@ -63,13 +64,17 @@ const world = (over: Partial<DeleteDeps> = {}) => {
         cards.add(to);
       },
     },
+    audio: {
+      listFolder: async (path, offset, limit) => listIn(audio, path, offset, limit),
+      removeFiles: async (paths) => { log.push("audio"); paths.forEach((p) => audio.delete(p)); },
+    },
     deleteData: async (userId, rule) => {
       log.push(`data:${userId}:${rule}`);
       accounts.delete(userId);
     },
     ...over,
   };
-  return { deps, files, cards, accounts, log };
+  return { deps, files, cards, audio, accounts, log };
 };
 
 const cases: Array<[string, () => Promise<void>]> = [
@@ -78,6 +83,7 @@ const cases: Array<[string, () => Promise<void>]> = [
     const r = await handleDeleteAccount(w.deps, { token: tokenFor(ANA, NOW - 20), body: { confirm: "DELETE" }, now: NOW });
     assert.deepEqual(r, { status: 200, body: { status: "deleted" } });
     assert.equal([...w.files].filter((f) => f.startsWith(ANA)).length, 0);
+    assert.equal([...w.audio].filter((f) => f.startsWith(ANA)).length, 0);
     assert.equal(w.accounts.has(ANA), false);
     assert.equal(w.log[0], "files");
     assert.equal(w.log.at(-1), `data:${ANA}:${SHARED_MEMORIES_RULE}`);
@@ -86,6 +92,7 @@ const cases: Array<[string, () => Promise<void>]> = [
     const w = world();
     await handleDeleteAccount(w.deps, { token: tokenFor(ANA, NOW - 20), body: { confirm: "DELETE" }, now: NOW });
     assert.deepEqual([...w.files].sort(), [`${BEN}/diary/e2/0.jpg`, `${BEN}/trainer/card.jpg`]);
+    assert.deepEqual([...w.audio], [`${BEN}/theirs.mp3`]);
     assert.equal(w.accounts.has(BEN), true);
   }],
   ["naming somebody else in the request still deletes only the caller", async () => {

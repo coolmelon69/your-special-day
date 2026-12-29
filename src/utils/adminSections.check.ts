@@ -26,6 +26,7 @@ for (const s of ADMIN_SECTIONS) {
 // --- The panel is the couple's (his rule, Dec 28) ---------------------------
 // Every section belongs to whoever set up the couple, so there is no list of
 // sections to hide from them. The site lock moved to /site-lock.
+assert.equal(ADMIN_SECTIONS.find((s) => s.id === "wrapped")?.hint, "Slide words, extra slides and soundtrack");
 assert.ok(ADMIN_SECTIONS.some((s) => s.id === "trainer"), "ranks are the couple's");
 assert.ok(!ADMIN_SECTIONS.some((s) => /site/i.test(s.id + s.label)), "the site lock isn't a couple's setting");
 assert.ok(!adminGroups().some((g) => /site/i.test(g.label)));
