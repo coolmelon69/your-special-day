@@ -129,7 +129,7 @@ const HeroKeepsakeStage = ({ appUrl = LIVE_APP_URL, onHowItWorks }: HeroKeepsake
             {...printIn(0.16)}
             className="mt-4 max-w-[468px] text-[15.5px] leading-[1.65] text-[#5b5266] sm:mt-6 sm:text-[17px]"
           >
-            Your Special Day is an interactive date-day companion for couples — pairing real-world GPS stamp check-ins, 35mm film memories, surprise gift coupons, a shared diary, and a Wrapped recap of your day together.
+            Plan the stops with your partner, check in with GPS at each one, take 35mm-style photos, hide gift coupons, write in a shared diary, and replay the day in Wrapped.
           </motion.p>
           <motion.div {...printIn(0.24)} className="mt-6 flex flex-col items-stretch gap-2.5 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">
             <PrimaryCta href={appUrl} className="w-full sm:w-auto">
@@ -159,7 +159,7 @@ const HeroKeepsakeStage = ({ appUrl = LIVE_APP_URL, onHowItWorks }: HeroKeepsake
         <motion.div
           {...printIn(0.2)}
           className="relative flex h-auto w-full items-center justify-center overflow-visible py-12 sm:py-10 lg:h-[740px] lg:py-0"
-          aria-label="Interactive keepsake preview of Your Special Day"
+          aria-label="Preview of a date day in Your Special Day"
         >
           <div
             aria-hidden="true"

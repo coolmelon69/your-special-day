@@ -44,7 +44,7 @@ const LandingMasthead = ({ appUrl = LIVE_APP_URL }: LandingMastheadProps) => {
       )}
     >
       <div className="mx-auto flex h-full max-w-[1320px] items-center justify-between gap-3 px-5 md:gap-5 md:px-6 lg:px-12">
-        <a href="#top" className="flex min-h-[44px] items-center gap-3.5" aria-label="Hehe — Your Special Day">
+        <a href="#top" className="flex min-h-[44px] items-center gap-3.5" aria-label="Hehe, Your Special Day">
           <span className="font-serif text-[26px] font-semibold leading-none tracking-[-0.025em] text-foreground md:text-[30px]">
             Hehe<span className="dot-accent">.</span>
           </span>

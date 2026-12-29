@@ -85,7 +85,7 @@ export const CouponsVisual = () => (
         <span className="absolute -bottom-1.5 -right-[7px] h-3 w-3 rounded-full bg-background shadow-[inset_0_0_0_1px_#e3d9ea]" />
         <div className="font-mono text-[8px] font-medium uppercase tracking-[0.1em] text-rose">Unlocked · 4 / 4 Stamps</div>
         <div className="mt-1 font-serif text-[20px] font-semibold leading-[1.08] text-foreground sm:text-[23px]">One Spontaneous Gelato Stop</div>
-        <div className="mt-[5px] text-[12px] text-muted-foreground">Present to your partner or scan QR at the counter</div>
+        <div className="mt-[5px] text-[12px] text-muted-foreground">Show this to your partner, or scan the QR at the counter</div>
       </div>
       <div className="flex flex-col items-center justify-center gap-1.5 rounded-r-[13px] bg-[linear-gradient(180deg,#faf5fd_0%,#fdf8fb_100%)] p-3">
         <QrMark />
@@ -123,7 +123,7 @@ export const DiaryVisual = () => (
       <p className="mt-4 font-serif text-[19px] italic leading-[1.38] text-foreground sm:text-[22px]">
         "Still thinking about that iced oat latte and how fast you found the hidden gelato voucher. Can't wait for golden hour."
       </p>
-      <div className="mt-3 font-script text-[20px] text-primary">— Yours, today & always</div>
+      <div className="mt-3 font-script text-[20px] text-primary">Yours, today and always</div>
       <div className="mt-4 flex items-center justify-between border-t border-border pt-3">
         <Pill variant="rose" className="bg-rose-light text-[#b4467d]">
           New Entry
