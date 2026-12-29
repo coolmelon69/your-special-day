@@ -144,7 +144,7 @@ const AdminShell = () => {
   return (
     <div className="min-h-screen bg-background pt-16 md:pt-20">
       <div className="mx-auto lg:grid lg:max-w-[1400px] lg:grid-cols-[252px_minmax(0,1fr)]">
-        <nav aria-label="Admin sections" className="sticky top-20 hidden h-[calc(100dvh-5rem)] flex-col overflow-y-auto border-r border-border px-4 py-6 lg:flex">
+        <nav aria-label="Customise sections" className="sticky top-20 hidden h-[calc(100dvh-5rem)] flex-col overflow-y-auto border-r border-border px-4 py-6 lg:flex">
           <RailButton view="contents" current={view === "contents"} onOpen={open} />
           {groups.map((group) => (
             <Fragment key={group.id}>
@@ -210,7 +210,7 @@ const AdminShell = () => {
 const AdminPanelPage = () => (
   <ProtectedRoute>
     <Helmet>
-      <title>Admin - Your Special Day</title>
+      <title>Customise - Your Special Day</title>
     </Helmet>
     <AdminProvider>
       <AdminShell />

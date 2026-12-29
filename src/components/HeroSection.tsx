@@ -4,6 +4,8 @@ import { ArrowRight, CheckSquare, Gift } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Eyebrow, EditorialFigure } from "@/components/editorial";
 import HeroHeading from "@/components/HeroHeading";
+import { DayArt } from "@/components/DayArt";
+import { usePageLook } from "@/hooks/usePageLook";
 import { HERO_DEFAULTS, type HeroCopy } from "@/utils/heroCopy";
 import { sideConfetti } from "@/utils/particles";
 
@@ -17,6 +19,7 @@ interface HeroSectionProps {
 const HeroSection = ({ copy }: HeroSectionProps) => {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
+  const look = usePageLook();
 
   // The one authored moment on this page: a small burst on arrival, then it's quiet.
   useEffect(() => {
@@ -103,7 +106,7 @@ const HeroSection = ({ copy }: HeroSectionProps) => {
           </motion.div>
         </div>
 
-        {/* ── Exhibit A ── */}
+        {/* ── Exhibit A for a linked couple, a neutral drawing for everyone else (pageLook.ts) ── */}
         <motion.figure
           /* Capped near the GIF's native size — blown up any further it goes soft. */
           className="m-0 w-full max-w-[460px] justify-self-center lg:justify-self-end"
@@ -111,38 +114,60 @@ const HeroSection = ({ copy }: HeroSectionProps) => {
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.7, delay: 0.12, ease: EASE }}
         >
-          <EditorialFigure
-            src="/images/gallery/heart-anime.gif"
-            alt="Roy Mustang holding a phone with a heart, captioned I love you"
-            dotGrid="br"
-            aspectClassName="aspect-square"
-            annotate={
-              <>
-                this is me,
-                <br />
-                every day,
-                <br />
-                about you.
-              </>
-            }
-          >
-            {/* The one cat that survived — stuck on like a sticker, on purpose. */}
-            <motion.span
-              className="sticker -left-5 -top-6 w-20 md:w-24"
-              aria-hidden="true"
-              initial={reduceMotion ? false : { opacity: 0, y: -12, rotate: 6 }}
-              animate={{ opacity: 1, y: 0, rotate: -8 }}
-              transition={{ duration: 0.6, delay: 0.8, ease: EASE }}
-            >
-              <img
-                src="/images/gallery/mmm_cat.png"
-                alt=""
-                className="block w-full rounded-[0.55rem]"
-              />
-            </motion.span>
-          </EditorialFigure>
+          {look === "couple" && (
+            <>
+              <EditorialFigure
+                src="/images/gallery/heart-anime.gif"
+                alt="Roy Mustang holding a phone with a heart, captioned I love you"
+                dotGrid="br"
+                aspectClassName="aspect-square"
+                annotate={
+                  <>
+                    this is me,
+                    <br />
+                    every day,
+                    <br />
+                    about you.
+                  </>
+                }
+              >
+                {/* The one cat that survived — stuck on like a sticker, on purpose. */}
+                <motion.span
+                  className="sticker -left-5 -top-6 w-20 md:w-24"
+                  aria-hidden="true"
+                  initial={reduceMotion ? false : { opacity: 0, y: -12, rotate: 6 }}
+                  animate={{ opacity: 1, y: 0, rotate: -8 }}
+                  transition={{ duration: 0.6, delay: 0.8, ease: EASE }}
+                >
+                  <img
+                    src="/images/gallery/mmm_cat.png"
+                    alt=""
+                    className="block w-full rounded-[0.55rem]"
+                  />
+                </motion.span>
+              </EditorialFigure>
 
-          <figcaption className="figure-cap">Exhibit A: the general feeling</figcaption>
+              <figcaption className="figure-cap">Exhibit A: the general feeling</figcaption>
+            </>
+          )}
+
+          {look === "standard" && (
+            <>
+              <div className="relative">
+                <span className="dotgrid -bottom-5 -right-5" />
+                <DayArt className="relative block w-full rounded-2xl border border-border" />
+              </div>
+              <figcaption className="figure-cap">A day out, start to finish</figcaption>
+            </>
+          )}
+
+          {/* Not known yet whose page this is: hold the space, show neither. */}
+          {look === null && (
+            <div aria-hidden className="invisible">
+              <div className="aspect-square w-full" />
+              <p className="figure-cap">&nbsp;</p>
+            </div>
+          )}
         </motion.figure>
       </div>
     </section>

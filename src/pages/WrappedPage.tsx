@@ -101,7 +101,7 @@ const WrappedPage = () => {
   return (
     <>
       <Helmet>
-        <title>Your 2025 Wrapped - Your Special Day</title>
+        <title>{`Your ${stats.year ? `${stats.year} ` : ""}Wrapped - Your Special Day`}</title>
       </Helmet>
       {!wrappedShows(wrappedOn) ? (
         <main className="grid min-h-screen place-items-center bg-background px-6 text-center">

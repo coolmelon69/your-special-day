@@ -3,10 +3,10 @@
  *
  *   node src/utils/heroCopy.check.ts
  *
- * The goal: "Happy birthday, Mochi…" is no longer fixed in the code. Whoever
- * set up the couple rewrites it in Admin → Home page. Only the two of them see
- * the new words; every other couple keeps its own. Until a couple writes its
- * own, the page reads exactly as it does today.
+ * The goal: whoever set up the couple rewrites the words in Admin → Home page.
+ * Only the two of them see the new words; every other couple keeps its own.
+ * Until a couple writes its own, the page reads like a product any couple can
+ * use: no names, no birthday (public readiness, Dec 29 2026).
  */
 import assert from "node:assert/strict";
 import {
@@ -14,6 +14,7 @@ import {
   cleanHeroForSave,
   heroDescription,
   heroPageTitle,
+  isPersonalised,
   loadHeroCopy,
   pinkIsMissing,
   readCachedHero,
@@ -27,21 +28,46 @@ const own = (over: object = {}) => ({ ...HERO_DEFAULTS, ...over });
 const kinds = (heading: string, pink: string) =>
   splitHeading(heading, pink).map((p) => `${p.kind}:${p.text}`);
 
-// ── 1. Nothing saved: the page reads exactly as today ──────────────────────
+// ── 1. Nothing saved: neutral words that fit any couple ────────────────────
 assert.deepEqual(resolveHeroCopy(null), HERO_DEFAULTS);
 assert.deepEqual(resolveHeroCopy(undefined), HERO_DEFAULTS);
 assert.equal(HERO_DEFAULTS.eyebrow, "Today's issue");
-assert.equal(HERO_DEFAULTS.heading, "Happy birthday, Mochi. Your whole day is in one place.");
+assert.equal(HERO_DEFAULTS.heading, "Plan your day together.");
 assert.deepEqual(kinds(HERO_DEFAULTS.heading, HERO_DEFAULTS.pink), [
-  "plain:Happy birthday, ",
-  "pink:Mochi",
-  "plain:. Your whole day is in one place",
+  "plain:Plan your day ",
+  "pink:together",
   "dot:.",
 ]);
-assert.equal(heroPageTitle(HERO_DEFAULTS), "Happy birthday, Mochi - Your Special Day");
+assert.doesNotMatch(JSON.stringify(HERO_DEFAULTS), /mochi|melon|birthday|jangan|2025/i);
+assert.equal(heroPageTitle(HERO_DEFAULTS), "Your Special Day", "the tab is the product's name, not a person's");
+
+// ── 1b. The two other lines a couple can make its own ──────────────────────
+assert.equal(HERO_DEFAULTS.coupons, "Tap a coupon to use it and your partner will see it.");
+assert.equal(HERO_DEFAULTS.bookDate, "", "no date on the memory book receipt until a couple writes one");
+assert.equal(resolveHeroCopy({ coupons: "guna je!" }).coupons, "guna je!", "a couple's own coupon line stays");
+assert.equal(resolveHeroCopy({ coupons: "" }).coupons, "", "cleared on purpose stays cleared");
+assert.equal(resolveHeroCopy({ bookDate: "Est. 19 Nov 2025" }).bookDate, "Est. 19 Nov 2025");
+assert.equal(
+  resolveHeroCopy({ heading: "Hi, Mochi.", pink: "Mochi", intro: "x", eyebrow: "halo" }).coupons,
+  HERO_DEFAULTS.coupons,
+  "words saved before these lines existed still work"
+);
+// The only change is the coupon line: it is saved, and the header is untouched.
+{
+  const c = cleanHeroForSave(own({ coupons: " Guna   je " }));
+  assert.ok(c.ok && c.value);
+  assert.equal(c.value.coupons, "Guna je");
+  assert.equal(c.value.heading, HERO_DEFAULTS.heading);
+  assert.equal(heroPageTitle(c.value), "Your Special Day");
+}
+
+// ── 1c. Whether a couple has made the page its own (the Start here card) ───
+assert.equal(isPersonalised(HERO_DEFAULTS), false);
+assert.equal(isPersonalised(own({ heading: "Hi, you." })), true);
+assert.equal(isPersonalised(own({ coupons: "Guna je" })), true);
 
 // ── 2. Saved words replace the built-in ones ───────────────────────────────
-const saved = { eyebrow: "Year two", heading: "Happy anniversary, Mochi!", pink: "anniversary", intro: "Hi." };
+const saved = { eyebrow: "Year two", heading: "Happy anniversary, Mochi!", pink: "anniversary", intro: "Hi.", coupons: "Guna je.", bookDate: "Est. 2024" };
 assert.deepEqual(resolveHeroCopy(saved), saved);
 assert.equal(heroPageTitle(resolveHeroCopy(saved)), "Happy anniversary, Mochi - Your Special Day");
 
@@ -93,8 +119,8 @@ assert.equal(heroPageTitle(own({ heading: "Hello you" })), "Hello you - Your Spe
 assert.ok(heroPageTitle(own({ heading: "word ".repeat(24).trim() })).length <= 80);
 assert.equal(
   heroDescription(HERO_DEFAULTS),
-  "Mochi's whole day in one place: the itinerary, the photos and the coupons to cash in.",
-  "nothing saved: the description stays as it is today"
+  "Plan your day together and keep the stops, photos and coupons in one place.",
+  "nothing saved: the same description as the rest of the site"
 );
 assert.equal(heroDescription(own({ intro: "Come in." })), "Come in.");
 assert.equal(heroDescription(own({ heading: "Hello", intro: "" })), "Hello");

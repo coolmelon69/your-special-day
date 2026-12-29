@@ -246,7 +246,7 @@ const TrainerOnboarding = ({ onSubmit, isSubmitting, userId, error }: TrainerOnb
                       Choose your <em>team</em>
                     </>
                   }
-                  hint="Sets the colour of your card. Only the admin can change it later."
+                  hint="Sets the colour of your card. Only whoever sets up your date can change it later."
                 >
                   <div className="grid gap-2.5">
                     {TEAMS.map((t) => {

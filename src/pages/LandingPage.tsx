@@ -70,7 +70,7 @@ const FEATURES = [
       </>
     ),
     description:
-      "Hide gift coupons and mystery reveals behind stamp milestones. When it's time, scan the QR code or tear the stub to claim coffee, dinner, or a secret gift.",
+      "Choose how many stamps each coupon takes to open. Once you have enough, scan its QR code or tear the stub to claim the coffee or the dinner. Mystery gifts come on a card with a code of their own.",
     tags: [
       { label: "Ticket Vouchers", variant: "rose" as const },
       { label: "QR Redeem", variant: "accent" as const },

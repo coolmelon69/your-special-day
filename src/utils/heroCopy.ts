@@ -1,10 +1,11 @@
 /**
- * The words at the top of the main page, editable in Admin → Home page.
+ * The words at the top of the main page, the line on the coupon page and the
+ * date on the memory book's receipt, editable in Admin → Home page.
  *
  * Each couple has its own, in `couple_hero_copy` (null or no row = the
  * original words below). Whoever set up the couple writes it and both of them
  * read it. No other couple is affected, and signed-out visitors see the
- * original words.
+ * original words, so those have to fit anyone.
  *
  * Deliberately free of imports so `heroCopy.check.ts` runs under plain node.
  */
@@ -18,14 +19,20 @@ export type HeroCopy = {
   pink: string;
   /** Text underneath. "" hides it. */
   intro: string;
+  /** Last line of the coupon page's opening. "" hides it. */
+  coupons: string;
+  /** Under the shop name on the memory book's receipt. "" hides it. */
+  bookDate: string;
 };
 
 export const HERO_DEFAULTS: HeroCopy = {
   eyebrow: "Today's issue",
-  heading: "Happy birthday, Mochi. Your whole day is in one place.",
-  pink: "Mochi",
+  heading: "Plan your day together.",
+  pink: "together",
   intro:
     "The stops we're making, the photos we take and the coupons you can cash in are all here. Start at the top and work your way down the day.",
+  coupons: "Tap a coupon to use it and your partner will see it.",
+  bookDate: "",
 };
 
 export const HERO_LIMITS: Record<keyof HeroCopy, number> = {
@@ -33,12 +40,17 @@ export const HERO_LIMITS: Record<keyof HeroCopy, number> = {
   heading: 120,
   pink: 60,
   intro: 300,
+  coupons: 160,
+  bookDate: 40,
 };
 
 const FIELDS = Object.keys(HERO_DEFAULTS) as (keyof HeroCopy)[];
 
 const isOriginal = (copy: HeroCopy): boolean =>
   FIELDS.every((field) => copy[field] === HERO_DEFAULTS[field]);
+
+/** This couple has written at least one of these lines itself. */
+export const isPersonalised = (copy: HeroCopy): boolean => !isOriginal(copy);
 
 /** One line, no doubled or odd spaces. */
 const tidy = (text: string): string => text.normalize("NFC").replace(/\s+/gu, " ").trim();
@@ -119,8 +131,10 @@ export const pinkIsMissing = (heading: string, pink: string): boolean =>
 const SITE_NAME = "Your Special Day";
 const TITLE_LIMIT = 60;
 
-/** The headline's first sentence, as the browser tab shows it. */
+/** The headline's first sentence, as the browser tab shows it. A couple who
+ *  hasn't written one gets the site's name alone. */
 export const heroPageTitle = (copy: HeroCopy): string => {
+  if (copy.heading === HERO_DEFAULTS.heading) return SITE_NAME;
   const sentence = copy.heading.match(/^(.+?)[.!?…]+(?=\s|$)/u)?.[1] ?? copy.heading;
   const chars = Array.from(sentence);
   const short = chars.length > TITLE_LIMIT ? `${chars.slice(0, TITLE_LIMIT - 1).join("").trim()}…` : sentence;
@@ -128,11 +142,13 @@ export const heroPageTitle = (copy: HeroCopy): string => {
 };
 
 const DEFAULT_DESCRIPTION =
-  "Mochi's whole day in one place: the itinerary, the photos and the coupons to cash in.";
+  "Plan your day together and keep the stops, photos and coupons in one place.";
 
 /** What search results and link previews say about the page. */
 export const heroDescription = (copy: HeroCopy): string =>
-  isOriginal(copy) ? DEFAULT_DESCRIPTION : copy.intro || copy.heading;
+  copy.heading === HERO_DEFAULTS.heading && copy.intro === HERO_DEFAULTS.intro
+    ? DEFAULT_DESCRIPTION
+    : copy.intro || copy.heading;
 
 /* ── remembered per account on this device, so old words never flash first ─ */
 
@@ -140,18 +156,18 @@ const cacheKey = (userId: string): string => `home-hero-copy:${userId}`;
 type Storage = { getItem(key: string): string | null; setItem(key: string, value: string): void };
 
 /** The words this account saw last here, or null if it has never loaded them. */
-export const readCachedHero = (storage: Storage, userId: string): HeroCopy | null => {
+export const readCachedHero = (storage: Storage | null, userId: string): HeroCopy | null => {
   try {
-    const raw = storage.getItem(cacheKey(userId));
+    const raw = storage?.getItem(cacheKey(userId));
     return raw ? resolveHeroCopy(JSON.parse(raw).saved) : null;
   } catch {
     return null;
   }
 };
 
-export const writeCachedHero = (storage: Storage, userId: string, saved: unknown): void => {
+export const writeCachedHero = (storage: Storage | null, userId: string, saved: unknown): void => {
   try {
-    storage.setItem(cacheKey(userId), JSON.stringify({ saved: saved ?? null }));
+    storage?.setItem(cacheKey(userId), JSON.stringify({ saved: saved ?? null }));
   } catch {
     // Storage blocked or full: the page still works, it just loads each time.
   }

@@ -16,11 +16,12 @@ import type { WrappedStats } from "@/types/wrapped";
  * they pass through without a cast.
  */
 export const useWrappedStats = (redeemedCount: number | null = 0): WrappedStats => {
-  const { itineraryState, photos } = useAdventure();
+  const { itineraryState, photos, livePlan } = useAdventure();
+  const planDate = livePlan?.date ?? null;
 
   return useMemo(
-    () => computeWrappedStats(itineraryState, photos, redeemedCount),
-    [itineraryState, photos, redeemedCount],
+    () => computeWrappedStats(itineraryState, photos, redeemedCount, planDate),
+    [itineraryState, photos, redeemedCount, planDate],
   );
 };
 

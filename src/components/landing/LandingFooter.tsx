@@ -14,7 +14,7 @@ const LandingFooter = ({ appUrl = LIVE_APP_URL }: LandingFooterProps) => (
       </div>
       <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] uppercase tracking-[0.1em] text-muted-foreground md:gap-6">
         <a href={appUrl} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center hover:text-foreground">
-          Live App
+          Open App
         </a>
         <a href={CAFES_URL} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center hover:text-foreground">
           Cafés
@@ -22,7 +22,7 @@ const LandingFooter = ({ appUrl = LIVE_APP_URL }: LandingFooterProps) => (
         <a href={PRIVACY_URL} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center hover:text-foreground">
           Privacy
         </a>
-        <span className="inline-flex min-h-[44px] items-center">© 2026 Hehe.</span>
+        <span className="inline-flex min-h-[44px] items-center">© 2026 Your Special Day</span>
       </div>
     </div>
   </footer>

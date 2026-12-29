@@ -22,7 +22,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/utils/heroCopy.ts",
       before: "One whole day, kept in one place",
-      after: "Your whole day is in one place",
+      after: "Plan your day together.",
     },
     {
       file: "src/utils/heroCopy.ts",
@@ -37,7 +37,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/utils/heroCopy.ts",
       before: "One whole day for Mochi, kept in one place: the itinerary, the photos, and every coupon there is to cash in.",
-      after: "Mochi's whole day in one place: the itinerary, the photos and the coupons to cash in.",
+      after: "Plan your day together and keep the stops, photos and coupons in one place.",
     },
     {
       file: "src/components/StampCollectionSection.tsx",
@@ -96,13 +96,13 @@ const CASES: Record<string, CopyCase[]> = {
     },
     {
       file: "src/components/Footer.tsx",
-      before: "Made by hand, over more nights than I'll admit, for Mochi",
-      after: "Made by hand for Mochi, over a lot of nights",
+      before: "Made by hand for Mochi, over a lot of nights",
+      after: "Plan your day together and keep it in one place",
     },
     {
       file: "src/components/Footer.tsx",
-      before: "no rights reserved, all of it yours",
-      after: "no rights reserved, it's all yours",
+      before: "Built by Melon",
+      after: "{year} · Your Special Day",
     },
     {
       file: "src/components/FortuneTellerSection.tsx",
@@ -348,7 +348,17 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/GiftCouponsSection.tsx",
       before: "Every stamp you press prints one more ticket into the book.",
-      after: "Every stamp you press adds one more ticket to the book.",
+      after: "More stamps open more coupons.",
+    },
+    {
+      file: "src/components/GiftCouponsSection.tsx",
+      before: "Every stamp you collect unlocks one.",
+      after: "A coupon opens once you have enough stamps, and the number is printed on it.",
+    },
+    {
+      file: "src/components/GiftClaimSlip.tsx",
+      before: "Camera won't read? Pull to type the code",
+      after: "Enter a code",
     },
     {
       file: "src/components/VoucherModal.tsx",

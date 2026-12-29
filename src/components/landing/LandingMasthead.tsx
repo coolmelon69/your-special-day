@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 const NAV_LINKS = [
   { href: "#features", label: "Features" },
   { href: "#how-it-works", label: "How to Use" },
-  { href: LIVE_APP_URL, label: "Live Demo" },
+  { href: LIVE_APP_URL, label: "Try It" },
 ] as const;
 
 interface LandingMastheadProps {
@@ -44,13 +44,9 @@ const LandingMasthead = ({ appUrl = LIVE_APP_URL }: LandingMastheadProps) => {
       )}
     >
       <div className="mx-auto flex h-full max-w-[1320px] items-center justify-between gap-3 px-5 md:gap-5 md:px-6 lg:px-12">
-        <a href="#top" className="flex min-h-[44px] items-center gap-3.5" aria-label="Hehe, Your Special Day">
-          <span className="font-serif text-[26px] font-semibold leading-none tracking-[-0.025em] text-foreground md:text-[30px]">
-            Hehe<span className="dot-accent">.</span>
-          </span>
-          <span className="hidden h-[18px] w-px bg-[#d9d0e4] sm:block" aria-hidden="true" />
-          <span className="hidden font-mono text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground sm:inline">
-            Your Special Day
+        <a href="#top" className="flex min-h-[44px] items-center" aria-label="Your Special Day, top of the page">
+          <span className="whitespace-nowrap font-serif text-[21px] font-semibold leading-none tracking-[-0.025em] text-foreground sm:text-[26px] md:text-[30px]">
+            Your Special Day<span className="dot-accent">.</span>
           </span>
         </a>
 
@@ -68,7 +64,8 @@ const LandingMasthead = ({ appUrl = LIVE_APP_URL }: LandingMastheadProps) => {
             ))}
           </ul>
 
-          <a href={appUrl} className={NAV_CTA}>
+          {/* The name needs the room on the narrowest phones; the menu has this too. */}
+          <a href={appUrl} className={cn(NAV_CTA, "whitespace-nowrap max-[374px]:hidden")}>
             Open App <span aria-hidden="true">→</span>
           </a>
 
@@ -85,11 +82,9 @@ const LandingMasthead = ({ appUrl = LIVE_APP_URL }: LandingMastheadProps) => {
             <SheetContent side="right" className="bg-background [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
               <SheetHeader className="text-left">
                 <SheetTitle className="font-serif text-2xl font-semibold">
-                  Hehe<span className="dot-accent">.</span>
+                  Your Special Day<span className="dot-accent">.</span>
                 </SheetTitle>
-                <SheetDescription className="font-mono text-[11px] uppercase tracking-[0.12em]">
-                  Your Special Day
-                </SheetDescription>
+                <SheetDescription className="sr-only">Links on this page and to the app</SheetDescription>
               </SheetHeader>
               <nav aria-label="Mobile" className="mt-8 flex flex-col gap-1">
                 {NAV_LINKS.map((link) => (

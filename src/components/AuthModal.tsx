@@ -226,13 +226,11 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
               {activeTab === "login" ? "Welcome back" : activeTab === "register" ? (awaitingEmail ? "One more step" : "Create account") : "Reset password"}
             </h2>
             <p className="text-sm text-muted-foreground">
-              {activeTab === "login"
-                ? "Sign in to sync your progress."
-                : activeTab === "register"
-                ? awaitingEmail
-                  ? "Your email needs confirming first."
-                  : "Create an account to get started."
-                : "Enter your email to receive a password reset link."}
+              {activeTab === "forgot-password"
+                ? "Enter your email to receive a password reset link."
+                : awaitingEmail
+                ? "Your email needs confirming first."
+                : "An account keeps your day saved and lets you share it with your partner. You can start on your own and link them later."}
             </p>
           </div>
 

@@ -1,3 +1,4 @@
+import { SAMPLE_COUPONS, SAMPLE_STOPS } from "@/utils/sampleDay";
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from "react";
 import { initialItinerary, type ItineraryItem, type Photo } from "@/components/TimelineSection";
 import * as photoStorage from "@/utils/photoStorage";
@@ -19,6 +20,7 @@ import {
 } from "@/utils/coinRewards";
 import { DEFAULT_TRAINER_CONFIG, type TrainerCardConfig } from "@/utils/trainerCard";
 import { resolveCoupleSettings } from "@/utils/coupleSettings";
+import { keepsZooCoupon, rememberedZoo, rememberZoo, starterCoupons, type StarterCoupon } from "@/utils/starterCoupons";
 import { loadCoupleSettings } from "@/utils/supabaseSync";
 import { loadClaimedGifts, giftToCoupon } from "@/utils/mysteryGifts";
 import TrainerOnboarding from "@/components/TrainerOnboarding";
@@ -86,6 +88,8 @@ const readLiveStops = async (): Promise<LiveStops | null> => {
 /** How long a page says "loading" before it says the stops aren't coming. */
 const STOPS_PATIENCE_MS = 15000;
 const NO_STOPS: ItineraryItem[] = [];
+/** How long the coupons wait to hear about the couple. */
+const COUPLE_PATIENCE_MS = 4000;
 
 /** Only the live plan's photos; other plans keep theirs for when they're live again. */
 const photosForLivePlan = (all: Photo[]): Photo[] =>
@@ -110,6 +114,8 @@ interface AdventureContextType {
   refreshPhotos: () => Promise<void>;
   coupons: Array<{ id: number | string; title: string; description: string; emoji: string; color: string; requiredStamps: number; category?: string; priceCoins?: number }>;
   refreshCoupons: () => Promise<void>;
+  /** The coupons that come with this book, hidden ones too. Null until known. */
+  builtInCoupons: StarterCoupon[] | null;
   /** Whether `coupons` is the whole book of whoever is looking. Until it's "ready" it can be empty or an old copy. */
   couponsStatus: StopsStatus;
   reloadStampsFromCloud: () => Promise<void>;
@@ -221,37 +227,10 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   const [livePlan, setLivePlan] = useState<DatePlan | null>(opening.last?.plan ?? null);
   const livePlanRef = useRef(livePlan);
   
-  // Coupons state - initialize with defaults, or empty until an account's own are read
-  const [coupons, setCoupons] = useState<CouponType[]>(() => opening.account ? [] : [
-    {
-      id: 1,
-      title: "Free Zoo Negara Entry",
-      description: "A fun day exploring the zoo together!",
-      emoji: "🦁",
-      color: "from-pink-400 to-rose-500",
-      requiredStamps: 1,
-      category: "adventure",
-    },
-    {
-      id: 2,
-      title: "Dinner Choice",
-      description: "Pick any restaurant, my treat!",
-      emoji: "🍽️",
-      color: "from-amber-400 to-orange-500",
-      requiredStamps: 2,
-      category: "romantic",
-    },
-    {
-      id: 3,
-      title: "Movie Pick",
-      description: "You choose the movie, no complaints!",
-      emoji: "🎬",
-      color: "from-purple-400 to-indigo-500",
-      requiredStamps: 3,
-      category: "romantic",
-    },
-  ]);
+  // Coupons state - the samples for a visitor, or empty until an account's own are read
+  const [coupons, setCoupons] = useState<CouponType[]>(() => opening.account ? [] : SAMPLE_COUPONS);
 
+  const [builtInCoupons, setBuiltInCoupons] = useState<StarterCoupon[] | null>(null);
   /** The account `coupons` was read for, whole. */
   const [couponsFor, setCouponsFor] = useState<string | null>(null);
   const couponsForRef = useRef(couponsFor);
@@ -512,7 +491,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       setGuestStopsShown(false);
       return;
     }
-    setItineraryState(loadGuestProgress(deviceStore(), initialItinerary));
+    setItineraryState(loadGuestProgress(deviceStore(), SAMPLE_STOPS));
     setGuestStopsShown(true);
   }, [authChecked, user]);
 
@@ -1018,10 +997,23 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     // Only the newest read may fill the book: an older one can be someone else's.
     const run = ++couponsRun.current;
     setCouponsFailedFor(null);
+    if (!user) {
+      // Nobody signed in: the made-up ones, with nothing to read or to hide.
+      couponsForRef.current = null;
+      setCouponsFor(null);
+      setBuiltInCoupons(null);
+      setCoupons(SAMPLE_COUPONS);
+      return;
+    }
     try {
       let wholeBook = true;
       let disabledIds: number[] = [];
       let couponOrder: string[] = [];
+      // Only the first coupon's words depend on it, so the book doesn't wait long.
+      const coupleRead = Promise.race([
+        loadCoupleResult(user.id),
+        new Promise<{ ok: false }>((resolve) => setTimeout(() => resolve({ ok: false }), COUPLE_PATIENCE_MS)),
+      ]);
       try {
         const { settings, couponsOk } = await readAdminSettings();
         wholeBook = couponsOk;
@@ -1031,66 +1023,47 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         console.warn("Could not load admin settings for coupons, using defaults:", settingsError);
       }
 
-      const defaultCoupons: CouponType[] = [
-        {
-          id: 1,
-          title: "Free Zoo Negara Entry",
-          description: "A fun day exploring the zoo together!",
-          emoji: "🦁",
-          color: "from-pink-400 to-rose-500",
-          requiredStamps: 1,
-          category: "adventure",
-        },
-        {
-          id: 2,
-          title: "Dinner Choice",
-          description: "Pick any restaurant, my treat!",
-          emoji: "🍽️",
-          color: "from-amber-400 to-orange-500",
-          requiredStamps: 2,
-          category: "romantic",
-        },
-        {
-          id: 3,
-          title: "Movie Pick",
-          description: "You choose the movie, no complaints!",
-          emoji: "🎬",
-          color: "from-purple-400 to-indigo-500",
-          requiredStamps: 3,
-          category: "romantic",
-        },
-      ].filter((coupon) => !disabledIds.includes(coupon.id as number));
-
       let customCoupons: any[] = [];
-      if (user) {
-        console.log("Loading custom coupons for user:", user.email);
-        try {
-          const couponsResult = await loadCustomCouponsResult();
-          if (couponsResult.ok) {
-            customCoupons = couponsResult.data;
-            // Only this phone's copy: a private window keeps none, and the book is fine without.
-            await saveCustomCouponsToIndexedDB(couponsResult.data).catch((err) =>
-              console.warn("Failed to keep a copy of the custom coupons:", err)
-            );
-            console.log("Using Supabase coupons:", customCoupons.length);
-          } else {
-            wholeBook = false;
-            customCoupons = await getAllCustomCoupons();
-            console.log("Supabase unavailable, using IndexedDB coupons:", customCoupons.length);
-          }
-        } catch (customError) {
-          console.warn("Could not load custom coupons from Supabase:", customError);
+      let customCouponsRead = false;
+      let oldestCouponAt: number | null = null;
+      console.log("Loading custom coupons for user:", user.email);
+      try {
+        const couponsResult = await loadCustomCouponsResult();
+        if (couponsResult.ok) {
+          customCoupons = couponsResult.data;
+          customCouponsRead = true;
+          if (customCoupons.length > 0) oldestCouponAt = Math.min(...customCoupons.map((coupon) => coupon.createdAt));
+          // Only this phone's copy: a private window keeps none, and the book is fine without.
+          await saveCustomCouponsToIndexedDB(couponsResult.data).catch((err) =>
+            console.warn("Failed to keep a copy of the custom coupons:", err)
+          );
+          console.log("Using Supabase coupons:", customCoupons.length);
+        } else {
           wholeBook = false;
-          try {
-            customCoupons = await getAllCustomCoupons();
-            console.log("Fallback to IndexedDB coupons:", customCoupons.length);
-          } catch (fallbackError) {
-            console.warn("Could not load custom coupons from IndexedDB:", fallbackError);
-          }
+          customCoupons = await getAllCustomCoupons();
+          console.log("Supabase unavailable, using IndexedDB coupons:", customCoupons.length);
         }
-      } else {
-        console.log("User not logged in - showing default coupons only");
+      } catch (customError) {
+        console.warn("Could not load custom coupons from Supabase:", customError);
+        wholeBook = false;
+        try {
+          customCoupons = await getAllCustomCoupons();
+          console.log("Fallback to IndexedDB coupons:", customCoupons.length);
+        } catch (fallbackError) {
+          console.warn("Could not load custom coupons from IndexedDB:", fallbackError);
+        }
       }
+
+      // Books from before the swap keep their first coupon. If the couple can't
+      // be read, go by what this phone last knew, then by the account's own age.
+      const pair = await coupleRead;
+      const known = pair.ok === true && customCouponsRead;
+      const answer = keepsZooCoupon({ accountCreatedAt: user.created_at, couple: pair.ok === true ? pair.couple : null, oldestCouponAt });
+      const keepsZoo = known ? answer : rememberedZoo(deviceStore(), user.id) ?? answer;
+      if (known) rememberZoo(deviceStore(), user.id, keepsZoo);
+      const builtIns = starterCoupons(keepsZoo);
+      if (run === couponsRun.current) setBuiltInCoupons(builtIns);
+      const defaultCoupons: CouponType[] = builtIns.filter((coupon) => !disabledIds.includes(coupon.id));
 
       /* Same as the stamps above: a hidden coupon leaves the book entirely,
          including one she already unlocked. The row and its place in
@@ -1146,61 +1119,26 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
          were given, not earned, so they carry no stamp requirement and no
          price. `couponOrder` never mentions them — the admin panel orders the
          catalogue, and a gift only exists once it has been claimed. */
-      if (user) {
-        try {
-          const claimedGifts = await loadClaimedGifts();
-          mergedCoupons = [...mergedCoupons, ...claimedGifts.map(giftToCoupon)];
-        } catch (giftError) {
-          console.warn("Could not load claimed mystery gifts:", giftError);
-        }
+      try {
+        const claimedGifts = await loadClaimedGifts();
+        mergedCoupons = [...mergedCoupons, ...claimedGifts.map(giftToCoupon)];
+      } catch (giftError) {
+        console.warn("Could not load claimed mystery gifts:", giftError);
       }
 
       if (run !== couponsRun.current) return;
-      if (user && !wholeBook) {
+      if (!wholeBook) {
         setCouponsFailedFor(user.id);
         if (couponsForRef.current === user.id) return; // the book in hand is better
       } else {
-        couponsForRef.current = user?.id ?? null;
-        setCouponsFor(couponsForRef.current);
+        couponsForRef.current = user.id;
+        setCouponsFor(user.id);
       }
       setCoupons(mergedCoupons);
     } catch (error) {
       console.error("Error refreshing coupons:", error);
       if (run !== couponsRun.current) return;
-      if (user) {
-        setCouponsFailedFor(user.id);
-        return;
-      }
-      // Fallback to defaults only
-      setCoupons([
-        {
-          id: 1,
-          title: "Free Zoo Negara Entry",
-          description: "A fun day exploring the zoo together!",
-          emoji: "🦁",
-          color: "from-pink-400 to-rose-500",
-          requiredStamps: 1,
-          category: "adventure",
-        },
-        {
-          id: 2,
-          title: "Dinner Choice",
-          description: "Pick any restaurant, my treat!",
-          emoji: "🍽️",
-          color: "from-amber-400 to-orange-500",
-          requiredStamps: 2,
-          category: "romantic",
-        },
-        {
-          id: 3,
-          title: "Movie Pick",
-          description: "You choose the movie, no complaints!",
-          emoji: "🎬",
-          color: "from-purple-400 to-indigo-500",
-          requiredStamps: 3,
-          category: "romantic",
-        },
-      ]);
+      setCouponsFailedFor(user.id);
     }
   }, [user]);
 
@@ -1539,6 +1477,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         refreshPhotos,
         coupons,
         refreshCoupons,
+        builtInCoupons,
         couponsStatus,
         reloadStampsFromCloud,
         livePlan,

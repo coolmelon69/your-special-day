@@ -72,7 +72,7 @@ assert.match(
 // dimming is what tells them apart.
 assert.match(
   couponsManager,
-  /buildOrderedCouponList\(DEFAULT_COUPONS, coupons, couponOrder\)/,
+  /buildOrderedCouponList\(builtIns, coupons, couponOrder\)/,
   "the coupon admin list must include hidden defaults, or they cannot be shown again",
 );
 assert.match(

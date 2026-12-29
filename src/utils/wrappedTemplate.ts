@@ -1,5 +1,5 @@
 import type { WrappedHeadingTemplate, WrappedTemplateCopy } from "@/types/admin";
-import { WRAPPED_TEMPLATE_DEFAULTS } from "@/components/wrapped/copy";
+import { WRAPPED_TEMPLATE_DEFAULTS, withoutOldDefaults } from "@/components/wrapped/copy";
 import { soundtrackChoiceFromCopy } from "@/utils/wrappedSoundtrack";
 
 /** Replaces `{token}` placeholders in `str` with values from `tokens`. */
@@ -30,6 +30,7 @@ export const mergeWrappedTemplateCopy = (
   const d = WRAPPED_TEMPLATE_DEFAULTS;
   if (!saved) return d;
 
+  const intro = withoutOldDefaults(saved.intro);
   const choice = soundtrackChoiceFromCopy(saved);
   const heading = (
     savedHeading: WrappedHeadingTemplate | undefined,
@@ -42,10 +43,10 @@ export const mergeWrappedTemplateCopy = (
       ? { soundtrackPath: choice.path, soundtrackName: choice.name, soundtrackDuration: choice.duration }
       : {}),
     intro: {
-      eyebrow: saved.intro?.eyebrow || d.intro.eyebrow,
-      heading: heading(saved.intro?.heading, d.intro.heading),
-      hint: saved.intro?.hint || d.intro.hint,
-      mockHint: saved.intro?.mockHint || d.intro.mockHint,
+      eyebrow: intro?.eyebrow || d.intro.eyebrow,
+      heading: heading(intro?.heading, d.intro.heading),
+      hint: intro?.hint || d.intro.hint,
+      mockHint: intro?.mockHint || d.intro.mockHint,
     },
     numbers: {
       eyebrow: saved.numbers?.eyebrow || d.numbers.eyebrow,

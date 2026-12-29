@@ -15,8 +15,8 @@ const PhoneMock = () => (
     <div className="flex h-full w-full flex-col overflow-hidden rounded-[29px] bg-[linear-gradient(180deg,#f2ecf8_0%,#f7f5fa_32%,#f7f5fa_100%)] sm:rounded-[35px]">
       <div className="mx-auto mt-2 h-[18px] w-[68px] shrink-0 rounded-full bg-[#1b1720] sm:mt-2.5 sm:h-[22px] sm:w-[84px]" />
       <div className="flex items-center justify-between border-b border-[rgba(232,227,237,0.85)] px-3.5 py-2 sm:px-5 sm:pb-2.5 sm:pt-3.5">
-        <div className="font-serif text-[18px] font-semibold tracking-[-0.02em] text-foreground sm:text-[21px]">
-          Hehe<span className="text-rose">.</span>
+        <div className="whitespace-nowrap font-serif text-[15px] font-semibold tracking-[-0.02em] text-foreground sm:text-[18px]">
+          Your Special Day<span className="text-rose">.</span>
         </div>
         <div className="rounded-full border border-[#dfd1ee] bg-[#efe7f7] px-[7px] py-[3px] font-mono text-[8px] font-medium uppercase tracking-[0.08em] text-primary sm:px-[9px] sm:py-1 sm:text-[9.5px]">
           4 / 6 Stamps
@@ -198,9 +198,9 @@ const HeroKeepsakeStage = ({ appUrl = LIVE_APP_URL, onHowItWorks }: HeroKeepsake
             <div className="relative border-r-[1.5px] border-dashed border-[#dfd4e8] px-3 py-2.5 sm:px-[13px] sm:py-3 sm:pl-[15px]">
               <span className="absolute -right-[7px] -top-1.5 h-3 w-3 rounded-full bg-background shadow-[inset_0_0_0_1px_#e3d9ea]" />
               <span className="absolute -bottom-1.5 -right-[7px] h-3 w-3 rounded-full bg-background shadow-[inset_0_0_0_1px_#e3d9ea]" />
-              <div className="font-mono text-[8px] font-medium uppercase tracking-[0.1em] text-rose">Mystery Gift · Unlocked</div>
+              <div className="font-mono text-[8px] font-medium uppercase tracking-[0.1em] text-rose">Coupon · Unlocked</div>
               <div className="mt-1 font-serif text-[16px] font-semibold leading-[1.08] text-foreground sm:text-[19px]">Spontaneous Gelato</div>
-              <div className="mt-[5px] text-[9px] text-muted-foreground sm:text-[10px]">Unlocked at 4 stamps · Tap to redeem</div>
+              <div className="mt-[5px] text-[9px] text-muted-foreground sm:text-[10px]">Opened at 4 stamps · Tap to redeem</div>
             </div>
             <div className="flex items-center justify-center rounded-r-[11px] bg-[linear-gradient(180deg,#faf5fd_0%,#fdf8fb_100%)] px-1 py-2">
               <span className="font-mono text-[7px] font-medium uppercase tracking-[0.14em] text-primary [writing-mode:vertical-rl] rotate-180 sm:text-[8px]">

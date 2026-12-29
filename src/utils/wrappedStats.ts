@@ -39,10 +39,17 @@ export const collectedStamps = (items: StampLike[]): StampLike[] =>
     .sort((a, b) => Date.parse(a.checkedAt as string) - Date.parse(b.checkedAt as string));
 
 /** The date a check-in belongs to. Past midnight is still the night before. */
-const dateOf = (stamp: StampLike): string => {
+const nightOf = (stamp: StampLike): Date => {
   const at = new Date(stamp.checkedAt as string);
   at.setHours(at.getHours() - LATE_NIGHT_ENDS_HOUR);
-  return at.toDateString();
+  return at;
+};
+const dateOf = (stamp: StampLike): string => nightOf(stamp).toDateString();
+
+/** The year in a plan's YYYY-MM-DD date, or null without one. */
+const planYear = (planDate: string | null | undefined): number | null => {
+  const year = Number(/^(\d{4})-\d{2}-\d{2}/.exec(planDate ?? "")?.[1]);
+  return year || null;
 };
 
 /**
@@ -214,11 +221,12 @@ export const computeWrappedStats = (
   items: StampLike[],
   photos: PhotoLike[],
   redeemedCount: number | null,
+  planDate: string | null = null,
 ): WrappedStats => {
   const collected = collectedStamps(items);
 
   if (collected.length === 0) {
-    return { ...MOCK_STATS, isMock: true };
+    return { ...MOCK_STATS, isMock: true, year: planYear(planDate) };
   }
 
   const route = collected
@@ -240,6 +248,7 @@ export const computeWrappedStats = (
 
   return {
     isMock: false,
+    year: nightOf(day[0]).getFullYear(),
     stampsCollected: collected.length,
     stampsTotal: items.length,
     firstStampAt,

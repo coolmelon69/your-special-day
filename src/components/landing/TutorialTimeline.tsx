@@ -10,7 +10,7 @@ const STEPS = [
     num: "01",
     kicker: "Step 01 · Plan",
     title: "Set up the date plan & surprise coupons",
-    copy: "Add your stops, times, and places in the admin panel. Then hide gift coupons and mystery rewards behind stamp milestones.",
+    copy: "Add your stops, times, and places on the Customise page. Then add gift coupons, and choose how many stamps each one takes to open.",
     visual: (
       <>
         <div className="mb-2 flex items-center justify-between rounded-[10px] border border-border bg-background px-[11px] py-2">
@@ -29,9 +29,9 @@ const STEPS = [
         </div>
         <div className="mt-2.5 flex items-center justify-between">
           <Pill variant="rose" className="bg-rose-light text-[#b4467d]">
-            Hide coupon at 4 stamps
+            Coupon opens at 4 stamps
           </Pill>
-          <span className="font-mono text-[9px] text-muted-foreground">ADMIN</span>
+          <span className="font-mono text-[9px] text-muted-foreground">CUSTOMISE</span>
         </div>
       </>
     ),
@@ -86,7 +86,7 @@ const STEPS = [
     num: "04",
     kicker: "Step 04 · Unlock",
     title: "Redeem surprise coupons & mystery gifts",
-    copy: "When you've got enough stamps, a locked coupon opens. Tear the stub or scan the QR code together to claim the treat or reveal the gift.",
+    copy: "Each coupon opens once you've got enough stamps for it. Tear the stub or scan its QR code together to claim the treat. A mystery gift opens with the code on its card.",
     visual: (
       <div className="relative grid grid-cols-[1fr_48px] rounded-xl border border-[#e3d9ea] bg-[#fdfcfa]">
         <div className="relative border-r-[1.5px] border-dashed border-[#dfd4e8] px-3.5 py-3">

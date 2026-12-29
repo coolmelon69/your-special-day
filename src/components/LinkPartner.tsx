@@ -156,7 +156,7 @@ const LinkPartner = ({ variant, onLinked, onSkip, className }: LinkPartnerProps)
                 <span>
                   Anything you set up or collected on your own is <strong>deleted</strong>: stops, stamps,
                   coupons, photos and cafés. The link is permanent, so you can't undo it. To keep yours,
-                  send them your code instead. It's in the admin panel, under Partner and coins.
+                  send them your code instead. It's on the Customise page, under Partner and coins.
                 </span>
               </li>
             </ul>

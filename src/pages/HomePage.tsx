@@ -7,13 +7,15 @@ import WrappedTeaserCard from "@/components/WrappedTeaserCard";
 import FortuneTellerSection from "@/components/FortuneTellerSection";
 import Footer from "@/components/Footer";
 import { useCrystalBall } from "@/hooks/useCrystalBall";
-import { useHeroCopy } from "@/hooks/useHeroCopy";
+import StartHereCard from "@/components/StartHereCard";
+import { useHeroWords } from "@/hooks/useHeroCopy";
 import { useWrappedSite } from "@/hooks/useWrappedSite";
 import { heroDescription, heroPageTitle } from "@/utils/heroCopy";
 import { wrappedShows } from "@/utils/wrappedSite";
 
 const HomePage = () => {
-  const heroCopy = useHeroCopy();
+  const words = useHeroWords();
+  const heroCopy = words.copy;
   const showCrystalBall = useCrystalBall();
   const { wrappedOn } = useWrappedSite();
 
@@ -25,6 +27,7 @@ const HomePage = () => {
       </Helmet>
       
       <main className="overflow-x-hidden pt-16 md:pt-20">
+        <StartHereCard words={words} />
         <HeroSection copy={heroCopy} />
         <GallerySection />
         {wrappedShows(wrappedOn) && wrappedOn && <WrappedTeaserCard />}

@@ -104,8 +104,8 @@ test("the built-in stops' places match the database's", () => {
   }
 });
 test("the built-in coupons need as many stamps as the database asks for", () => {
-  const context = read("src/contexts/AdventureContext.tsx");
-  const needs = [...context.matchAll(/id: (\d),\s*title: "[^"]+",[\s\S]*?requiredStamps: (\d)/g)];
+  const coupons = read("src/utils/starterCoupons.ts");
+  const needs = [...coupons.matchAll(/id: (\d),\s*title: "[^"]+",[\s\S]*?requiredStamps: (\d)/g)];
   assert.ok(needs.length >= 3);
   for (const [, id, stamps] of needs) assert.equal(id, stamps);
   assert.match(sql, /v_needs := v_number;/);

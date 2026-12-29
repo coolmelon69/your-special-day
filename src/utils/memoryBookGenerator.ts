@@ -86,7 +86,9 @@ export interface MemoryBookStats {
 // Generate HTML for memory book
 export const generateMemoryBookHTML = async (
   pages: MemoryBookPage[],
-  stats?: MemoryBookStats
+  stats?: MemoryBookStats,
+  /** The couple's own line under the receipt's shop name. "" leaves it out. */
+  receiptDate = ""
 ): Promise<string> => {
   // Convert all images to data URLs
   const pagesWithDataURLs = await Promise.all(
@@ -693,7 +695,7 @@ export const generateMemoryBookHTML = async (
                 return `<div class="receipt">
           <div class="receipt-header">
             <div class="receipt-store">OUR MEMORY CAFE</div>
-            <div class="receipt-est">EST. 19 NOV 2025</div>
+            ${receiptDate ? `<div class="receipt-est">${escape(receiptDate)}</div>` : ""}
           </div>
           <div class="receipt-items">${lines}</div>
           <hr class="receipt-total-sep" aria-hidden="true">

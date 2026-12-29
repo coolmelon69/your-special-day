@@ -1194,7 +1194,7 @@ const TrainerCard = ({
         <span
           className="inline-flex items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[11px] uppercase tracking-wide"
           style={{ background: team.tint, borderColor: team.accent, color: team.ink }}
-          title="Your team is set in the admin panel"
+          title="Your team is set on the Customise page"
         >
           <PokeSprite dex={team.dex} fallback="✨" className="h-5 w-5" />
           {team.name}

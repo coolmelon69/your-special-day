@@ -250,7 +250,7 @@ export const initialItinerary: ItineraryItem[] = [
   {
     time: "1:00 PM",
     title: "Feast Time",
-    description: "Your favorite restaurant with a special birthday menu",
+    description: "A long lunch at your favorite restaurant",
     sprite: "food",
     isActive: false,
     isPast: false,

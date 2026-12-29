@@ -255,7 +255,7 @@ const PrintGiftsPage = () => {
                   </p>
                 ) : gifts.length === 0 ? (
                   <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
-                    No gifts yet. Make one in the admin panel and it turns up here to print.
+                    No gifts yet. Make one on the Customise page and it turns up here to print.
                   </p>
                 ) : (
                   <ul className="space-y-2">

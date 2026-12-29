@@ -11,12 +11,16 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Eyebrow, DisplayHeading } from "@/components/editorial";
 import CategoryCard from "@/components/cafes/CategoryCard";
 import CafeStats from "@/components/cafes/CafeStats";
-import { useAllCafePlaces, useCafeCategories, useCreateCategory } from "@/hooks/useCafes";
+import CafesFailed from "@/components/cafes/CafesFailed";
+import SampleGuide from "@/components/cafes/SampleGuide";
+import { usePageLook } from "@/hooks/usePageLook";
+import { useCafeLists, useCreateCategory } from "@/hooks/useCafes";
 
 const CafesPage = () => {
-  const categories = useCafeCategories();
-  const places = useAllCafePlaces();
+  const { view, categories, places, retry } = useCafeLists();
   const createCategory = useCreateCategory();
+  const look = usePageLook();
+  const ours = look === "couple";
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [name, setName] = useState("");
   const [icon, setIcon] = useState("🍽");
@@ -41,9 +45,6 @@ const CafesPage = () => {
     );
   };
 
-  const isPending = categories.isPending || places.isPending;
-  const error = (categories.error ?? places.error) as Error | null;
-
   return (
     <>
       <Helmet>
@@ -58,14 +59,36 @@ const CafesPage = () => {
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             className="mb-10 md:mb-14"
           >
-            <Eyebrow no="Nº 06">The hunt</Eyebrow>
-            <DisplayHeading className="mt-4">
-              Everywhere we <em>ate</em>, ranked<span className="dot-accent">.</span>
-            </DisplayHeading>
-            <p className="mt-4 max-w-xl font-sans text-base leading-relaxed text-muted-foreground">
-              One list per craving. Add the places we want to try, tick them off when we go, and the
-              scores decide the winner.
-            </p>
+            {/* A linked couple keeps the heading they have always had (utils/pageLook.ts).
+                Until it's known whose page this is, the words hold their space unseen. */}
+            <div className={look === null ? "invisible" : undefined}>
+              <Eyebrow no="Nº 06">{ours ? "The hunt" : "Cafés"}</Eyebrow>
+              <DisplayHeading className="mt-4">
+                {ours ? (
+                  <>
+                    Everywhere we <em>ate</em>, ranked
+                  </>
+                ) : (
+                  <>
+                    Places you've <em>eaten</em>, ranked
+                  </>
+                )}
+                <span className="dot-accent">.</span>
+              </DisplayHeading>
+              <p className="mt-4 max-w-xl font-sans text-base leading-relaxed text-muted-foreground">
+                {ours ? (
+                  <>
+                    One list per craving. Add the places we want to try, tick them off when we go, and the
+                    scores decide the winner.
+                  </>
+                ) : (
+                  <>
+                    One list per craving. Add the places you want to try, tick them off when you go, and the
+                    scores decide the winner.
+                  </>
+                )}
+              </p>
+            </div>
             <Link
               to="/cafes/achievements"
               className="tap-44 mt-4 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wide text-primary hover:text-primary/80"
@@ -75,41 +98,27 @@ const CafesPage = () => {
             </Link>
           </motion.header>
 
-          {isPending && (
-            <p className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
+          {view === "loading" && (
+            <p role="status" className="font-mono text-[11px] uppercase tracking-wide text-muted-foreground">
               Loading the lists…
             </p>
           )}
 
-          {error && (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-5">
-              <p className="font-sans text-sm text-destructive">{error.message}</p>
-              <Button
-                variant="outline"
-                className="mt-3"
-                onClick={() => {
-                  categories.refetch();
-                  places.refetch();
-                }}
-              >
-                Try again
-              </Button>
-            </div>
-          )}
+          {view === "signed-out" && <SampleGuide />}
 
-          {!isPending && !error && (
+          {view === "failed" && <CafesFailed onRetry={retry} />}
+
+          {view === "ready" && (
             <>
-              {categories.data && categories.data.length > 0 ? (
+              {categories.length > 0 ? (
                 <>
-                  <CafeStats categories={categories.data} places={places.data ?? []} />
+                  <CafeStats categories={categories} places={places} />
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {categories.data.map((category) => (
+                  {categories.map((category) => (
                     <CategoryCard
                       key={category.id}
                       category={category}
-                      places={(places.data ?? []).filter(
-                        (place) => place.category_id === category.id
-                      )}
+                      places={places.filter((place) => place.category_id === category.id)}
                     />
                   ))}
                   </div>
@@ -120,7 +129,9 @@ const CafesPage = () => {
                     Nothing on the list yet.
                   </p>
                   <p className="mx-auto mt-2 max-w-sm font-sans text-sm text-muted-foreground">
-                    Start with the one we argue about most, like fish and chips, matcha or nasi lemak.
+                    {ours
+                      ? "Start with the one we argue about most, like fish and chips, matcha or nasi lemak."
+                      : "Start with the one you argue about most, like fish and chips, matcha or nasi lemak."}
                   </p>
                 </div>
               )}

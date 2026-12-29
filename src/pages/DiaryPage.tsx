@@ -175,7 +175,7 @@ const DiaryPage = () => {
                   to="/trainer-card"
                   className="tap-44 mt-3 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-rose transition-gentle hover:text-rose/80"
                 >
-                  Pair on the trainer card
+                  Link your partner
                   <ArrowRight className="h-4 w-4" aria-hidden />
                 </Link>
               </div>

@@ -7,6 +7,7 @@
  * docs/per-couple-wrapped-text.md
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   wrappedCopyRowId,
   wrappedCopyCacheKey,
@@ -57,32 +58,26 @@ assert.equal(canEditWrappedCopy(soloC, null), true);
 assert.equal(canEditWrappedCopy(linkedA, null), false); // owner unknown: fail closed
 assert.equal(canEditWrappedCopy(null, A), false); // signed out
 
-// 17-24. Which text to show. Order: own row, then own device cache if newer,
-// then the old global text as a starter, then null (built-in defaults).
+// 17-22. Which text to show. Order: own row, then own device cache if newer,
+// then null (built-in defaults). The old site-wide row was one couple's own
+// words, so it is never anyone else's starting text (Dec 29 2026).
 const mine = { content: { v: "mine" }, updatedAt: 200 };
 const cacheOlder = { content: { v: "cache" }, updatedAt: 100 };
 const cacheNewer = { content: { v: "cache" }, updatedAt: 300 };
-const starter = { content: { v: "global" }, updatedAt: 50 };
 
-assert.deepEqual(pickWrappedCopy({ mine, cache: cacheOlder, starter }), mine.content);
-assert.deepEqual(pickWrappedCopy({ mine, cache: cacheNewer, starter }), cacheNewer.content);
-assert.deepEqual(pickWrappedCopy({ mine: null, cache: cacheOlder, starter }), cacheOlder.content);
-assert.deepEqual(pickWrappedCopy({ mine: null, cache: null, starter }), starter.content);
-assert.equal(pickWrappedCopy({ mine: null, cache: null, starter: null }), null);
-// The global text is only a starter: it never beats the couple's own text,
-// even when someone edited the global row more recently.
-assert.deepEqual(
-  pickWrappedCopy({ mine, cache: null, starter: { content: { v: "global" }, updatedAt: 999 } }),
-  mine.content,
-);
-assert.deepEqual(
-  pickWrappedCopy({ mine: null, cache: cacheOlder, starter: { content: { v: "global" }, updatedAt: 999 } }),
-  cacheOlder.content,
+assert.deepEqual(pickWrappedCopy({ mine, cache: cacheOlder }), mine.content);
+assert.deepEqual(pickWrappedCopy({ mine, cache: cacheNewer }), cacheNewer.content);
+assert.deepEqual(pickWrappedCopy({ mine: null, cache: cacheOlder }), cacheOlder.content);
+assert.equal(pickWrappedCopy({ mine: null, cache: null }), null);
+const oldGlobalRow = { content: { v: "MAKASIHHHH" }, updatedAt: 999 };
+assert.equal(
+  pickWrappedCopy({ mine: null, cache: null, starter: oldGlobalRow } as Parameters<typeof pickWrappedCopy>[0]),
+  null,
+  "a couple with nothing saved gets the built-in words, not the old site-wide ones",
 );
 // Equal timestamps: the server row wins over the device cache.
-assert.deepEqual(
-  pickWrappedCopy({ mine, cache: { content: { v: "cache" }, updatedAt: 200 }, starter }),
-  mine.content,
-);
+assert.deepEqual(pickWrappedCopy({ mine, cache: { content: { v: "cache" }, updatedAt: 200 } }), mine.content);
+// The app doesn't ask the database for the site-wide row at all.
+assert.doesNotMatch(readFileSync("src/utils/supabaseSync.ts", "utf8"), /from\("wrapped_template_copy"\)\s*\.select/);
 
 console.log("wrappedCopyScope.check.ts: all assertions passed");

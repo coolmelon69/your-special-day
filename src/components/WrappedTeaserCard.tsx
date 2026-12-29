@@ -3,14 +3,25 @@ import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { Play, Heart } from 'lucide-react';
 import { Eyebrow, DisplayHeading } from '@/components/editorial';
+import { useAdventure } from '@/contexts/AdventureContext';
 import { useCustomWrappedSlides } from '@/hooks/useCustomWrappedSlides';
 import { useWrappedStats } from '@/hooks/useWrappedStats';
+import { usePageLook } from '@/hooks/usePageLook';
+import { WrappedArt } from '@/components/DayArt';
+import { cn } from '@/lib/utils';
 import { chapterCount } from '@/utils/wrappedChapters';
 
 const WrappedTeaserCard = () => {
   const navigate = useNavigate();
   const [imageError, setImageError] = useState(false);
-  const chapters = chapterCount(useWrappedStats().galleryPhotos.length > 0, useCustomWrappedSlides().length);
+  const { stopsStatus } = useAdventure();
+  const { galleryPhotos, year } = useWrappedStats();
+  const look = usePageLook();
+  /** Only a linked couple's card is about their year; anyone else's is about the day. */
+  const ofTheYear = look === 'couple' && year ? year : null;
+  /** The year comes from the stops, and the rest from whose page it is: until both are in, these keep their space unseen. */
+  const waiting = look === null || stopsStatus === 'loading';
+  const chapters = chapterCount(galleryPhotos.length > 0, useCustomWrappedSlides().length);
 
   return (
     <motion.section
@@ -32,14 +43,22 @@ const WrappedTeaserCard = () => {
 
           {/* Text side */}
           <div className="relative z-10 p-8 md:p-12 flex flex-col justify-center">
-            <Eyebrow no="2025">Year in Review</Eyebrow>
-            <DisplayHeading as="h2" className="mt-4">
-              Your year, <em>wrapped</em>
+            <Eyebrow no={ofTheYear ? String(ofTheYear) : undefined} className={waiting ? 'invisible' : ''}>
+              {ofTheYear ? 'Year in Review' : 'Your day, wrapped'}
+            </Eyebrow>
+            <DisplayHeading as="h2" className={waiting ? 'invisible mt-4' : 'mt-4'}>
+              Your {ofTheYear ? 'year' : 'day'}, <em>{ofTheYear ? 'wrapped' : 'played back'}</em>
               <span className="dot-accent">.</span>
             </DisplayHeading>
-            <p className="text-lg text-muted-foreground max-w-[44ch] mt-5">
-              Little chapters about us: the turning point, the day it got official, the days
-              we've counted and a promise or two.
+            <p className={cn('text-lg text-muted-foreground max-w-[44ch] mt-5', look === null && 'invisible')}>
+              {look === 'couple' ? (
+                <>
+                  Little chapters about us: the turning point, the day it got official, the days
+                  we've counted and a promise or two.
+                </>
+              ) : (
+                'A quick recap of your day: stops, photos and coupons.'
+              )}
             </p>
 
             <div className="flex flex-wrap items-center gap-4 mt-8">
@@ -66,7 +85,9 @@ const WrappedTeaserCard = () => {
 
               <span className="dotgrid -bottom-4 -right-4 z-0" />
               <div className="w-full h-full rounded-2xl overflow-hidden border border-border bg-lilac-light grid place-items-center shadow-romantic">
-                {!imageError ? (
+                {look === null ? null : look === 'standard' ? (
+                  <WrappedArt className="h-full w-full" />
+                ) : !imageError ? (
                   <img
                     src="/images/gallery/heart-anime.gif"
                     alt="A peek at your Wrapped"
@@ -77,7 +98,9 @@ const WrappedTeaserCard = () => {
                   <Heart className="w-16 h-16 text-rose/40" />
                 )}
               </div>
-              <div className="figure-cap justify-center">A year of us</div>
+              <div className={cn('figure-cap justify-center', look === null && 'invisible')}>
+                {look === 'couple' ? 'A year of us' : 'Your day, in chapters'}
+              </div>
             </div>
           </div>
         </motion.div>

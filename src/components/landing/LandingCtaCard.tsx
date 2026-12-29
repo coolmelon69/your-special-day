@@ -30,7 +30,7 @@ const LandingCtaCard = ({ appUrl = LIVE_APP_URL, cafesUrl = CAFES_URL }: Landing
             id="cta-heading"
             className="relative z-[2] mt-[18px] font-medium leading-[1.05] tracking-[-0.025em] text-[34px] lg:text-5xl"
           >
-            Plan their next day <em>together</em>
+            Plan your next day <em>together</em>
             <span className="dot-accent">.</span>
           </DisplayHeading>
           <p className="relative z-[2] mx-auto mt-[18px] max-w-[520px] text-[16.5px] leading-[1.65] text-[#5b5266]">

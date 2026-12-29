@@ -5,7 +5,7 @@ import {
   Gift,
   BookOpen,
   BookHeart,
-  Shield,
+  SlidersHorizontal,
   Lock,
   LogIn,
   LogOut,
@@ -138,7 +138,7 @@ const NavigationBar = () => {
     { path: "/diary", label: "Diary", icon: BookHeart },
     ...(trainerCardEnabled ? [{ path: "/trainer-card", label: "Profile", icon: IdCard }] : []),
     { path: "/cafes", label: "Cafés", icon: Coffee },
-    ...(adminOpen ? [{ path: "/admin", label: "Admin", icon: Shield }] : []),
+    ...(adminOpen ? [{ path: "/admin", label: "Customise", icon: SlidersHorizontal }] : []),
     // Last in the row so it reads as an invitation at the end of the set,
     // not as another place the site expects you to already know about.
     ...(showPairPrompt
@@ -153,13 +153,13 @@ const NavigationBar = () => {
           {/* ── Masthead ── */}
           <Link
             to={siteUnlocked ? "/" : "/cafes"}
-            className="tap-44 inline-flex items-center font-serif text-lg font-bold tracking-tight text-foreground transition-gentle hover:text-primary md:text-xl"
+            className="tap-44 inline-flex shrink-0 items-center whitespace-nowrap font-serif text-lg font-bold tracking-tight text-foreground transition-gentle hover:text-primary md:text-xl lg:text-lg xl:text-xl"
           >
-            Hehe<span className="dot-accent">.</span>
+            Your Special Day<span className="dot-accent">.</span>
           </Link>
 
           {/* ── Desktop: the nav is set, not decorated ── */}
-          <div className="hidden items-center gap-7 lg:flex">
+          <div className="hidden items-center gap-3.5 whitespace-nowrap lg:flex xl:gap-5 2xl:gap-7">
             {navItems.map((item) => {
               const isActive = location.pathname === item.path;
               const Icon = item.icon;
@@ -207,15 +207,15 @@ const NavigationBar = () => {
               <DropdownMenu>
                 <DropdownMenuTrigger className={CHROME_BUTTON} aria-label="Account menu">
                   <User className="h-4 w-4" aria-hidden />
-                  <span className="hidden max-w-[140px] truncate sm:inline">
+                  <span className="hidden max-w-[140px] truncate sm:inline lg:hidden xl:inline">
                     {user.email || "Account"}
                   </span>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-[180px]">
                   {mayAdmin && (
                     <DropdownMenuItem onSelect={() => navigate("/admin")}>
-                      <Shield className="mr-2 h-4 w-4" />
-                      Admin
+                      <SlidersHorizontal className="mr-2 h-4 w-4" />
+                      Customise
                     </DropdownMenuItem>
                   )}
                   {siteOwner && (
@@ -267,7 +267,7 @@ const NavigationBar = () => {
               </SheetTrigger>
               <SheetContent side="right" className="w-[86vw] max-w-sm px-6 py-8">
                 <SheetTitle className="font-serif text-xl font-bold tracking-tight text-foreground">
-                  Hehe<span className="dot-accent">.</span>
+                  Your Special Day<span className="dot-accent">.</span>
                 </SheetTitle>
                 <SheetDescription className="sr-only">
                   Every page on the site
