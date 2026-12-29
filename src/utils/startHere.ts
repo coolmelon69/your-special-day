@@ -59,17 +59,17 @@ export const hasOwnStops = (stops: Stop[], builtIn: Stop[]): boolean => {
 
 const dismissedKey = (userId: string): string => `start-here-dismissed:${userId}`;
 
-export const isDismissed = (store: Pick<Storage, "getItem">, userId: string): boolean => {
+export const isDismissed = (store: Pick<Storage, "getItem"> | null, userId: string): boolean => {
   try {
-    return store.getItem(dismissedKey(userId)) !== null;
+    return (store?.getItem(dismissedKey(userId)) ?? null) !== null;
   } catch {
     return false;
   }
 };
 
-export const dismiss = (store: Pick<Storage, "setItem">, userId: string): void => {
+export const dismiss = (store: Pick<Storage, "setItem"> | null, userId: string): void => {
   try {
-    store.setItem(dismissedKey(userId), "1");
+    store?.setItem(dismissedKey(userId), "1");
   } catch {
     // Storage blocked: it goes for now and is back on the next visit.
   }

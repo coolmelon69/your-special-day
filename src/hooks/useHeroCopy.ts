@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { getCurrentSession } from "@/utils/auth";
+import { deviceStore } from "@/utils/guestProgress";
 import { supabase } from "@/utils/supabaseClient";
 import {
   HERO_DEFAULTS,
@@ -49,12 +50,12 @@ export const useHeroWords = (): HeroWords => {
       const userId = user?.id ?? (await getCurrentSession())?.user.id;
       if (!userId) return show(HERO_DEFAULTS, false);
 
-      const cached = readCachedHero(localStorage, userId);
+      const cached = readCachedHero(deviceStore(), userId);
       if (cached) show(cached, false);
 
       const result = await loadHeroCopy(supabase);
       if (result.ok) {
-        writeCachedHero(localStorage, userId, result.saved);
+        writeCachedHero(deviceStore(), userId, result.saved);
         show(resolveHeroCopy(result.saved), true);
       } else if (!cached) {
         show(HERO_DEFAULTS, false);

@@ -25,7 +25,7 @@ const shipped = (readdirSync("src", { recursive: true }) as string[])
 /** Lines a visitor could see: comments are dropped. */
 const linesOf = (file: string): string[] =>
   readFileSync(file, "utf8")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*(\{\s*)?\/\*[\s\S]*?\*\//gm, "")
     .split("\n")
     .filter((line) => !/^\s*\/\//.test(line));
 

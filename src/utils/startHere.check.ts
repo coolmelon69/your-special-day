@@ -69,6 +69,10 @@ test("a browser that blocks storage doesn't break the page", () => {
   const blocked = { getItem: () => { throw new Error("no"); }, setItem: () => { throw new Error("no"); } };
   assert.equal(mod!.isDismissed(blocked, "a"), false);
   assert.doesNotThrow(() => mod!.dismiss(blocked, "a"));
+  // Some browsers throw on the word localStorage itself; deviceStore() answers null there.
+  assert.equal(mod!.isDismissed(null, "a"), false);
+  assert.doesNotThrow(() => mod!.dismiss(null, "a"));
+  assert.doesNotMatch(readFileSync("src/components/StartHereCard.tsx", "utf8"), /localStorage/);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

@@ -156,18 +156,18 @@ const cacheKey = (userId: string): string => `home-hero-copy:${userId}`;
 type Storage = { getItem(key: string): string | null; setItem(key: string, value: string): void };
 
 /** The words this account saw last here, or null if it has never loaded them. */
-export const readCachedHero = (storage: Storage, userId: string): HeroCopy | null => {
+export const readCachedHero = (storage: Storage | null, userId: string): HeroCopy | null => {
   try {
-    const raw = storage.getItem(cacheKey(userId));
+    const raw = storage?.getItem(cacheKey(userId));
     return raw ? resolveHeroCopy(JSON.parse(raw).saved) : null;
   } catch {
     return null;
   }
 };
 
-export const writeCachedHero = (storage: Storage, userId: string, saved: unknown): void => {
+export const writeCachedHero = (storage: Storage | null, userId: string, saved: unknown): void => {
   try {
-    storage.setItem(cacheKey(userId), JSON.stringify({ saved: saved ?? null }));
+    storage?.setItem(cacheKey(userId), JSON.stringify({ saved: saved ?? null }));
   } catch {
     // Storage blocked or full: the page still works, it just loads each time.
   }

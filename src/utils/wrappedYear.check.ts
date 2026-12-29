@@ -64,6 +64,15 @@ test("with no year the label is 'Your day, wrapped'", () => {
   assert.equal(words.heading.emphasis, "our day");
   assert.doesNotMatch(JSON.stringify(words), /\{year\}|\d{4}/);
 });
+test("{year} works in every part of a couple's own heading", () => {
+  const own = { ...D.intro, eyebrow: "Our {year} adventure", heading: { before: "Best of {year}: ", emphasis: "us", after: " in {year}" } };
+  const words = introWords(own, 2026);
+  assert.equal(words.eyebrow, "Our 2026 adventure");
+  assert.deepEqual(words.heading, { before: "Best of 2026: ", emphasis: "us", after: " in 2026" });
+  const without = introWords(own, null);
+  assert.equal(without.eyebrow, "Our adventure", "their own line stays, minus the year");
+  assert.doesNotMatch(JSON.stringify(without), /\{year\}/);
+});
 test("an intro line a couple wrote stays word for word", () => {
   const own = { ...D.intro, eyebrow: "Since 2025, baby", heading: { before: "Ready to review ", emphasis: "our love notes", after: "?" } };
   for (const year of [2026, null]) {

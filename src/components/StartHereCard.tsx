@@ -6,6 +6,7 @@ import { DisplayHeading, Eyebrow } from "@/components/editorial";
 import { useAdventure } from "@/contexts/AdventureContext";
 import type { HeroWords } from "@/hooks/useHeroCopy";
 import { runsTheDate } from "@/utils/adminAccess";
+import { deviceStore } from "@/utils/guestProgress";
 import { isPersonalised } from "@/utils/heroCopy";
 import { dismiss, hasOwnStops, isDismissed, startSteps } from "@/utils/startHere";
 
@@ -23,7 +24,7 @@ const StartHereCard = ({ words }: { words: HeroWords }) => {
     linked: isLinked,
     wordsKnown: words.known,
     personalised: words.copy !== null && isPersonalised(words.copy),
-    dismissed: userId !== null && (dismissedBy === userId || isDismissed(localStorage, userId)),
+    dismissed: userId !== null && (dismissedBy === userId || isDismissed(deviceStore(), userId)),
   });
 
   if (!userId || steps.length === 0) return null;
@@ -36,7 +37,7 @@ const StartHereCard = ({ words }: { words: HeroWords }) => {
             type="button"
             aria-label="Dismiss"
             onClick={() => {
-              dismiss(localStorage, userId);
+              dismiss(deviceStore(), userId);
               setDismissedBy(userId);
             }}
             className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

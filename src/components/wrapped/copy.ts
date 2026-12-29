@@ -88,14 +88,21 @@ type Intro = WrappedTemplateCopy["intro"];
 const NO_YEAR = { eyebrow: "Your day, wrapped", emphasis: "our day" } as const;
 
 /** The intro with the couple's year filled in. Lines without `{year}` are left
- *  exactly as they were written. */
+ *  exactly as they were written; with no year, the two default ones have words
+ *  of their own and a couple's own line just goes without it. */
 export const introWords = (intro: Intro, year: number | null): Intro => {
-  const fill = (text: string, without: string): string =>
-    !text.includes("{year}") ? text : year === null ? without : text.split("{year}").join(String(year));
+  const fill = (text: string): string => {
+    if (!text.includes("{year}")) return text;
+    if (year !== null) return text.split("{year}").join(String(year));
+    if (text === INTRO.eyebrow) return NO_YEAR.eyebrow;
+    if (text === INTRO.headingEmphasis) return NO_YEAR.emphasis;
+    return text.replace(/\s*\{year\}/g, "");
+  };
+  const { before, emphasis, after } = intro.heading;
   return {
     ...intro,
-    eyebrow: fill(intro.eyebrow, NO_YEAR.eyebrow),
-    heading: { ...intro.heading, emphasis: fill(intro.heading.emphasis, NO_YEAR.emphasis) },
+    eyebrow: fill(intro.eyebrow),
+    heading: { before: fill(before), emphasis: fill(emphasis), after: fill(after) },
   };
 };
 

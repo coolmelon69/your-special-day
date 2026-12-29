@@ -101,6 +101,7 @@ export interface CafeLists {
 
 /** Both lists for a café page, and what the page can show right now. */
 export const useCafeLists = (): CafeLists => {
+  const queryClient = useQueryClient();
   const { known } = useSignedInUser();
   const owner = useCafeOwner();
   const { data: categories, isError: categoriesFailed, refetch: readCategories } = useCafeCategories();
@@ -114,11 +115,13 @@ export const useCafeLists = (): CafeLists => {
     return () => clearTimeout(timer);
   }, [owner, tries]);
 
-  const retry = useCallback(() => {
+  const retry = useCallback(async () => {
     setTries((n) => n + 1);
+    // A read that never came back is still going, and would be waited for again.
+    await queryClient.cancelQueries({ queryKey: cafeKeys.all });
     void readCategories();
     void readPlaces();
-  }, [readCategories, readPlaces]);
+  }, [queryClient, readCategories, readPlaces]);
 
   return {
     view: cafeView({
