@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Check, Sparkles } from "lucide-react";
 import { DisplayHeading, Eyebrow } from "@/components/editorial";
@@ -32,15 +32,34 @@ type Step = (typeof STEPS)[number];
  *  a nickname and short enough that the card never has to shrink its type. */
 const NAME_LIMIT = 24;
 
+type Draft = Partial<TrainerOnboardingData & { index: number }>;
+const draftKey = (userId?: string | null) => `trainer-setup:${userId ?? ""}`;
+const readDraft = (userId?: string | null): Draft => {
+  try {
+    return JSON.parse(sessionStorage.getItem(draftKey(userId)) || "{}") ?? {};
+  } catch {
+    return {};
+  }
+};
+
 const TrainerOnboarding = ({ onSubmit, isSubmitting, userId, error }: TrainerOnboardingProps) => {
   const reduceMotion = useReducedMotion();
-  const [index, setIndex] = useState(0);
+  const [draft] = useState(() => readDraft(userId));
+  const [index, setIndex] = useState(draft.index ?? 0);
   const [direction, setDirection] = useState(1);
-  const [displayName, setDisplayName] = useState("");
-  const [birthday, setBirthday] = useState("");
-  const [trainerName, setTrainerName] = useState("");
-  const [avatarId, setAvatarId] = useState<string>(AVATAR_PRESETS[0].id);
-  const [teamId, setTeamId] = useState<string>(TEAMS[0].id);
+  const [displayName, setDisplayName] = useState(draft.displayName ?? "");
+  const [birthday, setBirthday] = useState(draft.birthday ?? "");
+  const [trainerName, setTrainerName] = useState(draft.trainerName ?? "");
+  const [avatarId, setAvatarId] = useState<string>(draft.avatarId ?? AVATAR_PRESETS[0].id);
+  const [teamId, setTeamId] = useState<string>(draft.teamId ?? TEAMS[0].id);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(draftKey(userId), JSON.stringify({ index, displayName, birthday, trainerName, avatarId, teamId }));
+    } catch {
+      // No storage (private window): the answers just aren't kept.
+    }
+  }, [userId, index, displayName, birthday, trainerName, avatarId, teamId]);
 
   const step: Step = STEPS[index];
   const buddy = avatarFor(avatarId);
@@ -155,7 +174,7 @@ const TrainerOnboarding = ({ onSubmit, isSubmitting, userId, error }: TrainerOnb
                       When's your <em>birthday</em>?
                     </>
                   }
-                  hint="So the app knows when to make a fuss of you."
+                  hint="It's saved with your trainer card. Nothing else in the app uses it yet."
                 >
                   <input
                     id="birthday"
@@ -176,7 +195,7 @@ const TrainerOnboarding = ({ onSubmit, isSubmitting, userId, error }: TrainerOnb
 
               {step === "nickname" && (
                 <StepShell
-                  eyebrow="Almost there"
+                  eyebrow="Your nickname"
                   title={
                     <>
                       What does your <em>card</em> call you?

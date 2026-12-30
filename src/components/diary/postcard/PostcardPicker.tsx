@@ -49,6 +49,7 @@ export const CardChoices = ({ value, onChange, current, photoDesigns, hidden, wo
             key={key}
             type="button"
             data-testid={`postcard-pick-${key}`}
+            aria-label={`${option?.name ?? "Plain page"} card design`}
             aria-pressed={on}
             onClick={() => onChange(key)}
             className={cn(

@@ -347,8 +347,8 @@ const StampsPage = () => {
                 <span className="dot-accent">.</span>
               </DisplayHeading>
               <p className="text-lg text-muted-foreground max-w-[52ch] mt-6">
-                Check in at each place, take a photo and press the stamp. Every checkpoint unlocks a
-                little reward.
+                Check in at each place and press the stamp. Add a photo if you like. Every
+                checkpoint unlocks a little reward.
               </p>
               {!user && stopsReady && (
                 <SampleNote className="mt-6">

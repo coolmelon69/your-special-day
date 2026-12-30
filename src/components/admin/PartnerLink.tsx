@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Copy, Link2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import LinkPartner from "@/components/LinkPartner";
 import { useAdminTools } from "@/components/admin/kit/AdminProvider";
 import { Loading, SettingRow } from "@/components/admin/kit/Parts";
 import { plainBtn, primaryBtn, sheetCls } from "@/components/admin/kit/styles";
@@ -13,6 +14,7 @@ import {
   type Couple,
 } from "@/utils/couples";
 import { deviceStore } from "@/utils/guestProgress";
+import { inviteLink } from "@/utils/arrival";
 import { forgetLastStops } from "@/utils/lastStops";
 import { cn } from "@/lib/utils";
 
@@ -138,7 +140,7 @@ const PartnerLink = () => {
         <div className="p-4 text-center">
           <p className="font-medium text-foreground">Send this code to your partner</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Whoever types it in joins your date. Your plans, stops, coupons and photos become theirs too, and anything they set up or
+            Whoever types it in joins your date. Your plans, stops, coupons, diary and photos become theirs too, and anything they set up or
             collected on their own is deleted.
           </p>
           <p className="my-3 select-all break-words font-mono text-3xl font-bold tracking-[0.2em] text-foreground">{formatInviteCode(couple.inviteCode)}</p>
@@ -155,6 +157,21 @@ const PartnerLink = () => {
                 Copy code
               </button>
             )}
+            {!expired && (
+              <button
+                type="button"
+                className={plainBtn}
+                onClick={() => {
+                  navigator.clipboard
+                    .writeText(inviteLink(window.location.origin, couple.inviteCode))
+                    .then(() => toast.success("Invite link copied"))
+                    .catch(() => toast.error("Couldn't copy the link. Send the code instead."));
+                }}
+              >
+                <Link2 aria-hidden />
+                Copy invite link
+              </button>
+            )}
           </div>
         </div>
       ) : (
@@ -164,6 +181,16 @@ const PartnerLink = () => {
             {generating ? "Making one…" : "Make a code"}
           </button>
         </SettingRow>
+      )}
+      {loadState === "ready" && !linked && (
+        <LinkPartner
+          variant="settings"
+          className="rounded-none border-0 border-t"
+          onLinked={() => {
+            forgetLastStops(deviceStore());
+            window.location.reload();
+          }}
+        />
       )}
     </div>
   );

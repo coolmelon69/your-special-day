@@ -489,7 +489,7 @@ const CouponsManager = () => {
       <EditPanel
         open={panel !== null}
         title={panel?.mode === "new" ? "New coupon" : panel?.mode === "copy" ? "Copy of a coupon" : shown?.coupon.title ?? ""}
-        description={builtIn ? "A coupon that comes with the site" : "Change this coupon, then save"}
+        description={builtIn ? "A coupon that comes with the site" : panel && panel.mode !== "item" ? "Add a coupon" : "Change this coupon, then save"}
         onClose={close}
         menu={
           shown && (
@@ -538,7 +538,7 @@ const CouponsManager = () => {
                 <input id="coupon-title" className={inputCls} value={form.title} onChange={(e) => patch({ title: e.target.value })} placeholder="Breakfast in bed" required />
               </Field>
             </div>
-            <Field label="Description" htmlFor="coupon-description">
+            <Field label="Description (required)" htmlFor="coupon-description">
               <textarea
                 id="coupon-description"
                 className={inputCls}

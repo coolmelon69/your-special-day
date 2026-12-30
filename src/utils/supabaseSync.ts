@@ -41,6 +41,19 @@ export { applyScope, scopeColumns, scopeConflict } from "./coupleScope";
 import type { Scope } from "./coupleScope";
 import { applyScope, scopeColumns, scopeConflict } from "./coupleScope";
 
+/** Callers asking at the same moment share one read. Nothing is kept after it answers. */
+const coupleIdReads = new Map<string, Promise<{ data: unknown; error: unknown }>>();
+const readCoupleId = (userId: string) => {
+  let read = coupleIdReads.get(userId);
+  if (!read) {
+    read = Promise.resolve(supabase!.from("profiles").select("couple_id").eq("user_id", userId).maybeSingle()).finally(() =>
+      coupleIdReads.delete(userId),
+    );
+    coupleIdReads.set(userId, read);
+  }
+  return read;
+};
+
 /**
  * Resolve the caller's scope for one shared-table call: couple-wide if their
  * `profiles.couple_id` is set, solo otherwise. Returns null when signed out
@@ -64,11 +77,7 @@ export const currentScope = async (): Promise<Scope | null> => {
   if (!user) return null;
 
   try {
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("couple_id")
-      .eq("user_id", user.id)
-      .maybeSingle();
+    const { data, error } = await readCoupleId(user.id);
 
     if (error) {
       console.error("Error resolving couple scope:", error);

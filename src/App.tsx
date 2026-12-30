@@ -7,6 +7,7 @@ import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
 import { AdventureProvider, useAdventure } from "@/contexts/AdventureContext";
 import NavigationBar from "@/components/NavigationBar";
+import Arrival from "@/components/Arrival";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import LocationNotice from "@/components/LocationNotice";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
@@ -138,6 +139,9 @@ const SiteContent = ({
     <>
       <ErrorBoundary>
         <NavigationBar />
+      </ErrorBoundary>
+      <ErrorBoundary>
+        <Arrival />
       </ErrorBoundary>
       <ErrorBoundary>
         <DayReminders />

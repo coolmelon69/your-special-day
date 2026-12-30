@@ -95,6 +95,12 @@ export const useDiary = () => {
     // "it worked" — refetch only when a row actually came back.
     onSuccess: (entry) => {
       if (!entry) return;
+      // On screen at once. A saved photo is only a storage path until the refetch
+      // signs it, so the photos arrive a moment after the words.
+      queryClient.setQueryData<DiaryEntry[]>(diaryKeys.entries(currentUserId), (old = []) => [
+        { ...entry, photos: [] },
+        ...old.filter((other) => other.id !== entry.id),
+      ]);
       void invalidateEntries();
       // Buzz the partner's phone. Fire and forget: the page is already saved.
       void notifyPartnerOfEntry(

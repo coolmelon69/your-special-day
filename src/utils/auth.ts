@@ -2,6 +2,7 @@
 
 import { authStorageKey, supabase, isSupabaseAvailable } from "./supabaseClient";
 import { savedAccount } from "./authUser";
+import { pendingInvite } from "./arrival";
 import { deviceStore } from "./guestProgress";
 import type { User, Session, AuthError } from "@supabase/supabase-js";
 
@@ -17,6 +18,26 @@ export interface SignInResult {
   session: Session | null;
   error: AuthError | null;
 }
+
+/** Where the confirmation link lands: this site, which then says it worked (arrival.ts). */
+const confirmRedirect = () => {
+  const invite = pendingInvite();
+  return `${window.location.origin}/?confirmed=1${invite ? `&invite=${invite}` : ""}`;
+};
+
+/** Send the confirmation email again. */
+export const resendConfirmation = async (email: string): Promise<{ error: AuthError | null }> => {
+  if (!isSupabaseAvailable() || !supabase) {
+    return { error: { message: "Supabase is not available", status: 500 } as AuthError };
+  }
+  try {
+    const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: confirmRedirect() } });
+    return { error };
+  } catch (error) {
+    console.error("Error resending the confirmation email:", error);
+    return { error: error as AuthError };
+  }
+};
 
 /**
  * Sign up a new user with email and password
@@ -38,7 +59,7 @@ export const signUp = async (
       email,
       password,
       options: {
-        emailRedirectTo: window.location.origin,
+        emailRedirectTo: confirmRedirect(),
       },
     });
 
@@ -113,7 +134,10 @@ export const signOut = async (): Promise<{ error: AuthError | null }> => {
 };
 
 /**
- * Get the current authenticated user
+ * Get the current authenticated user, from the saved session. Every read and
+ * write asks this first, so it must not be a trip to the server each time (that
+ * held up the sign-in lock and made pages slow). The database checks the token
+ * on every request anyway; checkCurrentUser below asks the server outright.
  */
 export const getCurrentUser = async (): Promise<User | null> => {
   if (!isSupabaseAvailable() || !supabase) {
@@ -122,9 +146,9 @@ export const getCurrentUser = async (): Promise<User | null> => {
 
   try {
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    return user;
+      data: { session },
+    } = await supabase.auth.getSession();
+    return session?.user ?? null;
   } catch (error) {
     console.error("Error getting current user:", error);
     return null;

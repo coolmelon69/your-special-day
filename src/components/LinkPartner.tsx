@@ -11,6 +11,7 @@ import {
   type RedeemFailure,
 } from "@/utils/couples";
 import { heartRain } from "@/utils/particles";
+import { forgetInvite, pendingInvite } from "@/utils/arrival";
 
 export type LinkPartnerVariant = "settings" | "onboarding";
 
@@ -38,7 +39,8 @@ const formatForDisplay = (code: string) =>
 
 const LinkPartner = ({ variant, onLinked, onSkip, className }: LinkPartnerProps) => {
   const reduceMotion = useReducedMotion();
-  const [code, setCode] = useState("");
+  /* Already filled in for someone who followed an invite link. */
+  const [code, setCode] = useState(pendingInvite);
   const [step, setStep] = useState<Step>("entry");
   const [error, setError] = useState<RedeemFailure | null>(null);
 
@@ -69,6 +71,7 @@ const LinkPartner = ({ variant, onLinked, onSkip, className }: LinkPartnerProps)
 
     if (result.status === "linked") {
       setStep("linked");
+      forgetInvite();
       if (!reduceMotion) {
         heartRain({ duration: 2200, heartCount: 26 });
       }
@@ -140,7 +143,7 @@ const LinkPartner = ({ variant, onLinked, onSkip, className }: LinkPartnerProps)
               <li className="flex gap-2.5 text-sm text-foreground">
                 <Heart className="mt-0.5 h-4 w-4 shrink-0 text-rose" aria-hidden />
                 <span>
-                  You join <strong>their</strong> journey. Their stamps, coupons, timeline and
+                  You join <strong>their</strong> journey. Their stamps, coupons, timeline, diary and
                   photos become yours too, and all new ones are shared.
                 </span>
               </li>
@@ -156,7 +159,8 @@ const LinkPartner = ({ variant, onLinked, onSkip, className }: LinkPartnerProps)
                 <span>
                   Anything you set up or collected on your own is <strong>deleted</strong>: stops, stamps,
                   coupons, photos and cafés. The link is permanent, so you can't undo it. To keep yours,
-                  send them your code instead. It's on the Customise page, under Partner and coins.
+                  send them your code instead. You can make one on your Profile page. Diary pages you
+                  wrote before linking aren't deleted, but only you keep them, out of sight while you're linked.
                 </span>
               </li>
             </ul>

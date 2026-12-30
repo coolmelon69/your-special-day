@@ -29,7 +29,7 @@ import { NavLink } from "./NavLink";
 import { isAuthenticated, isSiteUnlocked } from "@/utils/adminAuth";
 import { runsTheDate } from "@/utils/adminAccess";
 import { hasSiteAccess, isSiteOwnerMetadata } from "@/utils/siteAccess";
-import AuthModal from "./AuthModal";
+import AuthModal, { type AuthTab } from "./AuthModal";
 import { signOut, onAuthStateChange } from "@/utils/auth";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { useShopOpen } from "@/hooks/useShopOpen";
@@ -78,7 +78,7 @@ interface NavItem {
 const NavigationBar = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authTab, setAuthTab] = useState<AuthTab | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const { user, trainerCardEnabled, profile, isLinked, siteLockEnabled, adminAccount } = useAdventure();
@@ -103,7 +103,7 @@ const NavigationBar = () => {
    *  active state twice. `profile` gates it because `redeem_invite` refuses a
    *  code from an account with no profile row (`no_profile`). */
   const showPairPrompt =
-    siteUnlocked && !!user && !!profile && !isLinked && location.pathname !== "/trainer-card";
+    siteUnlocked && !!user && !!profile && adminAccount.checked && !isLinked && location.pathname !== "/trainer-card";
 
   /** Which trainer-card panel is showing, mirroring the page's own fallback:
    *  an absent or unknown `?tab=` means Card. Router's NavLink matches on path
@@ -247,14 +247,15 @@ const NavigationBar = () => {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <button
-                onClick={() => setIsAuthModalOpen(true)}
-                className={CHROME_BUTTON}
-                title="Log in or register"
-              >
-                <LogIn className="h-4 w-4" />
-                <span className="hidden sm:inline">Log in</span>
-              </button>
+              <>
+                <button onClick={() => setAuthTab("login")} className={CHROME_BUTTON} title="Log in">
+                  <LogIn className="h-4 w-4" />
+                  <span className="hidden sm:inline">Log in</span>
+                </button>
+                <button onClick={() => setAuthTab("register")} className={`${CHROME_BUTTON} whitespace-nowrap`}>
+                  Sign up
+                </button>
+              </>
             )}
 
             {/* Below lg the seven links can't fit a row — they fold into a sheet. */}
@@ -385,8 +386,9 @@ const NavigationBar = () => {
       </div>
 
       <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
+        isOpen={authTab !== null}
+        initialTab={authTab ?? "login"}
+        onClose={() => setAuthTab(null)}
         onSuccess={() => {
           // Auth state updates via the onAuthStateChange listener
         }}

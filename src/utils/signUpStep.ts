@@ -40,6 +40,6 @@ export const signUpStep = ({ user, session, error }: SignUpAnswer, email: string
   if (session) return { kind: "signed-in" };
   return {
     kind: "check-email",
-    message: `Check your email. If ${email} is new here, we've sent it a link. Tap the link to confirm your email, then come back and log in. If you can't find it, look in spam.`,
+    message: `Check your email. If ${email} is new here, we've sent it a link. Tap the link to confirm your email. It opens Your Special Day, where you log in. If you can't find it, look in spam.`,
   };
 };

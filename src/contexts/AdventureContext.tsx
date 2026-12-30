@@ -58,6 +58,23 @@ import {
   type OfflineStatus,
 } from "@/utils/offlineSync";
 
+/** Accounts this phone has seen a trainer card for. */
+const cardKey = (userId: string) => `has-trainer-card:${userId}`;
+const hasSeenCard = (userId: string) => {
+  try {
+    return localStorage.getItem(cardKey(userId)) === "1";
+  } catch {
+    return false;
+  }
+};
+const rememberCard = (userId: string) => {
+  try {
+    localStorage.setItem(cardKey(userId), "1");
+  } catch {
+    // No storage: the next visit waits for the read again.
+  }
+};
+
 type LiveStops = { plan: DatePlan; stops: ItineraryItem[] };
 
 /**
@@ -255,6 +272,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // Trainer profile state (drives first-login onboarding gate)
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileChecked, setProfileChecked] = useState(false);
+  const profileCheckedFor = useRef<string | null>(null);
   const [isSubmittingProfile, setIsSubmittingProfile] = useState(false);
   /** The last profile read failed (not "no profile"): show a retry, never setup. */
   const [profileLoadFailed, setProfileLoadFailed] = useState(false);
@@ -500,13 +518,15 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
   // so this works correctly across devices/browsers for the same account.
   useEffect(() => {
     if (!user || !authChecked) {
+      profileCheckedFor.current = null;
       setProfile(null);
       setProfileChecked(false);
       return;
     }
 
     let cancelled = false;
-    setProfileChecked(false);
+    // Another account starts over; reading the same one again keeps what's on screen.
+    if (profileCheckedFor.current !== user.id) setProfileChecked(false);
     setProfileLoadFailed(false);
     // A failed read is retried a few times before the retry message shows. It
     // is never taken as "no profile": that used to send a set-up trainer to
@@ -522,6 +542,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       if (read.ok) {
         setProfile(read.profile);
         setProfileChecked(true);
+        profileCheckedFor.current = user.id;
+        if (read.profile) rememberCard(user.id);
       } else {
         setProfileLoadFailed(true);
       }
@@ -1439,6 +1461,10 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     !!user &&
     profileChecked &&
     profileGate({ ok: true, profile }) === "onboarding";
+  // A new account: hold the page until we know whether setup comes first. A
+  // phone that has seen their card before opens straight away, signal or not.
+  const awaitingSetupAnswer =
+    !!user && authChecked && !profileChecked && !profileLoadFailed && trainerCardEnabled !== false && !hasSeenCard(user.id);
   const couponsStatus: StopsStatus =
     !user || couponsFor === user.id ? "ready" : couponsFailedFor === user.id ? "failed" : "loading";
   const stopsStatus = stopsStatusOf({ userId: user?.id ?? null, stopsFor, failedFor: stopsFailedFor, guestStopsShown });
@@ -1529,6 +1555,8 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
             Try again
           </button>
         </div>
+      ) : awaitingSetupAnswer ? (
+        <main className="min-h-screen bg-background" aria-busy="true" />
       ) : needsOnboarding ? (
         <TrainerOnboarding
           onSubmit={handleOnboardingSubmit}

@@ -9,7 +9,7 @@ import PokeCoin from "@/components/PokeCoin";
 import TrainerCard, { type BadgeSlot, type FavouritePlace } from "@/components/TrainerCard";
 import BagTab from "@/components/BagTab";
 import ShopTab from "@/components/ShopTab";
-import LinkPartner from "@/components/LinkPartner";
+import PartnerSection from "@/components/PartnerSection";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { useAllCafePlaces } from "@/hooks/useCafes";
 import { useShopOpen } from "@/hooks/useShopOpen";
@@ -54,7 +54,7 @@ const formatDate = (date: Date) =>
   date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 const TrainerCardPage = () => {
-  const { profile, profileFailed, retryProfile, itineraryState, stopsStatus, trainerCardEnabled, trainerConfig, trainerConfigReady, updateProfile, purchase, purchaseItem, redeemBagItem, claimReward, user, isLinked, refreshCouple } = useAdventure();
+  const { profile, profileFailed, retryProfile, itineraryState, stopsStatus, trainerCardEnabled, trainerConfig, trainerConfigReady, updateProfile, purchase, purchaseItem, redeemBagItem, claimReward, user } = useAdventure();
   const places = useAllCafePlaces();
   const [isSavingPhoto, setIsSavingPhoto] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -419,7 +419,7 @@ const TrainerCardPage = () => {
                             onPhotoSelected={handlePhoto}
                             isSaving={isSavingPhoto}
                           />
-                          {!isLinked && <LinkPartner variant="settings" onLinked={refreshCouple} />}
+                          <PartnerSection />
                         </div>
                       )}
                     </motion.div>

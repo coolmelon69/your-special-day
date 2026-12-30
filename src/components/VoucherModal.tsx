@@ -25,9 +25,9 @@ interface VoucherModalProps {
 
 export const FINE_PRINT = [
   "This ticket has no expiration date and can be used anytime.",
-  "Present the QR code or the ticket code at the time of redemption.",
+  "To redeem it, show this ticket to your partner.",
   "This ticket is non-transferable and can only be used once.",
-  "Subject to availability and terms of the participating venue.",
+  "Pick a moment that works for you both.",
 ];
 
 const VoucherModal = ({
@@ -222,7 +222,7 @@ const VoucherModal = ({
 
               <dl className="mt-8 grid grid-cols-3 gap-4 border-y border-dashed border-[hsl(var(--stock-shade))] py-4">
                 <div>
-                  <dt className="ticket-field-key">Costs</dt>
+                  <dt className="ticket-field-key">Unlocks at</dt>
                   <dd className="ticket-field-val">
                     {coupon.requiredStamps} stamp{coupon.requiredStamps === 1 ? "" : "s"}
                   </dd>

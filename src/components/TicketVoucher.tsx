@@ -156,7 +156,7 @@ const TicketVoucher = ({
             )}
           >
             <div>
-              <dt className="ticket-field-key">Costs</dt>
+              <dt className="ticket-field-key">Unlocks at</dt>
               <dd className="ticket-field-val">
                 {coupon.requiredStamps} stamp{coupon.requiredStamps === 1 ? "" : "s"}
               </dd>

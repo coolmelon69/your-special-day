@@ -1,19 +1,27 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Mail, Lock, UserPlus, LogIn, KeyRound } from "lucide-react";
-import { signUp, signIn, resetPassword, type SignUpResult, type SignInResult } from "@/utils/auth";
+import { X, Mail, Lock, UserPlus, LogIn, KeyRound, Eye, EyeOff } from "lucide-react";
+import { signUp, signIn, resetPassword, resendConfirmation, type SignUpResult, type SignInResult } from "@/utils/auth";
 import { signUpStep } from "@/utils/signUpStep";
 import { useDialogLayer } from "@/hooks/useDialogLayer";
+
+export type AuthTab = "login" | "register" | "forgot-password";
+
+/** Supabase turns away a second email within the minute. */
+const RESEND_COOLDOWN = 60;
 
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: () => void;
+  initialTab?: AuthTab;
+  /** A line above the form, e.g. that their email is now confirmed. */
+  notice?: string;
 }
 
-const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
-  const [activeTab, setActiveTab] = useState<"login" | "register" | "forgot-password">("login");
+const AuthModal = ({ isOpen, onClose, onSuccess, initialTab = "login", notice }: AuthModalProps) => {
+  const [activeTab, setActiveTab] = useState<AuthTab>(initialTab);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -23,14 +31,40 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
   /** Registered, and now waiting for them to confirm by email: no form to fill in. */
   const awaitingEmail = activeTab === "register" && successMessage !== null;
   const panelRef = useDialogLayer(isOpen, onClose);
+  const id = useId();
+  const [showPassword, setShowPassword] = useState(false);
+  /** Where the confirmation went, for "Resend email". */
+  const [sentTo, setSentTo] = useState("");
+  const [cooldown, setCooldown] = useState(0);
+  const [resent, setResent] = useState(false);
 
-  const handleTabChange = (tab: "login" | "register" | "forgot-password") => {
+  useEffect(() => {
+    if (isOpen) setActiveTab(initialTab);
+  }, [isOpen, initialTab]);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
+
+  const handleResend = async () => {
+    setError(null);
+    setResent(false);
+    setCooldown(RESEND_COOLDOWN);
+    const { error: failed } = await resendConfirmation(sentTo);
+    if (failed) setError("We couldn't resend it just now. Please try again in a little while.");
+    else setResent(true);
+  };
+
+  const handleTabChange = (tab: AuthTab) => {
     setActiveTab(tab);
     setError(null);
     setSuccessMessage(null);
     setEmail("");
     setPassword("");
     setConfirmPassword("");
+    setShowPassword(false);
   };
 
   const handleForgotPassword = async (e: React.FormEvent) => {
@@ -101,6 +135,9 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
         setError(next.message);
       } else if (next.kind === "check-email") {
         // Not signed in yet: stay open and say what to do next.
+        setSentTo(email.trim());
+        setCooldown(RESEND_COOLDOWN);
+        setResent(false);
         setEmail("");
         setPassword("");
         setConfirmPassword("");
@@ -118,7 +155,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
       }
     } catch (err: unknown) {
       console.error("Error registering:", err);
-      setError("Failed to register. Please try again.");
+      setError("We couldn't create your account. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -153,7 +190,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
       }
     } catch (err: unknown) {
       console.error("Error logging in:", err);
-      setError("Failed to login. Please try again.");
+      setError("We couldn't log you in. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -245,7 +282,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                Login
+                Log in
               </button>
               <button
                 onClick={() => handleTabChange("register")}
@@ -255,9 +292,15 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                Register
+                Sign up
               </button>
             </div>
+          )}
+
+          {notice && !successMessage && (
+            <p role="status" className="mb-4 rounded-lg border border-primary/30 bg-primary/5 p-3 text-center text-sm text-foreground">
+              {notice}
+            </p>
           )}
 
           {/* Success message */}
@@ -287,17 +330,18 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
           {activeTab === "login" && (
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <label className={labelClass}>Email</label>
+                <label htmlFor={`${id}-0`} className={labelClass}>Email</label>
                 <div className="relative">
                   <Mail className={inputIconClass} />
                   <input
+                    autoComplete="email"
+                    id={`${id}-0`}
                     type="email"
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
                       setError(null);
                     }}
-                    placeholder="your@email.com"
                     className={inputClass}
                     required
                   />
@@ -305,26 +349,36 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
               </div>
 
               <div>
-                <label className={labelClass}>Password</label>
+                <label htmlFor={`${id}-1`} className={labelClass}>Password</label>
                 <div className="relative">
                   <Lock className={inputIconClass} />
                   <input
-                    type="password"
+                    autoComplete="current-password"
+                    id={`${id}-1`}
+                    type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
                       setError(null);
                     }}
-                    placeholder="••••••••"
-                    className={inputClass}
+                    className={`${inputClass} pr-12`}
                     required
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    className="absolute right-0 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center text-muted-foreground hover:text-foreground"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
               </div>
 
               <button type="submit" disabled={isLoading} className={submitClass}>
                 <LogIn className="w-4 h-4" />
-                {isLoading ? "Logging in…" : "Login"}
+                {isLoading ? "Logging in…" : "Log in"}
               </button>
 
               {/* Forgot Password Link */}
@@ -340,25 +394,43 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
 
           {/* Register Form */}
           {awaitingEmail && (
+            <div className="mb-3">
+              <button
+                type="button"
+                onClick={() => void handleResend()}
+                disabled={cooldown > 0}
+                className="w-full rounded-[10px] border border-border px-4 py-3 text-sm font-medium text-foreground transition-colors hover:border-foreground disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {cooldown > 0 ? `Resend email in ${cooldown}s` : "Resend email"}
+              </button>
+              {resent && (
+                <p role="status" className="mt-2 text-center text-xs text-muted-foreground">
+                  Asked again. Check your inbox and spam.
+                </p>
+              )}
+            </div>
+          )}
+          {awaitingEmail && (
             <button type="button" onClick={() => handleTabChange("login")} className={submitClass}>
               <LogIn className="w-4 h-4" />
-              Go to login
+              Go to log in
             </button>
           )}
           {activeTab === "register" && !awaitingEmail && (
             <form onSubmit={handleRegister} className="space-y-4">
               <div>
-                <label className={labelClass}>Email</label>
+                <label htmlFor={`${id}-2`} className={labelClass}>Email</label>
                 <div className="relative">
                   <Mail className={inputIconClass} />
                   <input
+                    autoComplete="email"
+                    id={`${id}-2`}
                     type="email"
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
                       setError(null);
                     }}
-                    placeholder="your@email.com"
                     className={inputClass}
                     required
                   />
@@ -366,44 +438,65 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
               </div>
 
               <div>
-                <label className={labelClass}>Password</label>
+                <label htmlFor={`${id}-3`} className={labelClass}>Password</label>
                 <div className="relative">
                   <Lock className={inputIconClass} />
                   <input
-                    type="password"
+                    autoComplete="new-password"
+                    id={`${id}-3`}
+                    type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => {
                       setPassword(e.target.value);
                       setError(null);
                     }}
-                    placeholder="At least 6 characters"
-                    className={inputClass}
+                    className={`${inputClass} pr-12`}
                     required
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    className="absolute right-0 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center text-muted-foreground hover:text-foreground"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">At least 6 characters</p>
               </div>
 
               <div>
-                <label className={labelClass}>Confirm Password</label>
+                <label htmlFor={`${id}-4`} className={labelClass}>Confirm Password</label>
                 <div className="relative">
                   <Lock className={inputIconClass} />
                   <input
-                    type="password"
+                    autoComplete="new-password"
+                    id={`${id}-4`}
+                    type={showPassword ? "text" : "password"}
                     value={confirmPassword}
                     onChange={(e) => {
                       setConfirmPassword(e.target.value);
                       setError(null);
                     }}
-                    placeholder="Confirm your password"
-                    className={inputClass}
+                    className={`${inputClass} pr-12`}
                     required
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    className="absolute right-0 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center text-muted-foreground hover:text-foreground"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
               </div>
 
               <button type="submit" disabled={isLoading} className={submitClass}>
                 <UserPlus className="w-4 h-4" />
-                {isLoading ? "Registering…" : "Register"}
+                {isLoading ? "Creating your account…" : "Create account"}
               </button>
 
               <p className="text-center text-xs text-muted-foreground">
@@ -425,10 +518,12 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
           {activeTab === "forgot-password" && (
             <form onSubmit={handleForgotPassword} className="space-y-4">
               <div>
-                <label className={labelClass}>Email</label>
+                <label htmlFor={`${id}-5`} className={labelClass}>Email</label>
                 <div className="relative">
                   <Mail className={inputIconClass} />
                   <input
+                    autoComplete="email"
+                    id={`${id}-5`}
                     type="email"
                     value={email}
                     onChange={(e) => {
@@ -436,7 +531,6 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
                       setError(null);
                       setSuccessMessage(null);
                     }}
-                    placeholder="your@email.com"
                     className={inputClass}
                     required
                   />
@@ -454,7 +548,7 @@ const AuthModal = ({ isOpen, onClose, onSuccess }: AuthModalProps) => {
                 onClick={() => handleTabChange("login")}
                 className={linkClass}
               >
-                Back to Login
+                Back to log in
               </button>
             </form>
           )}

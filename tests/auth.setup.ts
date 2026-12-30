@@ -17,10 +17,10 @@ setup("authenticate", async ({ page }) => {
   // login button) is reachable before we have a session.
   await page.goto("/cafes");
 
-  await page.getByTitle("Log in or register").click();
-  await page.getByPlaceholder("your@email.com").fill(email);
-  await page.getByPlaceholder("••••••••").fill(password);
-  await page.locator("form").getByRole("button", { name: "Login" }).click();
+  await page.getByTitle("Log in").click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.locator("form").getByRole("button", { name: "Log in" }).click();
 
   // Supabase writes its session under sb-<ref>-auth-token in localStorage.
   await expect

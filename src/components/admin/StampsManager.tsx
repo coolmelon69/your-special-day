@@ -651,7 +651,7 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
       <EditPanel
         open={panel !== null}
         title={panel?.mode === "new" ? "New stop" : panel?.mode === "copy" ? "Copy of a stop" : shown?.stamp.title ?? ""}
-        description={builtIn ? "A stop that comes with the site" : "Change this stop, then save"}
+        description={builtIn ? "A stop that comes with the site" : panel && panel.mode !== "item" ? "Add a stop" : "Change this stop, then save"}
         onClose={close}
         menu={
           shown && (
@@ -712,7 +712,7 @@ const StampsManager = ({ plan = null, onPlanChange, panelTaken = false }: Stamps
             <Field label="Time" htmlFor="stop-time">
               <input id="stop-time" className={inputCls} value={form.time} onChange={(e) => patch({ time: e.target.value })} placeholder="9:00 AM" required />
             </Field>
-            <Field label="Description" htmlFor="stop-description">
+            <Field label="Description (required)" htmlFor="stop-description">
               <textarea
                 id="stop-description"
                 className={inputCls}

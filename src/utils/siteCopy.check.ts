@@ -286,7 +286,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/pages/StampsPage.tsx",
       before: "Check in at each place along the way. Snap a memory, press the stamp, and watch the day fill in — every checkpoint unlocks a little reward.",
-      after: "Check in at each place, take a photo and press the stamp. Every checkpoint unlocks a little reward.",
+      after: "Check in at each place and press the stamp. Add a photo if you like. Every checkpoint unlocks a little reward.",
     },
     {
       file: "src/pages/StampsPage.tsx",

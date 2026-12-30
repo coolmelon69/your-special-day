@@ -10,6 +10,7 @@ import DiaryEntryCard from "@/components/diary/DiaryEntryCard";
 import NotifyMeButton from "@/components/diary/NotifyMeButton";
 import { useDiary, useDiaryUnread } from "@/hooks/useDiary";
 import { usePostcards } from "@/hooks/usePostcards";
+import { useAdventure } from "@/contexts/AdventureContext";
 import { sortEntries } from "@/utils/diaryValidation";
 import { findDesign } from "@/utils/postcardDesigns";
 import type { DiaryEntry } from "@/types/diary";
@@ -67,6 +68,7 @@ const DiaryPage = () => {
     isSaving,
   } = useDiary();
   const { markSeen } = useDiaryUnread();
+  const { adminAccount } = useAdventure();
   const { photoDesigns, hidden, names, isLoading: cardsLoading } = usePostcards();
 
   const [composerOpen, setComposerOpen] = useState(false);
@@ -100,7 +102,8 @@ const DiaryPage = () => {
     setComposerOpen(true);
   };
 
-  const showSolo = loaded && !isLinked;
+  // Not until the couple is read, or a linked pair sees "Link your partner" flash by.
+  const showSolo = loaded && adminAccount.checked && !isLinked;
 
   return (
     <>
