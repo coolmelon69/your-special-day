@@ -1,9 +1,12 @@
 import { Helmet } from "react-helmet-async";
 import { Fragment, useEffect, useState } from "react";
 import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
-import { Download, BookOpen, Trash2, X, Calendar, MapPin, Images, Printer, ChevronLeft, ChevronRight } from "lucide-react";
+import { Download, BookOpen, Trash2, X, Calendar, MapPin, Images, Printer, ChevronLeft, ChevronRight, LogIn } from "lucide-react";
 import { useAdventure } from "@/contexts/AdventureContext";
 import StopsNotReady from "@/components/StopsNotReady";
+import AuthModal from "@/components/AuthModal";
+import { Button } from "@/components/ui/button";
+import { useSignedInUser } from "@/hooks/useSignedInUser";
 import {
   generateMemoryBookPages,
   generateMemoryBookHTML,
@@ -86,6 +89,8 @@ const MemoryBook = () => {
   const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<{ photo: Photo; page: MemoryBookPage } | null>(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const account = useSignedInUser();
 
   const { scrollYProgress } = useScroll();
   const centerColY = useTransform(scrollYProgress, [0, 1], [0, -100]);
@@ -292,6 +297,13 @@ const MemoryBook = () => {
             <p className="font-sans font-light text-muted-foreground leading-relaxed">
               Take photos at your stamps to start building your memory book.
             </p>
+            {account.known && !account.id && (
+              <Button className="mt-5 h-auto min-h-[44px] whitespace-normal" onClick={() => setIsAuthOpen(true)}>
+                <LogIn className="mr-2 h-4 w-4 shrink-0" aria-hidden />
+                Log in or create an account
+              </Button>
+            )}
+            <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
           </motion.div>
         </div>
       </>

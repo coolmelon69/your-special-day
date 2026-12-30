@@ -468,7 +468,7 @@ const MysteryGiftRevealPage = () => {
                     breaking the seal…
                   </span>
                 ) : (
-                  <>Press the seal. Jangan malu-malu.</>
+                  <>Press the seal. A little surprise is waiting!</>
                 )}
               </motion.p>
             )}

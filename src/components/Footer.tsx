@@ -1,8 +1,6 @@
 import { motion } from "framer-motion";
-import { Tag } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Eyebrow } from "@/components/editorial";
-import pkg from "../../package.json";
 
 const LINKS = [
   { to: "/stamps", label: "Stamps" },
@@ -47,9 +45,6 @@ const Footer = () => {
               ))}
             </nav>
             <p>{year} · Your Special Day</p>
-            <p className="flex items-center gap-2 md:justify-end">
-              <Tag className="h-4 w-4 text-muted-foreground" />v{pkg.version}
-            </p>
           </div>
         </motion.div>
       </div>

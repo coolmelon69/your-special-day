@@ -378,9 +378,9 @@ const OurShopPage = () => {
             />
           ) : (
             <>
-              <Link to={SHOP_TAB} className={BACK}>
+              <Link to={status === "signed-out" ? "/" : SHOP_TAB} className={BACK}>
                 <ChevronLeft className="h-5 w-5" aria-hidden />
-                Back to shop
+                {status === "signed-out" ? "Back to home" : "Back to shop"}
               </Link>
               <div id="our-shop-title" tabIndex={-1} className="outline-none">
                 <Eyebrow className="[overflow-wrap:anywhere]">

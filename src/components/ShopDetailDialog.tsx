@@ -270,7 +270,7 @@ const ShopDetailDialog = ({
                         : "font-serif text-base text-foreground",
                     )}
                   >
-                    {realActionHidden ? "Teasing. Reveal it from the Bag tab." : realAction}
+                    {realActionHidden ? "Surprise! Reveal it from the Bag tab." : realAction}
                   </p>
                 )}
               </div>

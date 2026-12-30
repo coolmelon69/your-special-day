@@ -141,7 +141,7 @@ const CoinRewardsCard = () => {
             className="h-11 w-full cursor-pointer accent-primary"
           />
           <p id="rare-chance-odds" className="text-sm text-muted-foreground">
-            {oddsBlurb(rareChance)} New odds count from her next page load.
+            {oddsBlurb(rareChance)} New odds count from your partner's next page load.
           </p>
         </div>
       </div>

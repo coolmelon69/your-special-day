@@ -27,7 +27,7 @@ const PhoneMock = () => (
           Today's Issue · Nº 01
         </div>
         <div className="mt-1.5 font-serif text-[21px] font-medium leading-[1.05] tracking-[-0.02em] text-foreground sm:text-[26px]">
-          Happy birthday, <em className="italic text-rose">love</em>.
+          Our day <em className="italic text-rose">together</em>.
         </div>
         <div className="mt-3 flex gap-[5px]">
           {["done", "done", "done", "now", "", ""].map((state, i) => (

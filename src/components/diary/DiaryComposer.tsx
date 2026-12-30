@@ -359,7 +359,7 @@ const DiaryComposer = ({
                     data-testid="diary-body"
                     value={body}
                     onChange={(event) => setBody(event.target.value)}
-                    placeholder="How the day actually went. Jangan malu-malu, nobody else is reading this."
+                    placeholder="Write about how your day went. This diary is just for you and your partner."
                     className="mt-2 min-h-[180px] rounded-[10px] border-border bg-card text-[15px] leading-relaxed"
                   />
                 </div>

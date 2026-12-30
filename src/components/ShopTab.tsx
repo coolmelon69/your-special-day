@@ -713,7 +713,7 @@ const ShopTab = ({
         <div className="rounded-[26px] border border-dashed border-border bg-card p-10 text-center">
           <Store className="mx-auto h-4 w-4 text-rose" aria-hidden />
           <p className="mt-3 font-sans text-sm text-muted-foreground">
-            You've got every cosmetic the shop has. She's fully decked out.
+            You've got every cosmetic the shop has. Ready for the grand finale!
           </p>
         </div>
       )}
