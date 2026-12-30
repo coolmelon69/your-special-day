@@ -213,7 +213,7 @@ const MysteryGiftsManager = () => {
         }
       />
 
-      {gifts.length === 0 && <Empty>No gifts yet. Make one, print the card, leave it where she'll find it.</Empty>}
+      {gifts.length === 0 && <Empty>No gifts yet. Make one, print the card, leave it where your partner will find it.</Empty>}
       {sealed.length > 0 && (
         <>
           <GroupLabel>Still sealed</GroupLabel>
@@ -273,7 +273,7 @@ const MysteryGiftsManager = () => {
                 Copy code
               </button>
             </div>
-            {shown.isClaimed && <p className="mt-6 text-sm text-muted-foreground">Already opened, so it's hers now and can't be deleted.</p>}
+            {shown.isClaimed && <p className="mt-6 text-sm text-muted-foreground">Already opened, so it's your partner's now and can't be deleted.</p>}
           </div>
         ) : (
           <>

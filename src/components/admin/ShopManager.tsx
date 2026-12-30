@@ -282,7 +282,7 @@ const Shelf = () => {
           hasNext: nextRow !== null,
         }}
       >
-        {shown?.hidden && <p className="rounded-xl bg-muted/60 px-4 py-3 text-[15px] text-foreground">Off sale. A coupon she already has for it can't be spent either.</p>}
+        {shown?.hidden && <p className="rounded-xl bg-muted/60 px-4 py-3 text-[15px] text-foreground">Off sale. A coupon your partner already has for it can't be spent either.</p>}
         <div className="grid grid-cols-2 gap-3">
           <Field label="Price in coins" htmlFor="item-price">
             <input
@@ -314,7 +314,7 @@ const Shelf = () => {
             {TIER_LABEL[tierOf(Number(draft.price))]}. {TIER_NOTE[tierOf(Number(draft.price))]}
           </p>
         )}
-        <Field label="What she gets for it" htmlFor="item-action" hint="Leave it empty to use the built-in promise shown in grey.">
+        <Field label="What your partner gets for it" htmlFor="item-action" hint="Leave it empty to use the built-in promise shown in grey.">
           <textarea
             id="item-action"
             rows={3}
@@ -363,7 +363,7 @@ const ShopManager = () => {
         sub={
           shopOpen
             ? "This shop belongs to you and your partner. Other couples have their own."
-            : "The Shop tab is gone from the menu and nothing can be bought. The bag keeps what she already has."
+            : "The Shop tab is gone from the menu and nothing can be bought. The bag keeps what your partner already has."
         }
         side={
           <label htmlFor="shop-open" className="flex min-h-11 shrink-0 items-center gap-2.5 text-[15px] font-medium text-foreground">

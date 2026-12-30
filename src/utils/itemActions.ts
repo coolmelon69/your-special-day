@@ -11,8 +11,8 @@
  * Redeeming consumes the coupon (`redeem_item` stamps `redeemedAt`), so the
  * wording is always a single, finishable thing — never a standing rule.
  *
- * `spicy` items are hidden behind the reveal toggle. They're teasing, not
- * explicit, but they're nobody's business on a shared screen.
+ * `spicy` items are hidden behind the reveal toggle, so they stay a surprise on
+ * a shared screen.
  */
 
 export interface ItemAction {
@@ -30,17 +30,17 @@ export const ITEM_ACTIONS: Record<string, ItemAction> = {
   potion: { action: "A five-minute shoulder rub, with no phone in my other hand." },
   "soda-pop": { action: "Fizzy drink and a snack, delivered, and no comment about the sugar." },
   casteliacone: { action: "I go on an ice cream run, whatever the weather or the time." },
-  "sweet-heart": { action: "I hand-feed you chocolate in the passenger seat, and your hands stay down.", spicy: true },
+  "sweet-heart": { action: "You get the first piece of chocolate on our next road trip.", spicy: true },
   lemonade: { action: "Dessert run at a stupid hour. I drive, you choose." },
   "moomoo-milk": { action: "I cook you a full meal start to finish. You don't touch the kitchen." },
-  "super-potion": { action: "A proper fifteen-minute back massage, not the lazy version." },
+  "super-potion": { action: "A fifteen-minute shoulder massage with your favourite music on." },
   leftovers: { action: "I bring you tea every night for a week. All seven nights, I'm counting." },
   revive: { action: "For a bad day: I do every chore tonight and you do nothing at all." },
   "max-revive": { action: "Sleep in as long as you want and I'll handle the whole day." },
   "full-restore": { action: "A reset day with nothing on the calendar, and you pick every single thing." },
 
   // ---- Shop shelf: status cures -----------------------------------------
-  "pecha-berry": { action: "This cancels one bad mood. We drop the argument and I never bring it back up." },
+  "pecha-berry": { action: "A fresh start: I bring snacks and we talk it through." },
   // Paralysis heals → so you don't have to move.
   "cheri-berry": { action: "You don't get up for the next hour. Whatever you need, I fetch." },
   // Burn heals → I take the thing that's smouldering.
@@ -53,20 +53,20 @@ export const ITEM_ACTIONS: Record<string, ItemAction> = {
 
   // ---- Shop shelf: capture ----------------------------------------------
   // Catch rate becomes "how hard is it for me to refuse you".
-  "great-ball": { action: "I say yes to one small thing, no questions asked.", spicy: true },
-  "ultra-ball": { action: "I say yes to one big thing. You already know which one.", spicy: true },
+  "great-ball": { action: "One small treat of your choice.", spicy: true },
+  "ultra-ball": { action: "I'll plan a big surprise day out around your favourite things.", spicy: true },
   "love-ball": {
-    action: "Three minutes of kissing in the car before either of us goes inside. Timer on.",
+    action: "One extra-long goodbye hug before we head inside.",
     spicy: true,
   },
 
   // ---- Shop shelf: hold items -------------------------------------------
   everstone: {
-    action: "Park somewhere quiet and neither of us gets out for thirty minutes. Engine off.",
+    action: "We find a quiet spot, share a snack and guess each other's favourite songs.",
     spicy: true,
   },
   "soothe-bell": { action: "Twenty minutes of cuddling with both phones in another room." },
-  "amulet-coin": { action: "Double coins for a day, and I match it for real by paying for what you spend." },
+  "amulet-coin": { action: "Double coins for a day, and dessert's on me." },
   // Takes a share of everything earned.
   "exp-share": { action: "Whatever good thing happens to me this week, you get half of it." },
   // Rewards the move used again and again.
@@ -81,11 +81,11 @@ export const ITEM_ACTIONS: Record<string, ItemAction> = {
   // ---- Shop shelf: evolution stones -------------------------------------
   // "Makes certain species evolve" → the night changes into something else.
   "fire-stone": {
-    action: "My hand goes wherever you put it, and stays there the whole drive home.",
+    action: "I'll hold your hand and you pick the playlist for the drive home.",
     spicy: true,
   },
   "water-stone": {
-    action: "Drive out to water and stay in the car until it's dark. What happens in there is your call.",
+    action: "We drive out to the water for a sunset picnic, with snacks of your choice.",
     spicy: true,
   },
   "thunder-stone": { action: "We drop everything right now and go out with no plan and no destination." },
@@ -104,9 +104,9 @@ export const ITEM_ACTIONS: Record<string, ItemAction> = {
   "star-piece": { action: "The next date is on me, and we don't talk about the bill." },
 
   // ---- Rares -------------------------------------------------------------
-  "rare-candy": { action: "One wish, granted on the spot. You can't save it for later.", spicy: true },
+  "rare-candy": { action: "Pick a wish from our date-ideas list, and we'll plan it together.", spicy: true },
   "shiny-charm": { action: "You dress up however you want and I shoot a whole photo set of you." },
-  "master-ball": { action: "Ask me for any one thing and I can't say no.", spicy: true },
+  "master-ball": { action: "You pick our next treat, and I'll bring two spoons.", spicy: true },
 };
 
 export const actionFor = (slug: string): ItemAction | null => ITEM_ACTIONS[slug] ?? null;

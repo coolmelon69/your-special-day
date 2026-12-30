@@ -252,7 +252,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
             ) : (
               <EyeOff className="h-4 w-4" aria-hidden />
             )}
-            Teasing
+            Surprise
           </button>
         )}
       </div>
@@ -457,7 +457,7 @@ const BagTab = ({ items, team, redeem }: BagTabProps) => {
                           className="mt-2 inline-flex items-center gap-2 font-sans text-sm italic text-muted-foreground underline decoration-dotted underline-offset-4"
                         >
                           <EyeOff className="h-4 w-4" aria-hidden />
-                          Teasing. Tap to reveal
+                          Tap to reveal your surprise
                         </button>
                       ) : (
                         <p className="mt-2 font-serif text-lg leading-snug text-foreground">

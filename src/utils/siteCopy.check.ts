@@ -465,7 +465,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/diary/DiaryComposer.tsx",
       before: "How the day actually went. Jangan malu-malu — nobody else is reading this.",
-      after: "How the day actually went. Jangan malu-malu, nobody else is reading this.",
+      after: "Write about how your day went. This diary is just for you and your partner.",
     },
     {
       file: "src/components/diary/DiaryComposer.tsx",
@@ -673,7 +673,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/BagTab.tsx",
       before: "Teasing — tap to reveal",
-      after: "Teasing. Tap to reveal",
+      after: "Tap to reveal your surprise",
     },
     {
       file: "src/components/BagTab.tsx",
@@ -688,7 +688,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/ShopDetailDialog.tsx",
       before: "Teasing — reveal it from the Bag tab.",
-      after: "Teasing. Reveal it from the Bag tab.",
+      after: "Surprise! Reveal it from the Bag tab.",
     },
     {
       file: "src/components/ShopTab.tsx",
@@ -755,12 +755,12 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/utils/itemActions.ts",
       before: "Chocolate, hand-fed, in the passenger seat. Your hands stay down.",
-      after: "I hand-feed you chocolate in the passenger seat, and your hands stay down.",
+      after: "You get the first piece of chocolate on our next road trip.",
     },
     {
       file: "src/utils/itemActions.ts",
       before: "Fifteen minutes of back massage, properly, not the lazy version.",
-      after: "A proper fifteen-minute back massage, not the lazy version.",
+      after: "A fifteen-minute shoulder massage with your favourite music on.",
     },
     {
       file: "src/utils/itemActions.ts",
@@ -785,7 +785,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/utils/itemActions.ts",
       before: "Cancel one bad mood. Argument dropped, and I never bring it back up.",
-      after: "This cancels one bad mood. We drop the argument and I never bring it back up.",
+      after: "A fresh start: I bring snacks and we talk it through.",
     },
     {
       file: "src/utils/itemActions.ts",
@@ -795,7 +795,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/utils/itemActions.ts",
       before: "Double coins for a day, and I match it for real — your spend is on me.",
-      after: "Double coins for a day, and I match it for real by paying for what you spend.",
+      after: "Double coins for a day, and dessert's on me.",
     },
     {
       file: "src/utils/itemActions.ts",
@@ -830,12 +830,12 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/utils/itemActions.ts",
       before: "One wish, granted on the spot. No saving it for later.",
-      after: "One wish, granted on the spot. You can't save it for later.",
+      after: "Pick a wish from our date-ideas list, and we'll plan it together.",
     },
     {
       file: "src/utils/itemActions.ts",
       before: "The unrefusable. One thing, anything. I cannot say no.",
-      after: "Ask me for any one thing and I can't say no.",
+      after: "You pick our next treat, and I'll bring two spoons.",
     },
   ],
   "Admin panel": [
@@ -867,12 +867,12 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/admin/CoinRewardsCard.tsx",
       before: "What a stamp with a place to travel to hands over when she checks in there. The database pays these; the odds below are rolled in her browser and take effect on her next page load.",
-      after: "New odds count from her next page load.",
+      after: "New odds count from your partner's next page load.",
     },
     {
       file: "src/components/admin/CouponsManager.tsx",
       before: "Hiding takes a coupon out of her book — even one she already unlocked — and gives it back untouched when you show it again.",
-      after: "Hiding takes a coupon out of her book, even one she already unlocked. Show it again and it comes back untouched.",
+      after: "Hiding takes a coupon out of your partner's book, even one already unlocked. Show it again and it comes back untouched.",
     },
     {
       file: "src/components/admin/CouponsManager.tsx",
@@ -892,7 +892,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/admin/MysteryGiftsManager.tsx",
       before: "Already opened — it's hers now",
-      after: "Already opened, so it's hers now",
+      after: "Already opened, so it's your partner's now",
     },
     {
       file: "src/components/admin/PartnerLink.tsx",
@@ -937,7 +937,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/admin/ShopManager.tsx",
       before: "What each item costs, how many are left to sell, and the promise it's redeemed for. Price decides which shelf it sits on, and a shelf is what a level unlocks. The eye takes an item out of the shop entirely — hidden isn't sold out, and a hidden coupon can't be spent from the bag either.",
-      after: "Off sale. A coupon she already has for it can't be spent either.",
+      after: "Off sale. A coupon your partner already has for it can't be spent either.",
     },
     {
       file: "src/components/admin/ShopManager.tsx",

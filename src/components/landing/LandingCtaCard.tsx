@@ -41,7 +41,7 @@ const LandingCtaCard = ({ appUrl = LIVE_APP_URL, cafesUrl = CAFES_URL }: Landing
               Open Your Special Day <span aria-hidden="true">→</span>
             </PrimaryCta>
             <a href={cafesUrl} className={`${SECONDARY_CTA} w-full sm:w-auto`}>
-              Explore Cafés Guide
+              Cafés
             </a>
           </div>
         </div>

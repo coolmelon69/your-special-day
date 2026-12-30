@@ -269,7 +269,7 @@ const DatePlansManager = () => {
           <p className="min-w-0 flex-[1_1_12rem]">
             {editingPlan.archived
               ? "This plan is archived. Restore it to use it again."
-              : `She sees ${livePlan?.name ?? "another plan"}, not this one.`}
+              : `Your partner sees ${livePlan?.name ?? "another plan"}, not this one.`}
           </p>
           {editingPlan.archived ? (
             <button type="button" className={plainBtn} disabled={isBusy} onClick={() => void handleArchive(editingPlan)}>

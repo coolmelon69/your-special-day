@@ -188,8 +188,8 @@ const Print = ({
           aria-pressed={flipped}
           aria-label={
             flipped
-              ? `Turn frame ${no} back over, ${leaf.caption}`
-              : `Turn frame ${no} over to read the back, ${leaf.caption}`
+              ? [`Turn frame ${no} back over`, leaf.caption].filter(Boolean).join(", ")
+              : [`Turn frame ${no} over to read the back`, leaf.caption].filter(Boolean).join(", ")
           }
           className="block w-full rounded-[3px] transition-transform duration-300 ease-out hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[6px] focus-visible:outline-primary"
         >
@@ -335,8 +335,9 @@ const GallerySection = () => {
           return {
             id: photo.id,
             src: photo.storageUrl || photo.src,
-            caption: photo.caption?.trim() || stop?.title || photo.checkpointId,
-            place: stop?.title ?? photo.checkpointId,
+            // Never the filing key (`time-title`): empty until the stop is known.
+            caption: photo.caption?.trim() || stop?.title || "",
+            place: stop?.title ?? "",
             time: stop?.time,
             taken: photo.timestamp,
             developed: photo.isDeveloped !== false,
@@ -470,14 +471,14 @@ const GallerySection = () => {
               className="font-label text-[0.5625rem] font-medium uppercase tracking-[0.2em]"
               style={{ color: "hsl(var(--kraft-ink))" }}
             >
-              Photo finishing · Order 01
+              {view === "sample" ? "Sample photos" : "Your photos"}
             </span>
             {showCounts && (
               <span
                 className="font-label text-[0.625rem] uppercase tracking-[0.14em]"
                 style={{ color: "hsl(var(--kraft-ink) / 0.7)" }}
               >
-                {leaves.length} exp · {developedCount} printed
+                {leaves.length} {leaves.length === 1 ? "photo" : "photos"}
               </span>
             )}
           </div>

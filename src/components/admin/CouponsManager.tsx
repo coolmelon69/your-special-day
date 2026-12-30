@@ -483,7 +483,7 @@ const CouponsManager = () => {
         />
       )}
       <p className="mt-3 px-0.5 text-sm text-muted-foreground">
-        Hiding takes a coupon out of her book, even one she already unlocked. Show it again and it comes back untouched.
+        Hiding takes a coupon out of your partner's book, even one already unlocked. Show it again and it comes back untouched.
       </p>
 
       <EditPanel

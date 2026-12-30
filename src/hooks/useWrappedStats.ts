@@ -30,10 +30,12 @@ export const useWrappedStats = (redeemedCount: number | null = 0): WrappedStats 
  * Null while it isn't known, so a failed read never reads as "none".
  */
 export const useSpentCouponCount = (): number | null => {
-  const { coupons } = useAdventure();
+  const { coupons, couponsStatus, user } = useAdventure();
   const { known, id: userId } = useAccountQueries("spent-coupons");
   const spent = useQuery({ queryKey: ["spent-coupons", userId], queryFn: loadSpentCouponIds, enabled: !!userId });
 
   if (known && !userId) return 0;
+  // "ready" also describes the moment before the app has this account, when the book is still empty.
+  if (user?.id !== userId || couponsStatus !== "ready") return null;
   return spent.data ? coupons.filter((c) => spent.data.includes(convertCouponId(c.id))).length : null;
 };
