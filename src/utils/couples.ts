@@ -13,6 +13,7 @@
 // running under plain `node`, which has no `import.meta.env` and would crash
 // before a single assertion runs. Deferring to first RPC call keeps the pure
 // helpers below testable with no bundler in the loop.
+import { forgetSharedReads, shareInFlight } from "./shareInFlight.ts";
 import { isSiteOwnerMetadata } from "./siteAccess.ts";
 
 const getSupabase = async () => (await import("./supabaseClient.ts")).supabase;
@@ -104,6 +105,7 @@ export const createInvite = async (): Promise<string | null> => {
 
   try {
     const { data, error } = await supabase.rpc("create_invite");
+    forgetSharedReads();
     if (error) {
       console.error("Error creating invite:", error);
       return null;
@@ -133,15 +135,19 @@ export const loadCoupleResult = async (userId?: string): Promise<{ ok: true; cou
   if (!supabase) return { ok: false };
 
   try {
+    // The saved session, not a round trip: the database checks who's asking anyway.
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user;
     if (!user || (userId !== undefined && user.id !== userId)) return { ok: false };
 
-    const { data, error } = await supabase
-      .from("couples")
-      .select("id, owner_id, partner_id, invite_code, code_expires_at, linked_at, created_at")
-      .or(`owner_id.eq.${user.id},partner_id.eq.${user.id}`);
+    const { data, error } = await shareInFlight(`couple:${user.id}`, async () =>
+      supabase
+        .from("couples")
+        .select("id, owner_id, partner_id, invite_code, code_expires_at, linked_at, created_at")
+        .or(`owner_id.eq.${user.id},partner_id.eq.${user.id}`),
+    );
 
     if (error || !data) return { ok: false };
     return { ok: true, couple: pickCouple((data as CoupleRow[]).map(mapCouple)) };
@@ -184,6 +190,7 @@ export const redeemInvite = async (code: string): Promise<RedeemResult> => {
     const { data, error } = await supabase.rpc("redeem_invite", {
       p_code: normalizeInviteCode(code),
     });
+    forgetSharedReads();
     if (error) {
       console.error("Error redeeming invite:", error);
       return { status: "error", reason: "error" };
@@ -265,6 +272,7 @@ export const unlinkCouple = async (): Promise<boolean> => {
 
   try {
     const { data, error } = await supabase.rpc("unlink_couple");
+    forgetSharedReads();
     if (error) {
       console.error("Error unlinking couple:", error);
       return false;
@@ -423,5 +431,23 @@ export const setTeam = async (teamId: string, targetUserId: string): Promise<boo
   } catch (error) {
     console.error("Error setting team:", error);
     return false;
+  }
+};
+
+/** The other person's name, for either of the two. Null when unlinked or unreadable. */
+export const loadPartnerName = async (): Promise<string | null> => {
+  const supabase = await getSupabase();
+  if (!supabase) return null;
+
+  try {
+    const { data, error } = await supabase.rpc("partner_name");
+    if (error) {
+      console.error("Error loading partner name:", error);
+      return null;
+    }
+    return typeof data === "string" ? data : null;
+  } catch (error) {
+    console.error("Error loading partner name:", error);
+    return null;
   }
 };

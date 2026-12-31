@@ -70,7 +70,7 @@ const TrainerOnboarding = ({ onSubmit, isSubmitting, userId, error }: TrainerOnb
 
   const stepValid: Record<Step, boolean> = {
     name: displayName.trim().length > 0,
-    birthday: birthday.length > 0 && birthday <= today,
+    birthday: birthday === "" || birthday <= today,
     nickname: trainerName.trim().length > 0,
     buddy: true,
     team: true,
@@ -174,7 +174,7 @@ const TrainerOnboarding = ({ onSubmit, isSubmitting, userId, error }: TrainerOnb
                       When's your <em>birthday</em>?
                     </>
                   }
-                  hint="It's saved with your trainer card. Nothing else in the app uses it yet."
+                  hint="Optional. It's saved with your trainer card, and nothing else in the app uses it yet."
                 >
                   <input
                     id="birthday"
@@ -369,7 +369,7 @@ const TrainerOnboarding = ({ onSubmit, isSubmitting, userId, error }: TrainerOnb
                 )
               ) : (
                 <>
-                  Next
+                  {step === "birthday" && !birthday ? "Skip" : "Next"}
                   <ArrowRight className="h-4 w-4" aria-hidden />
                 </>
               )}

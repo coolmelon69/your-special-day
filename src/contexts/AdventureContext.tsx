@@ -1036,8 +1036,12 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         loadCoupleResult(user.id),
         new Promise<{ ok: false }>((resolve) => setTimeout(() => resolve({ ok: false }), COUPLE_PATIENCE_MS)),
       ]);
+      // Asked for together: one slow answer shouldn't hold back the next question.
+      const settingsRead = readAdminSettings();
+      const customRead = loadCustomCouponsResult();
+      const giftsRead = loadClaimedGifts();
       try {
-        const { settings, couponsOk } = await readAdminSettings();
+        const { settings, couponsOk } = await settingsRead;
         wholeBook = couponsOk;
         disabledIds = settings.disabledDefaultCoupons || [];
         couponOrder = settings.couponOrder ?? [];
@@ -1050,7 +1054,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       let oldestCouponAt: number | null = null;
       console.log("Loading custom coupons for user:", user.email);
       try {
-        const couponsResult = await loadCustomCouponsResult();
+        const couponsResult = await customRead;
         if (couponsResult.ok) {
           customCoupons = couponsResult.data;
           customCouponsRead = true;
@@ -1142,7 +1146,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
          price. `couponOrder` never mentions them — the admin panel orders the
          catalogue, and a gift only exists once it has been claimed. */
       try {
-        const claimedGifts = await loadClaimedGifts();
+        const claimedGifts = await giftsRead;
         mergedCoupons = [...mergedCoupons, ...claimedGifts.map(giftToCoupon)];
       } catch (giftError) {
         console.warn("Could not load claimed mystery gifts:", giftError);

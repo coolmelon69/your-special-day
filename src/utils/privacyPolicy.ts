@@ -12,7 +12,7 @@
  */
 export const CONTACT_EMAIL: string | null = "adaamdanial123@gmail.com";
 
-export const POLICY_DATE = "28 December 2026";
+export const POLICY_DATE = "31 December 2026";
 
 export interface PolicySection {
   id: string;
@@ -89,12 +89,12 @@ export const POLICY_SECTIONS: PolicySection[] = [
     id: "what-we-save",
     title: "What's saved",
     paragraphs: [
-      "You need an email and a password to have an account, and a name and birthday for your trainer card. Everything else is up to you.",
+      "You need an email and a password to have an account, and a name and nickname for your trainer card. Everything else is up to you.",
       "It's all used for one thing, which is running the site for you and your partner.",
     ],
     items: [
       "Your account: your email, your password in scrambled form, and the time, browser and IP address of each sign-in.",
-      "Your trainer card: your name, birthday, nickname, buddy, team and photo, and your coins and items.",
+      "Your trainer card: your name, birthday if you give one, nickname, buddy, team and photo, and your coins and items.",
       "Your partner: which account you're linked with, and the invite code.",
       "What you add: photos and captions, diary entries and reactions, diary cards made from a photo, stamps, stops, coupons, date plans, Wrapped slides and wording, shop items, gifts and settings.",
       "Cafés: your lists, ratings, notes and visit dates.",
