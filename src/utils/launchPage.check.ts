@@ -71,6 +71,7 @@ const cases: Array<[string, () => void | Promise<void>]> = [
     const { rewrites, redirects } = JSON.parse(read("vercel.json"));
     assert.deepEqual(rewrites, [
       { source: "/launch", destination: "/launch.html" },
+      { source: "/launch/", destination: "/launch.html" },
       { source: "/(.*)", destination: "/index.html" },
     ]);
     // "/" is a real file on Vercel, which a rewrite can't replace, so the launch address moves on to /launch.

@@ -59,7 +59,9 @@ export const lazyPage = (load: () => Promise<{ default: ComponentType }>): LazyP
     }, []);
 
     useEffect(() => {
-      if (!Loaded) void open(false);
+      // The code may have arrived since this was first drawn, so the page is told either way.
+      if (Loaded) setStatus("ready");
+      else void open(false);
     }, [open]);
 
     if (status === "ready" && Loaded) return <Loaded />;
