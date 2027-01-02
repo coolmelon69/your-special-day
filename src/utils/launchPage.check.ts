@@ -112,7 +112,7 @@ const cases: Array<[string, () => void | Promise<void>]> = [
     assert.match(code, /Send your partner your invite link or code/);
     // The app's own buttons, so the two can't drift apart.
     const app = read("src/components/InviteCode.tsx");
-    assert.match(app, /Copy invite link/);
+    assert.match(app, /Share invite link/);
     assert.match(app, /Copy code/);
   }],
 

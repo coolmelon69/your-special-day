@@ -20,6 +20,8 @@ import { useAdventure } from "@/contexts/AdventureContext";
 import { useCustomWrappedSlides } from "@/hooks/useCustomWrappedSlides";
 import { useWrappedTemplateCopy } from "@/hooks/useWrappedTemplateCopy";
 import { FALLBACK_SOUNDTRACK_SRC } from "@/utils/wrappedSoundtrack";
+import { deviceStore } from "@/utils/guestProgress";
+import { markDevice } from "@/utils/startHere";
 import { resolveWrappedAudioSrc } from "@/utils/wrappedAudio";
 
 /** Long enough for the contact sheet to drift past at a readable pace. */
@@ -27,7 +29,7 @@ const GALLERY_DURATION_MS = 12000;
 
 const WrappedPage = () => {
   const navigate = useNavigate();
-  const { stopsStatus } = useAdventure();
+  const { stopsStatus, user } = useAdventure();
   const stats = useWrappedStats(useSpentCouponCount());
   const customSlides = useCustomWrappedSlides();
   const { copy, ready: copyReady } = useWrappedTemplateCopy();
@@ -51,6 +53,13 @@ const WrappedPage = () => {
       cancelled = true;
     };
   }, [copy, copyReady]);
+
+  const playing = stopsStatus === "ready" && copyReady && audioReady;
+  // Ticks the last step of Start here, once there's a day to play back.
+  const userId = user?.id;
+  useEffect(() => {
+    if (playing && userId && !stats.isMock) markDevice(deviceStore(), userId, { wrappedOpened: true });
+  }, [playing, userId, stats.isMock]);
 
   // Bumping the key remounts StoryShell, which resets it to slide one.
   const [runKey, setRunKey] = useState(0);
@@ -101,7 +110,7 @@ const WrappedPage = () => {
         <title>{`Your ${stats.year ? `${stats.year} ` : ""}Wrapped - Your Special Day`}</title>
       </Helmet>
       {/* The story starts playing by itself, so it waits for its numbers. */}
-      {stopsStatus === "ready" && copyReady && audioReady ? (
+      {playing ? (
         <StoryShell
           key={runKey}
           slides={slides}

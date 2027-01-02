@@ -1,307 +1,193 @@
-import { useState } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { Heart, Link2, Loader2, AlertCircle, PartyPopper, ArrowRight, ShieldCheck, UserPlus } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { DisplayHeading, Eyebrow } from "@/components/editorial";
+import { useEffect, useState } from "react";
+import { useReducedMotion } from "framer-motion";
+import { ArrowRight, Heart, ShieldCheck } from "lucide-react";
+import { ScreenTitle, setupButton, setupField } from "@/components/setup/parts";
 import {
-  normalizeInviteCode,
-  redeemInvite,
   CODE_LENGTH,
   REDEEM_MESSAGES,
+  formatInviteCode,
+  loadInviterName,
+  normalizeInviteCode,
+  redeemInvite,
   type RedeemFailure,
 } from "@/utils/couples";
-import { heartRain } from "@/utils/particles";
 import { forgetInvite, pendingInvite } from "@/utils/arrival";
-
-export type LinkPartnerVariant = "settings" | "onboarding";
+import { heartRain } from "@/utils/particles";
+import { cn } from "@/lib/utils";
 
 interface LinkPartnerProps {
-  /** "settings" renders as a self-contained card for the settings screen.
-   *  "onboarding" renders as a fuller prompt for a fresh account, with room
-   *  for the caller to offer a way to skip and stay solo. */
-  variant: LinkPartnerVariant;
-  /** Fires once `redeemInvite` reports `{ status: "linked" }`. The journey is
-   *  shared from this point — the caller should refresh whatever couple/profile
-   *  state it holds (e.g. reload the context) and, for onboarding, may use this
-   *  to advance past the prompt once the celebration has had its moment. */
-  onLinked?: () => void;
-  /** Onboarding only: lets a fresh account decline and continue solo. */
-  onSkip?: () => void;
+  /** They're linked from here on, so everything they see is shared: read it all again. */
+  onLinked: () => void;
+  /** "Not yet" on the question. Without it, the question goes back to the code. */
+  onNotYet?: () => void;
+  /** They came by an invite link: go straight to the question. */
+  fromLink?: boolean;
+  /** "h2" where the page already has its own title. */
+  as?: "h1" | "h2";
   className?: string;
 }
 
-type Step = "entry" | "confirm" | "submitting" | "linked";
+/** Longest the question waits to hear whose code it is. */
+const NAME_PATIENCE_MS = 2500;
+const nameFor = (code: string) =>
+  Promise.race([loadInviterName(code), new Promise<null>((resolve) => setTimeout(() => resolve(null), NAME_PATIENCE_MS))]);
 
-/** Mirrors the `ABC-123` shape the invite creator sees, so typing it back in
- *  feels like matching a code rather than filling out a form field. */
-const formatForDisplay = (code: string) =>
-  code.length <= 3 ? code : `${code.slice(0, 3)}-${code.slice(3)}`;
+type Step = "entry" | "looking" | "confirm" | "linking" | "linked";
 
-const LinkPartner = ({ variant, onLinked, onSkip, className }: LinkPartnerProps) => {
+/** Joining a partner with their code: type it, hear what linking does, say yes. */
+const LinkPartner = ({ onLinked, onNotYet, fromLink = false, as, className }: LinkPartnerProps) => {
   const reduceMotion = useReducedMotion();
-  /* Already filled in for someone who followed an invite link. */
-  const [code, setCode] = useState(pendingInvite);
-  const [step, setStep] = useState<Step>("entry");
+  const [sent] = useState(pendingInvite);
+  const [code, setCode] = useState(sent);
+  const [step, setStep] = useState<Step>(fromLink && sent.length === CODE_LENGTH ? "looking" : "entry");
+  const [inviter, setInviter] = useState<string | null>(null);
   const [error, setError] = useState<RedeemFailure | null>(null);
 
-  const isComplete = code.length === CODE_LENGTH;
-  const isBusy = step === "submitting";
+  useEffect(() => {
+    if (step !== "looking") return;
+    let cancelled = false;
+    void nameFor(code).then((name) => {
+      if (cancelled) return;
+      setInviter(name);
+      setStep("confirm");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [step, code]);
 
-  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const link = async () => {
+    setStep("linking");
     setError(null);
-    setCode(normalizeInviteCode(event.target.value).slice(0, CODE_LENGTH));
-  };
-
-  const handleAskToLink = () => {
-    if (!isComplete || isBusy) return;
-    setStep("confirm");
-  };
-
-  const handleCancelConfirm = () => {
-    if (isBusy) return;
-    setStep("entry");
-  };
-
-  const handleConfirmLink = async () => {
-    if (isBusy) return;
-    setStep("submitting");
-    setError(null);
-
     const result = await redeemInvite(code);
-
-    if (result.status === "linked") {
-      setStep("linked");
-      forgetInvite();
-      if (!reduceMotion) {
-        heartRain({ duration: 2200, heartCount: 26 });
-      }
-      onLinked?.();
-    } else {
+    if (result.status === "error") {
       setError(result.reason);
       setStep("entry");
+      return;
     }
+    setStep("linked");
+    forgetInvite();
+    if (!reduceMotion) heartRain({ duration: 2200, heartCount: 26 });
+    onLinked();
   };
 
-  const isOnboarding = variant === "onboarding";
+  const who = inviter ?? "your partner";
+
+  if (step === "linked") {
+    return (
+      <div className={cn("setup", className)}>
+        <ScreenTitle as={as} eyebrow="Partner">
+          You're <em>linked</em>
+          <span className="dot-accent">.</span>
+        </ScreenTitle>
+        <p className="mt-2.5 leading-relaxed text-quiet">From now on you share your stops, stamps, coupons, diary and photos.</p>
+      </div>
+    );
+  }
+
+  if (step === "confirm" || step === "linking") {
+    const busy = step === "linking";
+    return (
+      <div className={cn("setup flex flex-1 flex-col", className)}>
+        <ScreenTitle as={as} eyebrow="You're invited">
+          Link with <em>{who}?</em>
+        </ScreenTitle>
+
+        <div className="mt-5 flex items-center gap-4 rounded-2xl bg-primary-light p-4">
+          <span aria-hidden className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-primary font-serif text-2xl font-semibold text-primary-foreground">
+            {inviter ? inviter[0].toUpperCase() : <Heart className="h-5 w-5" />}
+          </span>
+          <div className="min-w-0">
+            <p className="break-words text-lg font-semibold leading-snug text-foreground">{inviter ? `${inviter} invited you` : "Your partner invited you"}</p>
+            <p className="text-sm text-quiet">
+              Invite code {formatInviteCode(code)}
+              {code === sent && ` · from ${inviter ? `${inviter}'s` : "their"} link`}
+            </p>
+          </div>
+        </div>
+
+        <ul className="mt-5 space-y-3.5 leading-relaxed text-foreground">
+          <li className="flex gap-3">
+            <Heart className="mt-1 h-[18px] w-[18px] shrink-0" aria-hidden />
+            <span>
+              You join {who}'s day. Their stops, stamps, coupons, diary and photos become yours too, and new ones are shared.
+            </span>
+          </li>
+          <li className="flex gap-3">
+            <ShieldCheck className="mt-1 h-[18px] w-[18px] shrink-0" aria-hidden />
+            <span>Your bag, coins and trainer card stay yours. You're still two separate trainers.</span>
+          </li>
+        </ul>
+
+        <div className="mt-5 space-y-2.5 rounded-2xl border border-[hsl(38_52%_83%)] bg-[hsl(38_70%_95%)] p-4 text-[15px] leading-relaxed text-[hsl(30_24%_24%)]">
+          <p>
+            Linking is permanent. Anything you set up or collected on your own is <strong>deleted</strong> when you join: stops,
+            stamps, coupons, photos and cafés. To keep yours, send them your code instead.
+          </p>
+          <p>Diary pages you wrote before linking aren't deleted, but only you keep them, out of sight while you're linked.</p>
+        </div>
+
+        <div className="mt-auto grid gap-3 pt-8">
+          <button type="button" onClick={() => void link()} disabled={busy} className={cn(setupButton.rose, "w-full")}>
+            <Heart aria-hidden />
+            {busy ? "Linking…" : `Yes, link with ${who}`}
+          </button>
+          <button type="button" onClick={onNotYet ?? (() => setStep("entry"))} disabled={busy} className={cn(setupButton.plain, "w-full")}>
+            Not yet
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const looking = step === "looking";
+  // Nothing to type: they came by the link, and the question is a moment away.
+  if (looking && fromLink && code === sent) return <div className="min-h-[60vh]" aria-busy="true" />;
 
   return (
-    <div
-      className={cn(
-        "rounded-2xl border border-border bg-card p-6 sm:p-8",
-        isOnboarding && "sm:p-10",
-        className
-      )}
+    <form
+      className={cn("setup", className)}
+      onSubmit={(event) => {
+        event.preventDefault();
+        setError(null);
+        if (code.length === CODE_LENGTH && !looking) setStep("looking");
+      }}
     >
-      <AnimatePresence mode="wait">
-        {step === "linked" ? (
-          <motion.div
-            key="linked"
-            initial={reduceMotion ? undefined : { opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ type: "spring", stiffness: 400, damping: 28 }}
-            className="text-center"
-          >
-            <motion.span
-              className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-rose bg-rose/10 text-rose"
-              initial={reduceMotion ? undefined : { rotate: -12, scale: 0.6 }}
-              animate={{ rotate: 0, scale: 1 }}
-              transition={{ type: "spring", stiffness: 500, damping: 20, delay: 0.1 }}
-            >
-              <PartyPopper className="h-6 w-6" aria-hidden />
-            </motion.span>
-            <DisplayHeading as="h2" className="mt-5">
-              You're <em>linked</em><span className="dot-accent">.</span>
-            </DisplayHeading>
-            <p className="mx-auto mt-3 max-w-[38ch] text-muted-foreground">
-              From now on you share your stamps, coupons, timeline and photos.
-            </p>
-            {isOnboarding && (
-              <button
-                type="button"
-                onClick={() => onLinked?.()}
-                className="mt-7 inline-flex items-center justify-center gap-2 rounded-[10px] border border-rose bg-rose px-5 py-3 font-medium text-white transition-all hover:brightness-95"
-              >
-                Continue
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </button>
-            )}
-          </motion.div>
-        ) : step === "confirm" ? (
-          <motion.div
-            key="confirm"
-            initial={reduceMotion ? undefined : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
-            transition={{ duration: 0.25 }}
-          >
-            <Eyebrow>Before you link</Eyebrow>
-            <DisplayHeading as="h2" className="mt-3">
-              This one's <em>permanent</em><span className="dot-accent">.</span>
-            </DisplayHeading>
+      <ScreenTitle as={as} eyebrow="Join their day">
+        Enter your partner's <em>code</em>
+      </ScreenTitle>
+      <p className="mt-2.5 leading-relaxed text-quiet">Your partner sends it to you. It has six letters and numbers.</p>
 
-            <ul className="mt-6 space-y-3">
-              <li className="flex gap-2.5 text-sm text-foreground">
-                <Heart className="mt-0.5 h-4 w-4 shrink-0 text-rose" aria-hidden />
-                <span>
-                  You join <strong>their</strong> journey. Their stamps, coupons, timeline, diary and
-                  photos become yours too, and all new ones are shared.
-                </span>
-              </li>
-              <li className="flex gap-2.5 text-sm text-foreground">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-                <span>
-                  Your bag, coins and trainer card stay <strong>personal</strong>. You're still two
-                  separate trainers.
-                </span>
-              </li>
-              <li className="flex gap-2.5 text-sm text-foreground">
-                <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                <span>
-                  Anything you set up or collected on your own is <strong>deleted</strong>: stops, stamps,
-                  coupons, photos and cafés. The link is permanent, so you can't undo it. To keep yours,
-                  send them your code instead. You can make one on your Profile page. Diary pages you
-                  wrote before linking aren't deleted, but only you keep them, out of sight while you're linked.
-                </span>
-              </li>
-            </ul>
+      <label htmlFor="invite-code" className="mt-6 block text-sm font-semibold text-foreground">
+        Invite code
+      </label>
+      <input
+        id="invite-code"
+        type="text"
+        autoCapitalize="characters"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck={false}
+        value={code.length <= 3 ? code : formatInviteCode(code)}
+        onChange={(event) => {
+          setError(null);
+          setCode(normalizeInviteCode(event.target.value).slice(0, CODE_LENGTH));
+        }}
+        disabled={looking}
+        placeholder="ABC-234"
+        className={cn(setupField, "mt-2 text-center font-mono text-xl uppercase tracking-[0.2em]")}
+      />
+      {error && (
+        <p role="alert" className="mt-3 text-[15px] leading-relaxed text-destructive">
+          {REDEEM_MESSAGES[error]}
+        </p>
+      )}
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <button
-                type="button"
-                onClick={handleConfirmLink}
-                disabled={isBusy}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-[10px] border border-rose bg-rose px-5 py-3 font-medium text-white transition-all hover:brightness-95 disabled:cursor-wait disabled:opacity-60"
-              >
-                {isBusy ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                    Linking…
-                  </>
-                ) : (
-                  <>
-                    <Heart className="h-4 w-4" aria-hidden />
-                    Yes, link us
-                  </>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={handleCancelConfirm}
-                disabled={isBusy}
-                className="inline-flex items-center justify-center rounded-[10px] border border-border px-5 py-3 font-medium text-foreground transition-colors hover:border-foreground disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                Not yet
-              </button>
-            </div>
-          </motion.div>
-        ) : (
-          <motion.div
-            key="entry"
-            initial={reduceMotion ? undefined : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
-            transition={{ duration: 0.25 }}
-          >
-            <Eyebrow>{isOnboarding ? "Got a code?" : "Partner"}</Eyebrow>
-            <DisplayHeading as="h2" className="mt-3">
-              {isOnboarding ? (
-                <>
-                  Link up with <em>your partner</em><span className="dot-accent">.</span>
-                </>
-              ) : (
-                <>
-                  Link your <em>partner's</em> account<span className="dot-accent">.</span>
-                </>
-              )}
-            </DisplayHeading>
-            <p className="mt-3 max-w-[46ch] text-muted-foreground">
-              {isOnboarding
-                ? "If they've already sent you a code, enter it below to join them."
-                : "Enter your partner's code to start sharing one journey."}
-            </p>
-
-            <div className="mt-6">
-              <label
-                htmlFor="invite-code"
-                className="block font-mono text-[11px] uppercase tracking-wide text-muted-foreground mb-2"
-              >
-                Invite code
-              </label>
-              <input
-                id="invite-code"
-                type="text"
-                inputMode="text"
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck={false}
-                value={formatForDisplay(code)}
-                onChange={handleChange}
-                disabled={isBusy}
-                placeholder="ABC-123"
-                className="w-full rounded-[10px] border border-border bg-background px-4 py-3 text-center font-mono text-lg uppercase tracking-[0.2em] text-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60"
-              />
-            </div>
-
-            {error === "no_profile" ? (
-              // Recoverable, not a hard failure: the code is still good, the redeemer
-              // just doesn't have a `profiles` row yet (redeem_invite touched zero rows
-              // for them). Point at finishing the trainer profile, then retry.
-              <div
-                role="alert"
-                className="mt-4 rounded-[10px] border border-primary/40 bg-primary/10 px-4 py-2.5 text-[13px] text-foreground"
-              >
-                <p className="flex items-start gap-2">
-                  <UserPlus className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-                  {REDEEM_MESSAGES[error]}
-                </p>
-                {isOnboarding && onSkip && (
-                  <button
-                    type="button"
-                    onClick={onSkip}
-                    className="mt-3 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wide text-primary hover:underline"
-                  >
-                    Finish my profile first
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                  </button>
-                )}
-              </div>
-            ) : (
-              error && (
-                <p
-                  role="alert"
-                  className="mt-4 flex items-start gap-2 rounded-[10px] border border-rose/40 bg-rose/10 px-4 py-2.5 text-[13px] text-rose"
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                  {REDEEM_MESSAGES[error]}
-                </p>
-              )
-            )}
-
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <button
-                type="button"
-                onClick={handleAskToLink}
-                disabled={!isComplete || isBusy}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-[10px] border border-primary bg-primary px-5 py-3 font-medium text-primary-foreground transition-all hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Link2 className="h-4 w-4" aria-hidden />
-                Link accounts
-              </button>
-              {isOnboarding && onSkip && (
-                <button
-                  type="button"
-                  onClick={onSkip}
-                  disabled={isBusy}
-                  className="inline-flex items-center justify-center rounded-[10px] border border-border px-5 py-3 font-medium text-muted-foreground transition-colors hover:border-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  I'll do this later
-                </button>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+      <button type="submit" disabled={code.length !== CODE_LENGTH || looking} className={cn(setupButton.primary, "mt-5 w-full")}>
+        Continue
+        <ArrowRight aria-hidden />
+      </button>
+    </form>
   );
 };
 

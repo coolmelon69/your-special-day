@@ -434,6 +434,23 @@ export const setTeam = async (teamId: string, targetUserId: string): Promise<boo
   }
 };
 
+/**
+ * The first name of whoever made an invite code, for asking "Link with Aina?"
+ * before the two are linked. Null for a code that wouldn't work, and whenever it
+ * can't be read: the question is asked without a name then.
+ * See sql/invite-name/2027-01-02-invite-name.sql.
+ */
+export const loadInviterName = async (code: string): Promise<string | null> => {
+  const supabase = await getSupabase();
+  if (!supabase) return null;
+  try {
+    const { data } = await supabase.rpc("invite_from", { p_code: normalizeInviteCode(code) });
+    return typeof data === "string" && data ? data : null;
+  } catch {
+    return null;
+  }
+};
+
 /** The other person's name, for either of the two. Null when unlinked or unreadable. */
 export const loadPartnerName = async (): Promise<string | null> => {
   const supabase = await getSupabase();

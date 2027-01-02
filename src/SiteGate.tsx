@@ -5,7 +5,6 @@ import { AdventureProvider, useAdventure } from "@/contexts/AdventureContext";
 import NavigationBar from "@/components/NavigationBar";
 import Arrival from "@/components/Arrival";
 import ErrorBoundary from "@/components/ErrorBoundary";
-import LocationNotice from "@/components/LocationNotice";
 import HomePage from "./pages/HomePage";
 import StampsPage from "./pages/StampsPage";
 import CouponsPage from "./pages/CouponsPage";
@@ -25,6 +24,7 @@ import CafeCategoryPage from "./pages/CafeCategoryPage";
 import CafeAchievementsPage from "./pages/CafeAchievementsPage";
 import LockscreenPage from "./pages/LockscreenPage";
 import TrainerCardPage from "./pages/TrainerCardPage";
+import PartnerPage from "./pages/PartnerPage";
 import OurShopPage from "./pages/OurShopPage";
 import PrintGiftsPage from "./pages/PrintGiftsPage";
 import { isSiteUnlocked } from "@/utils/adminAuth";
@@ -85,6 +85,7 @@ const AnimatedRoutes = () => {
         <Route path="/cafes/achievements" element={<PageWrapper><CafeAchievementsPage /></PageWrapper>} />
         <Route path="/cafes/:slug" element={<PageWrapper><CafeCategoryPage /></PageWrapper>} />
         <Route path="/trainer-card" element={<PageWrapper><TrainerCardPage /></PageWrapper>} />
+        <Route path="/partner" element={<PageWrapper><PartnerPage /></PageWrapper>} />
         <Route path="/our-shop" element={<PageWrapper><OurShopPage /></PageWrapper>} />
         <Route path="/print/gifts" element={<PageWrapper><PrintGiftsPage /></PageWrapper>} />
         {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
@@ -135,7 +136,6 @@ const SiteContent = ({
       </ErrorBoundary>
       <ErrorBoundary>
         <DayReminders />
-        <LocationNotice />
       </ErrorBoundary>
       <ErrorBoundary resetKeys={[location.pathname]}>
         <AnimatedRoutes />
