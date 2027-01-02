@@ -30,6 +30,7 @@ import PrintGiftsPage from "./pages/PrintGiftsPage";
 import { isSiteUnlocked } from "@/utils/adminAuth";
 import { isSiteLockExempt, siteGateView } from "@/utils/siteAccess";
 import { useDayReminders } from "@/hooks/useDayReminders";
+import { useSettlePage } from "@/hooks/useSettlePage";
 
 // Day-of reminders run app-wide while the site is open (see useDayReminders).
 const DayReminders = () => {
@@ -62,9 +63,10 @@ const PageWrapper = ({ children }: { children: React.ReactNode }) => (
 
 const AnimatedRoutes = () => {
   const location = useLocation();
+  const settlePage = useSettlePage();
   
   return (
-    <AnimatePresence mode="wait">
+    <AnimatePresence mode="wait" onExitComplete={settlePage}>
       <Routes location={location} key={location.pathname}>
         <Route path="/" element={<PageWrapper><HomePage /></PageWrapper>} />
         <Route path="/stamps" element={<PageWrapper><StampsPage /></PageWrapper>} />

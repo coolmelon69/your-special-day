@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -8,6 +8,7 @@ import { HelmetProvider } from "react-helmet-async";
 import { MotionConfig } from "framer-motion";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { lazyPage } from "@/components/lazyPage";
+import { useSettlePage } from "@/hooks/useSettlePage";
 import { isAlwaysOpenPath, isLandingRequest } from "@/utils/siteAccess";
 
 // The app and the pages outside it are fetched apart, so the launch page's
@@ -37,6 +38,11 @@ const SiteOrOpenPage = () => {
     if (!inApp) return;
     for (const page of [PrivacyPage, DeleteAccountPage, SiteLockPage]) page.preload().catch(() => undefined);
   }, [inApp]);
+
+  // The app's own pages fade into each other, so SiteGate says when one has settled there.
+  const settlePage = useSettlePage();
+  const area = inApp ? "app" : pathname;
+  useLayoutEffect(settlePage, [area]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isLandingRequest(pathname, hostname)) {
     return (

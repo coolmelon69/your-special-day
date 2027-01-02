@@ -10,20 +10,18 @@ import { readFileSync } from "node:fs";
 
 const read = (file: string) => readFileSync(file, "utf8");
 const cases: Array<[string, () => void]> = [
-  ["a page opened by a link starts at the top, and back and forward are left alone", () => {
-    const hook = read("src/hooks/useStartAtTop.ts");
-    assert.match(hook, /useNavigationType\(\)/);
-    assert.match(hook, /!== "POP"/);
-    assert.match(hook, /scrollTo\(0, 0\)/);
+  ["inside the app, a page finds its place once the old one has faded out", () => {
+    assert.match(read("src/SiteGate.tsx"), /onExitComplete=\{settlePage\}/);
   }],
-  ["inside the app it waits until the old page has faded out", () => {
-    assert.match(read("src/SiteGate.tsx"), /onExitComplete=\{startAtTop\}/);
+  ["between the app and the pages outside it, as the page changes", () => {
+    assert.match(read("src/App.tsx"), /useLayoutEffect\(settlePage, \[area\]\)/);
   }],
-  ["between the app and the pages outside it, it happens as the page changes", () => {
-    assert.match(read("src/App.tsx"), /useLayoutEffect\(startAtTop, \[area\]\)/);
+  ["only back and forward return to a place; a link opens the page at its top", () => {
+    assert.match(read("src/hooks/useSettlePage.ts"), /useNavigationType\(\) === "POP"/);
   }],
-  ["a reload keeps the reader's place, now that a page's code comes late", () => {
-    assert.match(read("src/main.tsx"), /keepPlaceOnReload\(\)/);
+  ["one thing moves the reader: the browser's own memory is off where the site's is on", () => {
+    assert.match(read("src/main.tsx"), /keepReaderPlace\(\)/);
+    assert.match(read("src/utils/readerPlace.ts"), /scrollRestoration = "manual"/);
   }],
 ];
 
