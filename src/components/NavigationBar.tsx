@@ -89,6 +89,8 @@ const NavigationBar = () => {
    *  the site password off opens every page, so the bar must offer every page
    *  — reading the unlock session alone left it stuck on the café-only set. */
   const siteUnlocked = hasSiteAccess(siteLockEnabled, isSiteUnlocked());
+  /** The homepage before signing in has the login form on it, and a bar with only that and the menu. */
+  const onVisitorHome = !user && location.pathname === "/";
   /** Shop shut by the admin? Its sub-item leaves the menu. The Card and Bag
    *  entries are untouched — the shop closing is not a lockout. */
   const shopOpen = useShopOpen();
@@ -148,8 +150,8 @@ const NavigationBar = () => {
 
   return (
     <nav className="fixed left-0 right-0 top-0 z-50 border-b border-border bg-background/90 backdrop-blur-md">
-      <div className="container px-6">
-        <div className="flex h-16 items-center justify-between gap-6 md:h-20">
+      <div className={onVisitorHome ? "mx-auto max-w-[1200px] px-4 min-[360px]:px-6 md:px-10" : "container px-4 min-[360px]:px-6"}>
+        <div className="flex h-16 items-center justify-between gap-3 min-[360px]:gap-6 md:h-20">
           {/* ── Masthead ── */}
           <Link
             to={siteUnlocked ? "/" : "/cafes"}
@@ -159,7 +161,7 @@ const NavigationBar = () => {
           </Link>
 
           {/* ── Desktop: the nav is set, not decorated ── */}
-          <div className="hidden items-center gap-3.5 whitespace-nowrap lg:flex xl:gap-5 2xl:gap-7">
+          <div className={`hidden items-center gap-3.5 whitespace-nowrap xl:gap-5 2xl:gap-7 ${onVisitorHome ? "" : "lg:flex"}`}>
             {navItems.map((item) => {
               const isActive = location.pathname === item.path;
               const Icon = item.icon;
@@ -246,13 +248,22 @@ const NavigationBar = () => {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+            ) : onVisitorHome ? (
+              <Link
+                to="/#account"
+                state={{ auth: "login" }}
+                className="inline-flex min-h-11 items-center whitespace-nowrap rounded px-2 font-medium text-primary transition-gentle hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Log in
+              </Link>
             ) : (
               <>
-                <button onClick={() => setAuthTab("login")} className={CHROME_BUTTON} title="Log in">
-                  <LogIn className="h-4 w-4" />
-                  <span className="hidden sm:inline">Log in</span>
+                <button onClick={() => setAuthTab("login")} className={`${CHROME_BUTTON} whitespace-nowrap`} title="Log in">
+                  <LogIn className="hidden h-4 w-4 sm:block" aria-hidden />
+                  Log in
                 </button>
-                <button onClick={() => setAuthTab("register")} className={`${CHROME_BUTTON} whitespace-nowrap`}>
+                {/* On a phone there's room for one: its window has a Sign up tab. */}
+                <button onClick={() => setAuthTab("register")} className={`${CHROME_BUTTON} hidden whitespace-nowrap sm:inline-flex`}>
                   Sign up
                 </button>
               </>
@@ -262,7 +273,7 @@ const NavigationBar = () => {
             <Sheet open={isMenuOpen} onOpenChange={setIsMenuOpen}>
               <SheetTrigger
                 aria-label="Open menu"
-                className={`${CHROME_BUTTON} px-2 lg:hidden`}
+                className={`${CHROME_BUTTON} px-2 ${onVisitorHome ? "" : "lg:hidden"}`}
               >
                 <Menu className="h-5 w-5" />
               </SheetTrigger>

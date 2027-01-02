@@ -31,6 +31,8 @@
     /* ─── muted / subdued ─── */
     --muted: 270 20% 91%;
     --muted-foreground: 270 10% 48%;
+    /* small grey words on the page or a lilac panel: dark enough to read (5:1) */
+    --quiet: 270 12% 39%;
 
     /* ─── accent tint ─── */
     --accent: 270 40% 94%;
@@ -51,6 +53,8 @@
     /* ─── editorial accent (rose) ─── */
     --rose: 330 60% 62%;
     --rose-light: 330 60% 92%;
+    /* rose words on a lilac panel: large type needs 3:1 */
+    --rose-deep: 330 57% 57%;
 
     /* ─── extended palette ─── */
     --lilac: 270 35% 82%;

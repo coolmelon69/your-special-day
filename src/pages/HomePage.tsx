@@ -8,10 +8,12 @@ import FortuneTellerSection from "@/components/FortuneTellerSection";
 import Footer from "@/components/Footer";
 import { useCrystalBall } from "@/hooks/useCrystalBall";
 import StartHereCard from "@/components/StartHereCard";
+import SignedOutHome from "@/components/SignedOutHome";
+import { useAdventure } from "@/contexts/AdventureContext";
 import { useHeroWords } from "@/hooks/useHeroCopy";
 import { heroDescription, heroPageTitle } from "@/utils/heroCopy";
 
-const HomePage = () => {
+const SignedInHome = () => {
   const words = useHeroWords();
   const heroCopy = words.copy;
   const showCrystalBall = useCrystalBall();
@@ -40,6 +42,12 @@ const HomePage = () => {
       </main>
     </>
   );
+};
+
+/** Whoever this phone has saved as signed in is known from the first draw, so neither page flashes. */
+const HomePage = () => {
+  const { user } = useAdventure();
+  return user ? <SignedInHome /> : <SignedOutHome />;
 };
 
 export default HomePage;

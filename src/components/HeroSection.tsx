@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, CheckSquare, Gift } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -7,7 +6,6 @@ import HeroHeading from "@/components/HeroHeading";
 import { DayArt } from "@/components/DayArt";
 import { usePageLook } from "@/hooks/usePageLook";
 import { HERO_DEFAULTS, type HeroCopy } from "@/utils/heroCopy";
-import { sideConfetti } from "@/utils/particles";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -20,12 +18,6 @@ const HeroSection = ({ copy }: HeroSectionProps) => {
   const navigate = useNavigate();
   const reduceMotion = useReducedMotion();
   const look = usePageLook();
-
-  // The one authored moment on this page: a small burst on arrival, then it's quiet.
-  useEffect(() => {
-    if (reduceMotion) return;
-    sideConfetti({ duration: 3000, particleCount: 3 });
-  }, [reduceMotion]);
 
   const startTheDay = () =>
     document.getElementById("gallery")?.scrollIntoView({

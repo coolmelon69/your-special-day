@@ -17,6 +17,7 @@ export default {
   			border: 'hsl(var(--border))',
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',
+  			quiet: 'hsl(var(--quiet))',
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			primary: {
@@ -59,7 +60,8 @@ export default {
   			lavender: 'hsl(var(--lavender))',
   			rose: {
   				DEFAULT: 'hsl(var(--rose))',
-  				light: 'hsl(var(--rose-light))'
+  				light: 'hsl(var(--rose-light))',
+  				deep: 'hsl(var(--rose-deep))'
   			},
   			/* The launch page's paper, ink and lilac washes (src/components/landing) */
   			launch: {
