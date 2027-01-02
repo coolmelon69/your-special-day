@@ -1,18 +1,20 @@
 import { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { motion } from "framer-motion";
-import { Link } from "react-router-dom";
-import { Plus, Trophy } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Coffee, Plus, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { EmptyCard, setupButton } from "@/components/setup/parts";
 import { Eyebrow, DisplayHeading } from "@/components/editorial";
 import CategoryCard from "@/components/cafes/CategoryCard";
 import CafeStats from "@/components/cafes/CafeStats";
 import CafesFailed from "@/components/cafes/CafesFailed";
 import SampleGuide from "@/components/cafes/SampleGuide";
+import { cn } from "@/lib/utils";
 import { usePageLook } from "@/hooks/usePageLook";
 import { useCafeLists, useCreateCategory } from "@/hooks/useCafes";
 
@@ -21,6 +23,8 @@ const CafesPage = () => {
   const createCategory = useCreateCategory();
   const look = usePageLook();
   const ours = look === "couple";
+  const navigate = useNavigate();
+  const nothingYet = view === "ready" && categories.length === 0;
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [name, setName] = useState("");
   const [icon, setIcon] = useState("🍽");
@@ -34,7 +38,9 @@ const CafesPage = () => {
     createCategory.mutate(
       { name, icon },
       {
-        onSuccess: () => {
+        onSuccess: (category) => {
+          // The first café needs its list first, so carry on to where it's added.
+          if (nothingYet) navigate(`/cafes/${category.slug}`);
           toast.success(`${name.trim()} added`);
           setName("");
           setIcon("🍽");
@@ -52,18 +58,18 @@ const CafesPage = () => {
       </Helmet>
 
       <main className="min-h-screen bg-background px-4 pb-24 pt-28 sm:px-6 md:px-8 lg:px-12">
-        <div className="container mx-auto max-w-5xl">
+        <div className={cn("container mx-auto max-w-5xl", nothingYet && "max-w-2xl px-2")}>
           <motion.header
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="mb-10 md:mb-14"
+            className={nothingYet ? "setup" : "mb-10 md:mb-14"}
           >
             {/* A linked couple keeps the heading they have always had (utils/pageLook.ts).
                 Until it's known whose page this is, the words hold their space unseen. */}
             <div className={look === null ? "invisible" : undefined}>
-              <Eyebrow no="Nº 06">{ours ? "The hunt" : "Cafés"}</Eyebrow>
-              <DisplayHeading className="mt-4">
+              <Eyebrow no={nothingYet ? undefined : "Nº 06"}>{ours ? "The hunt" : "Cafés"}</Eyebrow>
+              <DisplayHeading className={nothingYet ? "mt-2.5 text-[38px] font-semibold leading-[1.08] md:text-5xl lg:text-5xl" : "mt-4"}>
                 {ours ? (
                   <>
                     Everywhere we <em>ate</em>, ranked
@@ -75,7 +81,7 @@ const CafesPage = () => {
                 )}
                 <span className="dot-accent">.</span>
               </DisplayHeading>
-              <p className="mt-4 max-w-xl font-sans text-base leading-relaxed text-muted-foreground">
+              {!nothingYet && <p className="mt-4 max-w-xl font-sans text-base leading-relaxed text-muted-foreground">
                 {ours ? (
                   <>
                     One list per craving. Add the places we want to try, tick them off when we go, and the
@@ -87,15 +93,15 @@ const CafesPage = () => {
                     scores decide the winner.
                   </>
                 )}
-              </p>
+              </p>}
             </div>
-            <Link
+            {!nothingYet && <Link
               to="/cafes/achievements"
               className="tap-44 mt-4 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wide text-primary hover:text-primary/80"
             >
               <Trophy className="h-4 w-4" aria-hidden />
               Achievements
-            </Link>
+            </Link>}
           </motion.header>
 
           {view === "loading" && (
@@ -124,22 +130,28 @@ const CafesPage = () => {
                   </div>
                 </>
               ) : (
-                <div className="rounded-lg border border-dashed border-border bg-card/60 p-10 text-center">
-                  <p className="font-serif text-2xl italic text-muted-foreground">
-                    Nothing on the list yet.
-                  </p>
-                  <p className="mx-auto mt-2 max-w-sm font-sans text-sm text-muted-foreground">
-                    {ours
+                <EmptyCard
+                  icon={Coffee}
+                  title="Nothing on the list yet"
+                  text={
+                    ours
                       ? "Start with the one we argue about most, like fish and chips, matcha or nasi lemak."
-                      : "Start with the one you argue about most, like fish and chips, matcha or nasi lemak."}
-                  </p>
-                </div>
+                      : "Start with the one you argue about most, like fish and chips, matcha or nasi lemak."
+                  }
+                >
+                  <button type="button" className={cn(setupButton.primary, "mt-6")} onClick={() => setIsFormOpen(true)}>
+                    <Plus aria-hidden />
+                    Add your first café
+                  </button>
+                </EmptyCard>
               )}
 
-              <Button className="mt-8 min-h-[44px]" onClick={() => setIsFormOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                New category
-              </Button>
+              {!nothingYet && (
+                <Button className="mt-8 min-h-[44px]" onClick={() => setIsFormOpen(true)}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  New category
+                </Button>
+              )}
             </>
           )}
         </div>
@@ -148,7 +160,8 @@ const CafesPage = () => {
       <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="font-serif text-2xl">New category</DialogTitle>
+            <DialogTitle className="font-serif text-2xl">{nothingYet ? "Name your first list" : "New category"}</DialogTitle>
+            {nothingYet && <DialogDescription>Cafés go in lists, one per craving. You add the café next.</DialogDescription>}
           </DialogHeader>
           <form onSubmit={handleCreate} className="space-y-5">
             <div className="space-y-2">

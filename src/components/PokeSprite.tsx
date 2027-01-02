@@ -10,6 +10,8 @@ interface PokeSpriteProps {
   /** Empty string keeps the sprite decorative, which is right beside a text label. */
   alt?: string;
   className?: string;
+  /** Only for the fallback, when it's drawn rather than an emoji. */
+  fallbackClassName?: string;
 }
 
 /**
@@ -20,13 +22,13 @@ interface PokeSpriteProps {
  * as the app being broken; the emoji it falls back to is exactly what the card
  * showed before sprites existed, so the worst case is last month's design.
  */
-const PokeSprite = ({ dex, fallback, alt = "", className }: PokeSpriteProps) => {
+const PokeSprite = ({ dex, fallback, alt = "", className, fallbackClassName }: PokeSpriteProps) => {
   const sources = useMemo(() => spriteSources(dex), [dex]);
   const [attempt, setAttempt] = useState(0);
 
   if (attempt >= sources.length) {
     return (
-      <span className={cn("grid place-items-center leading-none", className)} role="img" aria-label={alt || undefined}>
+      <span className={cn("grid place-items-center leading-none", className, fallbackClassName)} role="img" aria-label={alt || undefined} aria-hidden={alt ? undefined : true}>
         {fallback}
       </span>
     );

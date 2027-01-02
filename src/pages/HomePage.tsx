@@ -7,6 +7,7 @@ import WrappedTeaserCard from "@/components/WrappedTeaserCard";
 import FortuneTellerSection from "@/components/FortuneTellerSection";
 import Footer from "@/components/Footer";
 import { useCrystalBall } from "@/hooks/useCrystalBall";
+import LocationNotice from "@/components/LocationNotice";
 import StartHereCard from "@/components/StartHereCard";
 import SignedOutHome from "@/components/SignedOutHome";
 import { useAdventure } from "@/contexts/AdventureContext";
@@ -26,7 +27,10 @@ const SignedInHome = () => {
       </Helmet>
       
       <main className="overflow-x-hidden pt-16 md:pt-20">
-        <StartHereCard words={words} />
+        <StartHereCard />
+        <div className="container px-4 min-[360px]:px-5 md:px-6">
+          <LocationNotice className="mx-auto mb-5 max-w-[30rem]" />
+        </div>
         <HeroSection copy={heroCopy} />
         <GallerySection />
         <WrappedTeaserCard />

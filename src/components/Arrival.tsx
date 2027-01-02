@@ -24,7 +24,7 @@ const Arrival = () => {
       if (signedIn) toast.error(notice);
       else setModal({ tab: "login", notice });
     } else if (invited) {
-      if (signedIn) navigate(trainerCardEnabled ? "/trainer-card" : "/admin#partner");
+      if (signedIn) navigate(trainerCardEnabled ? "/partner?do=link" : "/admin#partner");
       else setModal({ tab: "register", notice: "Your partner invited you. Sign up, and their code will be filled in for you." });
     }
     // Once, on arrival.

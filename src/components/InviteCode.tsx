@@ -1,100 +1,102 @@
-import { useEffect, useState } from "react";
-import { Copy, Link2, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Copy, Link2, Share } from "lucide-react";
 import { toast } from "sonner";
 import { createInvite, formatInviteCode, isCodeExpired, loadCouple, type Couple } from "@/utils/couples";
 import { inviteLink } from "@/utils/arrival";
+import { setupButton } from "@/components/setup/parts";
 import { cn } from "@/lib/utils";
-
-const button =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] border px-4 py-2 text-sm font-medium transition-all disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:h-4 [&>svg]:w-4";
-const primary = cn(button, "border-primary bg-primary text-primary-foreground hover:brightness-95");
-const plain = cn(button, "border-border text-foreground hover:border-foreground");
 
 const formatExpiry = (expiresAt: string): string => {
   const days = Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 86_400_000);
-  if (days <= 0) return "This code has expired.";
-  return days === 1 ? "Expires within a day" : `Expires in ${days} days`;
+  return days <= 1 ? "Expires within a day" : `Expires in ${days} days`;
 };
 
-/** Making an invite and sending it: the code, and a link with the code in it. */
+/** The invite they have, or a new one when there's none that still works. */
+const openInvite = async (): Promise<Couple | null> => {
+  const current = await loadCouple();
+  if (current && (current.linkedAt || !isCodeExpired(current))) return current;
+  return (await createInvite()) ? loadCouple() : null;
+};
+
+const copy = async (text: string, done: string) => {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success(done);
+  } catch (error) {
+    console.error("Error copying:", error);
+    toast.error("Couldn't copy it. Select the code and copy it yourself.");
+  }
+};
+
+/** An invite to send: the code, and a link with the code in it. Makes one if there's none yet. */
 const InviteCode = () => {
   const [couple, setCouple] = useState<Couple | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [making, setMaking] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const opening = useRef(false);
 
-  const refresh = async () => {
-    try {
-      setCouple(await loadCouple());
-    } catch (error) {
-      console.error("Error loading couple:", error);
-    }
-    setLoaded(true);
-  };
-
-  useEffect(() => {
-    void refresh();
+  const open = useCallback(async () => {
+    if (opening.current) return;
+    opening.current = true;
+    setFailed(false);
+    const invite = await openInvite().catch(() => null);
+    opening.current = false;
+    setCouple(invite);
+    setFailed(!invite);
   }, []);
 
-  const make = async () => {
-    setMaking(true);
-    try {
-      if (!(await createInvite())) toast.error("Couldn't generate an invite code. Please try again.");
-      else await refresh();
-    } finally {
-      setMaking(false);
-    }
-  };
+  useEffect(() => {
+    void open();
+  }, [open]);
 
-  const copy = async (text: string, done: string) => {
+  if (failed) {
+    return (
+      <div role="alert" className="rounded-2xl border border-border bg-card p-6 text-center">
+        <p className="text-foreground">We couldn't make your invite. Check your connection and try again.</p>
+        <button type="button" onClick={() => void open()} className={cn(setupButton.primary, "mt-4")}>
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  const code = couple ? formatInviteCode(couple.inviteCode) : "";
+  const link = couple ? inviteLink(window.location.origin, couple.inviteCode) : "";
+  const copyLink = () => void copy(link, "Invite link copied");
+
+  const share = async () => {
+    if (!navigator.share) return copyLink();
     try {
-      await navigator.clipboard.writeText(text);
-      toast.success(done);
+      await navigator.share({ title: "Your Special Day", text: "Plan our day with me.", url: link });
     } catch (error) {
-      console.error("Error copying:", error);
-      toast.error("Couldn't copy it. Select the code and copy it yourself.");
+      // Closing the share sheet is an answer, not a fault.
+      if ((error as Error).name !== "AbortError") copyLink();
     }
   };
-
-  if (!loaded || couple?.linkedAt) return null;
-  const expired = couple !== null && isCodeExpired(couple);
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-6 text-center sm:p-8">
-      <p className="font-medium text-foreground">Invite your partner</p>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Whoever joins with your code joins your date. Your plans, stops, coupons, diary and photos become theirs too, and
-        anything they set up or collected on their own is deleted.
+    <div aria-busy={!couple} className="rounded-2xl border border-lilac bg-card p-5 text-center shadow-lavender">
+      <p className="text-sm font-semibold text-foreground">Invite code</p>
+      {/* While it's being made, the same card with nothing in it yet. */}
+      <p className="my-1.5 min-h-[3.5rem] select-all whitespace-nowrap font-mono text-[clamp(2rem,11vw,2.75rem)] font-medium leading-[3.5rem] tracking-[0.12em] text-foreground">
+        {code}
       </p>
-      {couple ? (
-        <>
-          <p className="my-3 select-all break-words font-mono text-3xl font-bold tracking-[0.2em] text-foreground">
-            {formatInviteCode(couple.inviteCode)}
-          </p>
-          <p className="text-sm text-muted-foreground">{formatExpiry(couple.codeExpiresAt)}</p>
-        </>
-      ) : null}
-      <div className="mt-4 flex flex-wrap justify-center gap-2">
-        {!couple || expired ? (
-          <button type="button" className={primary} disabled={making} onClick={() => void make()}>
-            {couple ? <RefreshCw aria-hidden /> : <Link2 aria-hidden />}
-            {making ? "Making one…" : couple ? "Make a new code" : "Make a code"}
-          </button>
-        ) : (
-          <>
-            <button
-              type="button"
-              className={primary}
-              onClick={() => void copy(inviteLink(window.location.origin, couple.inviteCode), "Invite link copied")}
-            >
-              <Link2 aria-hidden />
-              Copy invite link
-            </button>
-            <button type="button" className={plain} onClick={() => void copy(formatInviteCode(couple.inviteCode), "Code copied")}>
-              <Copy aria-hidden />
-              Copy code
-            </button>
-          </>
-        )}
+      <p className="min-h-5 text-sm text-quiet">{couple ? formatExpiry(couple.codeExpiresAt) : "Making your code"}</p>
+      <p data-testid="invite-link" className="mt-4 min-h-[3.25rem] select-all break-all rounded-xl border border-dashed border-lilac bg-background px-4 py-3.5 font-mono text-sm text-foreground">
+        {link.replace(/^https?:\/\//, "")}
+      </p>
+      <button type="button" disabled={!couple} onClick={() => void share()} className={cn(setupButton.primary, "mt-3.5 w-full")}>
+        <Share aria-hidden />
+        Share invite link
+      </button>
+      <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+        <button type="button" disabled={!couple} onClick={copyLink} className={cn(setupButton.plain, "px-2")}>
+          <Link2 aria-hidden />
+          Copy link
+        </button>
+        <button type="button" disabled={!couple} onClick={() => void copy(code, "Code copied")} className={cn(setupButton.plain, "px-2")}>
+          <Copy aria-hidden />
+          Copy code
+        </button>
       </div>
     </div>
   );

@@ -1,11 +1,11 @@
 import { Helmet } from "react-helmet-async";
 import { Fragment, useEffect, useState } from "react";
 import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
-import { Download, BookOpen, Trash2, X, Calendar, MapPin, Images, Printer, ChevronLeft, ChevronRight, LogIn } from "lucide-react";
+import { Download, BookOpen, Trash2, X, Calendar, MapPin, Images, Printer, ChevronLeft, ChevronRight, CircleDot, LogIn } from "lucide-react";
 import { useAdventure } from "@/contexts/AdventureContext";
 import StopsNotReady from "@/components/StopsNotReady";
 import AuthModal from "@/components/AuthModal";
-import { Button } from "@/components/ui/button";
+import { EmptyCard, PageColumn, ScreenTitle, setupButton } from "@/components/setup/parts";
 import { useSignedInUser } from "@/hooks/useSignedInUser";
 import {
   generateMemoryBookPages,
@@ -16,7 +16,7 @@ import {
 import type { MemoryBookPage } from "@/utils/memoryBookGenerator";
 import type { Photo } from "@/components/TimelineSection";
 import OfflineSyncPill from "@/components/OfflineSyncPill";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { loadCouponAchievements, syncCheckpointPhoto } from "@/utils/supabaseSync";
 import { Eyebrow, KineticHeading, EditorialFigure } from "@/components/editorial";
 import DevelopFilmPanel from "@/components/DevelopFilmPanel";
@@ -282,30 +282,32 @@ const MemoryBook = () => {
         <Helmet>
           <title>Memory Book - Your Special Day</title>
         </Helmet>
-        <div className="min-h-screen flex items-center justify-center bg-background pt-20 px-4">
-          <motion.div
-            className="text-center max-w-md mx-auto bg-card border border-border rounded-2xl p-12 shadow-lavender"
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-          >
-            <div className="w-16 h-16 bg-accent rounded-2xl flex items-center justify-center mx-auto mb-6">
-              <Images className="text-primary" size={28} />
-            </div>
-            <h2 className="font-serif text-2xl font-semibold text-foreground mb-3">
-              No Memories Yet.
-            </h2>
-            <p className="font-sans font-light text-muted-foreground leading-relaxed">
-              Take photos at your stamps to start building your memory book.
-            </p>
-            {account.known && !account.id && (
-              <Button className="mt-5 h-auto min-h-[44px] whitespace-normal" onClick={() => setIsAuthOpen(true)}>
-                <LogIn className="mr-2 h-4 w-4 shrink-0" aria-hidden />
-                Log in or create an account
-              </Button>
-            )}
-            <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
-          </motion.div>
-        </div>
+        <main className="min-h-screen bg-background pt-16 md:pt-20">
+          <PageColumn>
+            <ScreenTitle eyebrow="Memory book">
+              Your <em>memories</em>
+            </ScreenTitle>
+            <EmptyCard icon={Images} title="No photos yet" text="Add a photo when you check in at a stop, and it goes in your Memory book.">
+              <img
+                src="/images/cat.jpg"
+                alt="A ginger kitten looking into the camera, beside a phone"
+                className="mt-6 aspect-square w-full max-w-[15rem] rounded-2xl object-cover shadow-lavender"
+              />
+              {account.known && !account.id ? (
+                <button type="button" className={cn(setupButton.primary, "mt-6")} onClick={() => setIsAuthOpen(true)}>
+                  <LogIn aria-hidden />
+                  Log in or create an account
+                </button>
+              ) : (
+                <Link to="/stamps" className={cn(setupButton.primary, "mt-6")}>
+                  <CircleDot aria-hidden />
+                  Go to your stops
+                </Link>
+              )}
+            </EmptyCard>
+          </PageColumn>
+          <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
+        </main>
       </>
     );
   }

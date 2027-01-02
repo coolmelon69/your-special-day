@@ -117,6 +117,9 @@
   .display strong { font-weight: 700; }
   .dot-accent { color: hsl(var(--rose)); }
 
+  /* the new-account screens: a deeper rose, dark enough to carry white words */
+  .setup { --rose: 328 50% 50%; }
+
   /* mono caption under an editorial figure */
   .figure-cap {
     font-family: var(--font-mono);

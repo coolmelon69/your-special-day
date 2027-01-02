@@ -76,11 +76,14 @@ const cases: Array<[string, () => Promise<void>]> = [
     assert.match(notice, /closeNotice\(/);
     assert.match(notice, /NOTICE_TEXT/);
   }],
-  ["it is part of the open site, not of the password screen", async () => {
-    const app = file("src/SiteGate.tsx");
-    assert.equal(app.split("<LocationNotice />").length - 1, 1);
-    const site = app.slice(app.indexOf('view === "lockscreen"'), app.indexOf("const SiteGate = "));
-    assert.ok(site.indexOf("<LocationNotice />") > site.indexOf(") : ("), "after the password screen's branch");
+  ["it sits in the page on Home and on Stamps, not over it", async () => {
+    for (const page of ["src/pages/HomePage.tsx", "src/pages/StampsPage.tsx"]) assert.match(file(page), /<LocationNotice /, page);
+    assert.doesNotMatch(file("src/components/LocationNotice.tsx"), /\bfixed\b/);
+    assert.doesNotMatch(file("src/SiteGate.tsx"), /<LocationNotice/);
+  }],
+  ["on Home it comes after Start here", async () => {
+    const home = file("src/pages/HomePage.tsx");
+    assert.ok(home.indexOf("<LocationNotice ") > home.indexOf("<StartHereCard "));
   }],
 ];
 

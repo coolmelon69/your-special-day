@@ -12,7 +12,7 @@
  */
 export const CONTACT_EMAIL: string | null = "adaamdanial123@gmail.com";
 
-export const POLICY_DATE = "28 December 2026";
+export const POLICY_DATE = "2 January 2027";
 
 export interface PolicySection {
   id: string;
@@ -89,12 +89,12 @@ export const POLICY_SECTIONS: PolicySection[] = [
     id: "what-we-save",
     title: "What's saved",
     paragraphs: [
-      "You need an email and a password to have an account, and a name and birthday for your trainer card. Everything else is up to you.",
+      "You need an email and a password to have an account, and a name and nickname for your trainer card. Everything else is up to you.",
       "It's all used for one thing, which is running the site for you and your partner.",
     ],
     items: [
       "Your account: your email, your password in scrambled form, and the time, browser and IP address of each sign-in.",
-      "Your trainer card: your name, birthday, nickname, buddy, team and photo, and your coins and items.",
+      "Your trainer card: your name, birthday if you give one, nickname, buddy, team and photo, and your coins and items.",
       "Your partner: which account you're linked with, and the invite code.",
       "What you add: photos and captions, diary entries and reactions, diary cards made from a photo, stamps, stops, coupons, date plans, Wrapped slides and wording, shop items, gifts and settings.",
       "Cafés: your lists, ratings, notes and visit dates.",
@@ -106,7 +106,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
     id: "device",
     title: "What stays on your phone",
     paragraphs: [
-      "Your browser keeps you signed in and holds a copy of your stamps, plans and photos, so the site still works on a weak signal. Film you haven't developed yet is only there. None of it is used to follow you around.",
+      "Your browser keeps you signed in and holds a copy of your stamps, plans and photos, so the site still works on a weak signal. Film you haven't developed yet is only there. It also remembers which setup steps you've done. None of it is used to follow you around.",
     ],
   },
   {
@@ -124,6 +124,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
     title: "Who can see your things",
     paragraphs: [
       "You can. Once you link with a partner, you both see the shared things: photos, diary entries and cards, stamps, stops, coupons, date plans and cafés. Whoever made the invite can also see the other person's name, team and coins.",
+      "Before you link, anyone signed in who has your invite code can see your first name, so they know whose day they're joining.",
       "The person running this site can open the database when something needs fixing, so I could see what's in it. I only open it to fix a problem.",
     ],
   },

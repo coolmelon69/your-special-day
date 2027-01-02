@@ -1,4 +1,5 @@
 import { SAMPLE_COUPONS, SAMPLE_STOPS } from "@/utils/sampleDay";
+import { useNavigate } from "react-router-dom";
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, ReactNode } from "react";
 import { initialItinerary, type ItineraryItem, type Photo } from "@/components/TimelineSection";
 import * as photoStorage from "@/utils/photoStorage";
@@ -21,10 +22,11 @@ import {
 import { DEFAULT_TRAINER_CONFIG, type TrainerCardConfig } from "@/utils/trainerCard";
 import { resolveCoupleSettings } from "@/utils/coupleSettings";
 import { keepsZooCoupon, rememberedZoo, rememberZoo, starterCoupons, type StarterCoupon } from "@/utils/starterCoupons";
-import { loadCoupleSettings } from "@/utils/supabaseSync";
+import { loadCoupleSettings, saveCoupleSettings } from "@/utils/supabaseSync";
+import { pendingInvite } from "@/utils/arrival";
 import { loadClaimedGifts, giftToCoupon } from "@/utils/mysteryGifts";
 import TrainerOnboarding from "@/components/TrainerOnboarding";
-import LinkPartner from "@/components/LinkPartner";
+import PartnerSetup from "@/components/PartnerSetup";
 import { buildJourney, pickActivePlan, planProgressKey, withLegacyPlan, baseKeyForPlan, type DatePlan } from "@/utils/datePlans";
 import { forgetDatePlans, loadDatePlansResult } from "@/utils/datePlansSync";
 import { forgetLastStops, readLastStops, saveLastStops, stopsStatusOf, type StopsStatus } from "@/utils/lastStops";
@@ -212,6 +214,7 @@ type CouponType = {
 };
 
 export const AdventureProvider = ({ children }: { children: ReactNode }) => {
+  const navigate = useNavigate();
   // A reload opens on whoever this phone has saved as signed in, with the last
   // stops it showed them. The sign-in check and the fresh plan follow.
   const [opening] = useState(() => {
@@ -1036,8 +1039,12 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         loadCoupleResult(user.id),
         new Promise<{ ok: false }>((resolve) => setTimeout(() => resolve({ ok: false }), COUPLE_PATIENCE_MS)),
       ]);
+      // Asked for together: one slow answer shouldn't hold back the next question.
+      const settingsRead = readAdminSettings();
+      const customRead = loadCustomCouponsResult();
+      const giftsRead = loadClaimedGifts();
       try {
-        const { settings, couponsOk } = await readAdminSettings();
+        const { settings, couponsOk } = await settingsRead;
         wholeBook = couponsOk;
         disabledIds = settings.disabledDefaultCoupons || [];
         couponOrder = settings.couponOrder ?? [];
@@ -1050,7 +1057,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       let oldestCouponAt: number | null = null;
       console.log("Loading custom coupons for user:", user.email);
       try {
-        const couponsResult = await loadCustomCouponsResult();
+        const couponsResult = await customRead;
         if (couponsResult.ok) {
           customCoupons = couponsResult.data;
           customCouponsRead = true;
@@ -1142,7 +1149,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
          price. `couponOrder` never mentions them — the admin panel orders the
          catalogue, and a gift only exists once it has been claimed. */
       try {
-        const claimedGifts = await loadClaimedGifts();
+        const claimedGifts = await giftsRead;
         mergedCoupons = [...mergedCoupons, ...claimedGifts.map(giftToCoupon)];
       } catch (giftError) {
         console.warn("Could not load claimed mystery gifts:", giftError);
@@ -1213,6 +1220,10 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
         else setOnboardingError("You already have a trainer card, but it didn't load. Try again in a moment.");
         return;
       }
+      // A new day starts empty: the examples are hidden for this account, whatever
+      // the site's own switch says. Not worth stopping setup for when it doesn't
+      // save, since they can hide them on the Customise page too.
+      if (await saveCoupleSettings({ disabledDefaultStamps: initialItinerary.map((stop) => stop.title) })) void refreshStops(user.id);
       setProfile(read.ok && read.profile ? read.profile : newProfile);
       // Offer the link step only now. `redeem_invite` returns 'no_profile'
       // until the row above exists, because couple_id is stamped onto it —
@@ -1221,7 +1232,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
     } finally {
       setIsSubmittingProfile(false);
     }
-  }, [user]);
+  }, [user, refreshStops]);
 
   // Patch an existing profile — the trainer card edits team and portrait this way.
   const updateProfile = useCallback(
@@ -1564,18 +1575,22 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
           userId={user?.id}
           error={onboardingError}
         />
-      ) : showPartnerPrompt && !couple ? (
+      ) : showPartnerPrompt && !couple?.partnerId ? (
         // One step past onboarding, never a gate: the profile row already
-        // exists by now, so skipping here costs nothing — the same form lives
-        // in the trainer card page for whenever a code actually arrives.
-        <LinkPartner
-          variant="onboarding"
-          onLinked={async () => {
-            await refreshCouple();
-            setShowPartnerPrompt(false);
-          }}
-          onSkip={() => setShowPartnerPrompt(false)}
-        />
+        // exists by now, so skipping here costs nothing — /partner has the same
+        // screens for later. An invite made here doesn't end it: they still have
+        // to send it, and coming back from doing so reads the couple again.
+        <main className="setup fixed inset-0 z-[100] overflow-y-auto bg-background">
+          <div className="mx-auto flex min-h-full max-w-md flex-col px-6 pb-8 pt-14">
+            <PartnerSetup
+              view={pendingInvite() ? "link" : "choose"}
+              onClose={() => {
+                setShowPartnerPrompt(false);
+                navigate("/");
+              }}
+            />
+          </div>
+        </main>
       ) : (
         children
       )}

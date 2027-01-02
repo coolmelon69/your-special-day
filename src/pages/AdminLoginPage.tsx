@@ -12,8 +12,52 @@ import {
 import { runsTheDate } from "@/utils/adminAccess";
 import AccountCheckFailed from "@/components/admin/AccountCheckFailed";
 import { useAdventure } from "@/contexts/AdventureContext";
+import { DisplayHeading } from "@/components/editorial";
+import { setupButton, setupLink } from "@/components/setup/parts";
+import { usePartnerName } from "@/hooks/usePartnerName";
+import { cn } from "@/lib/utils";
 import AuthModal from "@/components/AuthModal";
 import { isSiteOwner } from "@/utils/couples";
+
+/** For the partner who joined: whose day it is to change, and what's theirs to do. */
+const PartnersDay = ({ siteOwner }: { siteOwner: boolean }) => {
+  const name = usePartnerName();
+  const who = name ?? "your partner";
+  return (
+    <>
+      <Helmet>
+        <title>Customise - Your Special Day</title>
+      </Helmet>
+      <main className="setup flex min-h-screen flex-col items-center bg-background px-6 pb-16 pt-32 text-center md:pt-40">
+        {name !== undefined && (
+          <div className="flex w-full max-w-sm flex-col items-center">
+            <span aria-hidden className="grid h-16 w-16 place-items-center rounded-2xl bg-primary-light text-primary">
+              <Lock className="h-6 w-6" />
+            </span>
+            <DisplayHeading className="mt-5 text-balance text-[38px] font-semibold leading-[1.02] md:text-5xl lg:text-5xl">
+              Only <em>{who}</em> can customise this day<span className="dot-accent">.</span>
+            </DisplayHeading>
+            <p className="mt-3 leading-relaxed text-quiet">
+              {name ?? "Your partner"} set up your shared day, so stops, coupons and the Home page wording are theirs to change. You can still
+              check in, add photos and write in the Diary.
+            </p>
+            <Link to="/" className={cn(setupButton.primary, "mt-6")}>
+              Back to Home
+            </Link>
+            <Link to="/stamps" className={cn(setupLink, "mt-3")}>
+              See your shared day
+            </Link>
+            {siteOwner && (
+              <Link to="/site-lock" className={setupLink}>
+                Open the site lock
+              </Link>
+            )}
+          </div>
+        )}
+      </main>
+    </>
+  );
+};
 
 // The admin panel is for whoever runs the date: the account that set the couple
 // up, or anyone with no partner yet. There is no admin password. A partner who
@@ -63,6 +107,8 @@ const AdminLoginPage = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mayOpen, navigate, location]);
 
+  if (turnedAway) return <PartnersDay siteOwner={siteOwner} />;
+
   return (
     <>
       <Helmet>
@@ -102,27 +148,9 @@ const AdminLoginPage = () => {
               </motion.button>
             )}
 
-            {turnedAway && (
-              <div className="p-3 rounded-lg bg-muted/40 border border-border">
-                <p className="text-sm text-muted-foreground">
-                  Your partner set up the date you two share, so only their account can customise it.
-                </p>
-              </div>
-            )}
-
             {signedIn && adminAccount.failed && <AccountCheckFailed />}
 
-            {turnedAway && siteOwner && (
-              <Link
-                to="/site-lock"
-                className="mt-4 w-full px-6 py-3 text-sm font-medium rounded-[10px] bg-primary text-primary-foreground transition-all hover:brightness-95 flex items-center justify-center gap-2"
-              >
-                <Lock className="w-4 h-4" />
-                Open the site lock
-              </Link>
-            )}
-
-            {signedIn && !turnedAway && !adminAccount.failed && (
+            {signedIn && !adminAccount.failed && (
               <p className="text-sm text-muted-foreground">
                 {mayOpen ? "Opening the Customise page…" : "Checking your account…"}
               </p>

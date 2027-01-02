@@ -99,13 +99,11 @@ const NavigationBar = () => {
    *  Shared query key with the diary page, so this costs no extra round trip. */
   const { hasUnread: diaryUnread } = useDiaryUnread();
 
-  /** The pairing form lives on /trainer-card, so the prompt is a route, not a
-   *  modal. Hidden once you're standing on that page — the form is already in
-   *  view there, and a second entry to the page you're on would light up the
-   *  active state twice. `profile` gates it because `redeem_invite` refuses a
+  /** Linking up lives on /partner, so the prompt is a route, not a modal. Hidden
+   *  on that page, and on the profile, which offers the same two ways. `profile` gates it because `redeem_invite` refuses a
    *  code from an account with no profile row (`no_profile`). */
   const showPairPrompt =
-    siteUnlocked && !!user && !!profile && adminAccount.checked && !isLinked && location.pathname !== "/trainer-card";
+    siteUnlocked && !!user && !!profile && adminAccount.checked && !isLinked && !["/trainer-card", "/partner"].includes(location.pathname);
 
   /** Which trainer-card panel is showing, mirroring the page's own fallback:
    *  an absent or unknown `?tab=` means Card. Router's NavLink matches on path
@@ -144,7 +142,7 @@ const NavigationBar = () => {
     // Last in the row so it reads as an invitation at the end of the set,
     // not as another place the site expects you to already know about.
     ...(showPairPrompt
-      ? [{ path: "/trainer-card", label: "Link partner", icon: HeartHandshake, accent: true }]
+      ? [{ path: "/partner", label: "Link partner", icon: HeartHandshake, accent: true }]
       : []),
   ];
 

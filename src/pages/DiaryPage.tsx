@@ -2,12 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, BookHeart, HeartHandshake, PenLine, RefreshCw, Unplug } from "lucide-react";
+import { ArrowRight, BookHeart, BookOpen, HeartHandshake, PenLine, RefreshCw, Unplug } from "lucide-react";
 import { Eyebrow, DisplayHeading } from "@/components/editorial";
 import { Skeleton } from "@/components/ui/skeleton";
 import DiaryComposer from "@/components/diary/DiaryComposer";
+import DiarySample from "@/components/diary/DiarySample";
+import { EmptyCard, ScreenTitle, setupButton } from "@/components/setup/parts";
 import DiaryEntryCard from "@/components/diary/DiaryEntryCard";
 import NotifyMeButton from "@/components/diary/NotifyMeButton";
+import { cn } from "@/lib/utils";
 import { useDiary, useDiaryUnread } from "@/hooks/useDiary";
 import { usePostcards } from "@/hooks/usePostcards";
 import { useAdventure } from "@/contexts/AdventureContext";
@@ -105,6 +108,33 @@ const DiaryPage = () => {
   // Not until the couple is read, or a linked pair sees "Link your partner" flash by.
   const showSolo = loaded && adminAccount.checked && !isLinked;
 
+  const soloPrompt = showSolo && (
+      <motion.aside
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+        className="mt-8 flex items-start gap-3 rounded-2xl border border-dashed border-rose/40 bg-rose/5 p-5"
+      >
+        <HeartHandshake className="mt-0.5 h-4 w-4 shrink-0 text-rose" aria-hidden />
+        <div className="min-w-0">
+          <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-rose">
+            Just you, for now
+          </p>
+          <p className="mt-2 font-sans text-sm leading-relaxed text-muted-foreground">
+            Nobody is paired with this diary yet, so every page is yours. That's fine too.
+            Link up and you'll both write in the same book.
+          </p>
+          <Link
+            to="/partner"
+            className="mt-1 inline-flex min-h-11 items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-rose transition-gentle hover:text-rose/80"
+          >
+            Link your partner
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </div>
+      </motion.aside>
+  );
+
   return (
     <>
       <Helmet>
@@ -124,14 +154,22 @@ const DiaryPage = () => {
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
             className="mb-2"
           >
-            <Eyebrow no="Nº 08">The diary</Eyebrow>
-            <DisplayHeading className="mt-4">
-              Things we <em>meant</em> to tell each other<span className="dot-accent">.</span>
-            </DisplayHeading>
-            <p className="mt-4 max-w-[52ch] font-sans text-base leading-relaxed text-muted-foreground">
-              One page each, on any day worth writing about. Pick a mood, add up to four photos,
-              then go and leave something on theirs.
-            </p>
+            {status === "empty" ? (
+              <ScreenTitle eyebrow="Diary" className="setup">
+                Things we <em>meant</em> to tell each other.
+              </ScreenTitle>
+            ) : (
+              <>
+                <Eyebrow no="Nº 08">The diary</Eyebrow>
+                <DisplayHeading className="mt-4">
+                  Things we <em>meant</em> to tell each other<span className="dot-accent">.</span>
+                </DisplayHeading>
+                <p className="mt-4 max-w-[52ch] font-sans text-base leading-relaxed text-muted-foreground">
+                  One page each, on any day worth writing about. Pick a mood, add up to four photos,
+                  then go and leave something on theirs.
+                </p>
+              </>
+            )}
 
             {ordered.length > 0 && (
               <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
@@ -158,32 +196,7 @@ const DiaryPage = () => {
             {isLinked && <NotifyMeButton />}
           </motion.header>
 
-          {showSolo && (
-            <motion.aside
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-8 flex items-start gap-3 rounded-2xl border border-dashed border-rose/40 bg-rose/5 p-5"
-            >
-              <HeartHandshake className="mt-0.5 h-4 w-4 shrink-0 text-rose" aria-hidden />
-              <div className="min-w-0">
-                <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-rose">
-                  Just you, for now
-                </p>
-                <p className="mt-2 font-sans text-sm leading-relaxed text-muted-foreground">
-                  Nobody is paired with this diary yet, so every page is yours. That's fine too.
-                  Link up and you'll both write in the same book.
-                </p>
-                <Link
-                  to="/trainer-card"
-                  className="tap-44 mt-3 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.14em] text-rose transition-gentle hover:text-rose/80"
-                >
-                  Link your partner
-                  <ArrowRight className="h-4 w-4" aria-hidden />
-                </Link>
-              </div>
-            </motion.aside>
-          )}
+          {status !== "empty" && soloPrompt}
 
           {status === "error" && (
             <motion.div
@@ -231,34 +244,24 @@ const DiaryPage = () => {
           )}
 
           {status === "empty" && (
-            <motion.div
-              data-testid="diary-empty"
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}
-              className="mt-8 rounded-2xl border border-dashed border-border bg-card/60 p-8 text-center sm:p-10"
-            >
-              <span className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-xl border border-rose/30 bg-rose/10">
-                <BookHeart className="h-4 w-4 text-rose" aria-hidden />
-              </span>
-              <p className="mt-5 font-serif text-2xl italic leading-snug text-muted-foreground">
-                The first page is still blank.
-              </p>
-              <p className="mx-auto mt-3 max-w-[38ch] font-sans text-sm leading-relaxed text-muted-foreground">
-                Start with today, even if nothing much happened. Those are the days worth having
-                written down a year from now.
-              </p>
-              <button
-                type="button"
-                data-testid="diary-new-entry"
-                onClick={openNew}
-                className={`${PRIMARY_CTA} mt-6`}
+            <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.1, ease: [0.22, 1, 0.36, 1] }}>
+              <EmptyCard
+                testId="diary-empty"
+                rose
+                icon={BookOpen}
+                title="The first page is still blank"
+                text="Start with today, even if nothing much happened. Those are the days worth having written down a year from now."
               >
-                <PenLine className="h-4 w-4" aria-hidden />
-                Write the first page
-              </button>
+                <DiarySample />
+                <button type="button" data-testid="diary-new-entry" onClick={openNew} className={cn(setupButton.primary, "mt-6")}>
+                  <PenLine aria-hidden />
+                  Write the first page
+                </button>
+              </EmptyCard>
             </motion.div>
           )}
+
+          {status === "empty" && soloPrompt}
 
           {ordered.length > 0 && (
             <div className="mt-8 space-y-5">
