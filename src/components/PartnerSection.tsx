@@ -3,7 +3,7 @@ import { Heart } from "lucide-react";
 import LinkPartner from "@/components/LinkPartner";
 import InviteCode from "@/components/InviteCode";
 import { useAdventure } from "@/contexts/AdventureContext";
-import { loadCoupleTeams } from "@/utils/couples";
+import { loadPartnerName } from "@/utils/couples";
 
 /** On the profile: who you're linked with, or both ways to get linked. */
 const PartnerSection = () => {
@@ -13,8 +13,8 @@ const PartnerSection = () => {
   useEffect(() => {
     if (!isLinked) return;
     let cancelled = false;
-    void loadCoupleTeams().then((team) => {
-      if (!cancelled) setPartnerName(team?.find((member) => !member.isSelf)?.displayName ?? null);
+    void loadPartnerName().then((name) => {
+      if (!cancelled) setPartnerName(name);
     });
     return () => {
       cancelled = true;
