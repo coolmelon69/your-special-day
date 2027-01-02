@@ -30,7 +30,7 @@ const cases: Array<[string, () => void]> = [
       assert.match(page, new RegExp(`<${part}[ /]`), part);
     assert.match(page, /to="\/camera"/);
   }],
-  ["the headline is kept in one place, ready for Adam's wording", () => {
+  ["the headline is kept in one place, ready to be changed", () => {
     assert.equal(read(HOME).match(/group chat/g)?.length, 1);
   }],
   ["no step promises a vibe picker or a plan made for them", () => {

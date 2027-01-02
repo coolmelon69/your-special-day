@@ -9,7 +9,7 @@ import { WRAPPED_TEMPLATE_DEFAULTS, MOCK_STATS } from "@/components/wrapped/copy
 import { useAuthForm, type AuthTab } from "@/hooks/useAuthForm";
 import { cn } from "@/lib/utils";
 
-/** A placeholder until Adam settles it. The last word is shown in rose italic. */
+/** A placeholder until the headline is settled. The last word is shown in rose italic. */
 const HEADLINE = ["Plan dates together, without the group chat", "chaos."] as const;
 
 const STEPS = [
