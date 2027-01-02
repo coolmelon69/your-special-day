@@ -3,7 +3,8 @@
 // Called by the app right after a diary entry saves:
 //   supabase.functions.invoke("notify-partner", { body: { kind: "diary_entry", id } })
 // Pushes "New diary entry / From <name>" to every phone the partner turned
-// notifications on for. The entry's text is never sent.
+// notifications on for, with ", with a gift" when one came with it. The entry's
+// text, and which gift it was, are never sent.
 //
 // The rules live in ../_shared/diaryPush.ts (checked by
 // src/utils/diaryPush.check.ts); this file only wires them to Supabase and the
@@ -102,6 +103,13 @@ Deno.serve(async (req) => {
         .eq("id", id)
         .maybeSingle();
       return data ?? null;
+    },
+    hasGift: async (id) => {
+      const { count } = await admin
+        .from("diary_gifts")
+        .select("id", { count: "exact", head: true })
+        .eq("entry_id", id);
+      return (count ?? 0) > 0;
     },
     claimEvent: async (kind: NotifyKind, refId) => {
       const { data, error } = await admin

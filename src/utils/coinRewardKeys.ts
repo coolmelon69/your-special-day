@@ -33,10 +33,14 @@ export type SettingKey = "drop_common" | "drop_rare" | "rare_chance";
 
 export const SETTING_KEYS: SettingKey[] = ["drop_common", "drop_rare", "rare_chance"];
 
-/** Every editable row, in the order the admin card shows them. */
-export type RewardKey = PayableKind | SettingKey;
+/** What the first diary page of a day pays. The database pays it by itself when
+ *  the page is saved (sql/diary-gifts/), so `award_coins` has no word for it. */
+export const PAGE_REWARD = "page";
 
-export const REWARD_KEYS: RewardKey[] = [...PAYABLE_KINDS, ...SETTING_KEYS];
+/** Every editable row, in the order the admin card shows them. */
+export type RewardKey = PayableKind | typeof PAGE_REWARD | SettingKey;
+
+export const REWARD_KEYS: RewardKey[] = [...PAYABLE_KINDS, PAGE_REWARD, ...SETTING_KEYS];
 
 /** Fallback values, matching the migrations' seeds. Used for display before the
  *  table has been read, and by `claim_drop`'s coalesce on the other side.
@@ -45,6 +49,7 @@ export const DEFAULT_REWARDS: Record<RewardKey, number> = {
   level: 10,
   photo: 3,
   stamp: 10,
+  page: 3,
   drop_common: 25,
   drop_rare: 55,
   rare_chance: 15,
@@ -67,6 +72,11 @@ export const REWARD_LABELS: Record<RewardKey, { name: string; blurb: string; uni
   stamp: {
     name: "Stamp with no location",
     blurb: "Paid once for checking in a stamp that has no place to travel to. Those can't drop an item, so coins are all they give.",
+    unit: "coins",
+  },
+  page: {
+    name: "Diary page",
+    blurb: "Paid once a day to each of you, for the first page you write.",
     unit: "coins",
   },
   drop_common: {

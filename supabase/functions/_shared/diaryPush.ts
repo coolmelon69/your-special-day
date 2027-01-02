@@ -59,6 +59,8 @@ export type NotifyResult =
 export interface NotifyDeps {
   now: () => number;
   loadEntry: (id: string) => Promise<DiaryEntryRow | null>;
+  /** Whether a gift was sent with this page. Left out, nothing is said about one. */
+  hasGift?: (entryId: string) => Promise<boolean>;
   /** True only the first time a (kind, id) is claimed. */
   claimEvent: (kind: NotifyKind, refId: string) => Promise<boolean>;
   loadCouple: (id: string) => Promise<CoupleRow | null>;
@@ -84,11 +86,11 @@ export const shouldNotify = (entry: DiaryEntryRow | null, callerId: string, now:
   return now - created <= DIARY_PUSH_WINDOW_MS;
 };
 
-/** Says who wrote, never what. The lock screen is not private. */
-export const buildDiaryPushPayload = (authorName: string | null | undefined): PushPayload => {
+/** Says who wrote, never what, and that a gift came, never which. The lock screen is not private. */
+export const buildDiaryPushPayload = (authorName: string | null | undefined, withGift = false): PushPayload => {
   const trimmed = (authorName ?? "").trim();
   const name = trimmed ? trimmed.slice(0, NAME_MAX) : "your partner";
-  return { title: "New diary entry", body: `From ${name}`, url: "/diary", tag: "diary-entry" };
+  return { title: "New diary entry", body: `From ${name}${withGift ? ", with a gift" : ""}`, url: "/diary", tag: "diary-entry" };
 };
 
 /** 404 / 410: the phone unsubscribed or the address expired. Anything else may recover. */
@@ -123,11 +125,13 @@ export const handleNotify = async (
 
   if (!(await deps.claimEvent(body.kind, body.id))) return { status: "already-sent" };
 
-  const [name, subs] = await Promise.all([
+  const [name, subs, withGift] = await Promise.all([
     deps.loadDisplayName(callerId),
     deps.loadSubscriptions(partnerId),
+    // A gift that can't be looked up must not cost them the notification.
+    deps.hasGift ? deps.hasGift(body.id).catch(() => false) : false,
   ]);
-  const payload = JSON.stringify(buildDiaryPushPayload(name));
+  const payload = JSON.stringify(buildDiaryPushPayload(name, withGift));
 
   let sent = 0;
   let removed = 0;

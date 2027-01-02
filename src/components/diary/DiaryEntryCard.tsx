@@ -20,6 +20,8 @@ import type { PostcardDesign } from "@/types/postcard";
 import EntryPhotos from "./EntryPhotos";
 import PostcardFlip from "./postcard/PostcardFlip";
 import ReactionBar from "./ReactionBar";
+import PageGift from "./gifts/PageGift";
+import type { DiaryGift } from "@/utils/gifts";
 
 interface DiaryEntryCardProps {
   entry: DiaryEntry;
@@ -32,6 +34,10 @@ interface DiaryEntryCardProps {
   designPending?: boolean;
   /** User id to name, for the lines written on a card. */
   names?: Record<string, string>;
+  /** The gift sent with this page, if there was one. */
+  gift?: DiaryGift | null;
+  onOpenGift?: (gift: DiaryGift) => void;
+  openingGift?: boolean;
   onEdit: (entry: DiaryEntry) => void;
   onDelete: (entryId: string) => Promise<boolean>;
   onReact: (entryId: string, key: ReactionKey) => Promise<void>;
@@ -95,6 +101,9 @@ const DiaryEntryCard = ({
   design = null,
   designPending = false,
   names = {},
+  gift = null,
+  onOpenGift,
+  openingGift = false,
   onEdit,
   onDelete,
   onReact,
@@ -110,6 +119,8 @@ const DiaryEntryCard = ({
 
   const mood = MOODS.find((option) => option.key === entry.mood);
   const edited = wasEdited(entry);
+  const { to, from } = cardNames(entry.userId, names);
+  const partnerName = isOwn ? (to === "you" ? "Your partner" : to) : from === "me" ? "your partner" : from;
 
   const handleDelete = async () => {
     setIsDeleting(true);
@@ -261,6 +272,8 @@ const DiaryEntryCard = ({
 
       <EntryPhotos photos={photos.below} label={entry.title || "Diary entry"} />
 
+      {gift && onOpenGift && <PageGift gift={gift} partner={partnerName} onOpen={onOpenGift} opening={openingGift} />}
+
       <div className="mt-4 border-t border-border pt-3">
         <ReactionBar entry={entry} currentUserId={currentUserId} onToggle={onReact} />
       </div>
@@ -274,6 +287,10 @@ const DiaryEntryCard = ({
             <AlertDialogDescription className="font-sans text-sm leading-relaxed">
               {entry.title ? `“${entry.title}” goes` : "This entry goes"} for both of you, along
               with its photos and any reaction left on it. There's no undo.
+              {gift &&
+                (gift.openedAt
+                  ? ` ${partnerName} has opened the gift, so it stays with them.`
+                  : ` The gift hasn't been opened, so your ${gift.price} coins come back.`)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

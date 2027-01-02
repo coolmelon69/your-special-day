@@ -12,7 +12,7 @@
  */
 export const CONTACT_EMAIL: string | null = "adaamdanial123@gmail.com";
 
-export const POLICY_DATE = "28 December 2026";
+export const POLICY_DATE = "2 January 2027";
 
 export interface PolicySection {
   id: string;
@@ -47,6 +47,7 @@ export const SAVED_TABLES: Record<string, string | null> = {
   couples: "invite code",
   checkpoint_photos: "photos",
   diary_entries: "diary entries",
+  diary_gifts: "gifts you send with a page",
   diary_reactions: "reactions",
   postcard_designs: "diary cards",
   postcard_hidden: "settings",
@@ -96,7 +97,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
       "Your account: your email, your password in scrambled form, and the time, browser and IP address of each sign-in.",
       "Your trainer card: your name, birthday, nickname, buddy, team and photo, and your coins and items.",
       "Your partner: which account you're linked with, and the invite code.",
-      "What you add: photos and captions, diary entries and reactions, diary cards made from a photo, stamps, stops, coupons, date plans, Wrapped slides and wording, shop items, gifts and settings.",
+      "What you add: photos and captions, diary entries and reactions, gifts you send with a page and when they're opened, diary cards made from a photo, stamps, stops, coupons, date plans, Wrapped slides and wording, shop items, gifts and settings.",
       "Cafés: your lists, ratings, notes and visit dates.",
       "Notifications: if you tap Notify me in the diary, the address your phone gives for notifications, so it can tell you when your partner writes a page.",
       "Crystal ball: how many times a day you ask it something, because there's a daily limit. The answers aren't saved.",
@@ -143,7 +144,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
       "jsDelivr and PokéAPI: provide the item pictures and names.",
       "Unsplash: provides some of the photos on the home page.",
       "Waze: opens only when you tap it for directions.",
-      "Your phone's notification service (Apple, Google or Mozilla): if you turn on notifications, it carries each one to your phone. The message is locked, so the service can't read it. It says who wrote a page, never what they wrote.",
+      "Your phone's notification service (Apple, Google or Mozilla): if you turn on notifications, it carries each one to your phone. The message is locked, so the service can't read it. It says who wrote a page and whether a gift came with it, never what they wrote or what the gift is.",
     ],
   },
   {
@@ -163,7 +164,7 @@ export const POLICY_SECTIONS: PolicySection[] = [
     items: [
       "What goes: your sign-in, trainer card, coins, photos, diary entries and reactions, and the phones you turned notifications on for.",
       "If you have a partner: the things you share stay with your partner, with your photos taken out. That's the date plans, stops, stamps, coupons, cafés, Wrapped and your shop, and any notes you wrote in them. Diary cards you made from a photo stay too, picture included.",
-      "What your partner added: nothing of theirs is deleted. Gifts they've already opened stay theirs, and the two accounts are unlinked.",
+      "What your partner added: nothing of theirs is deleted. Gifts they've already opened stay theirs, without your name on them. They get their coins back for any gift you hadn't opened yet, and the two accounts are unlinked.",
       "If you don't have a partner: everything goes.",
     ],
   },

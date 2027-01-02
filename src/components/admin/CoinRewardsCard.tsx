@@ -15,6 +15,7 @@ import { Empty, GroupLabel, Loading, SaveBar, SettingRow } from "@/components/ad
 import { numCls, sheetCls } from "@/components/admin/kit/styles";
 import {
   DEFAULT_REWARDS,
+  PAGE_REWARD,
   PAYABLE_KINDS,
   REWARD_LABELS,
   loadCoinRewards,
@@ -40,6 +41,7 @@ const oddsBlurb = (percent: number): string => {
 const refusal = (result: Exclude<SaveRewardResult, "ok">, key: RewardKey): string => {
   const { name } = REWARD_LABELS[key];
   if (result === "no-table") return "The coin rewards aren't set up in the database yet. Run sql/2026-08-29-coin-rewards.sql in Supabase.";
+  if (result === "no-row" && key === PAGE_REWARD) return `"${name}" isn't in the database yet. Run sql/diary-gifts/2027-01-02-diary-gifts.sql in Supabase, then try again.`;
   if (result === "no-row") return `"${name}" isn't in the database yet. Run sql/2026-08-30-drop-tuning.sql in Supabase, then try again.`;
   if (result === "forbidden") return "Payouts open for changes once you've made an invite code, under Partner and coins.";
   return `Couldn't save "${name}". Please try again.`;
@@ -115,8 +117,8 @@ const CoinRewardsCard = () => {
         </div>
       )}
 
-      <GroupLabel note="In coins, each paid once">Payouts</GroupLabel>
-      <div className={sheetCls}>{PAYABLE_KINDS.map(row)}</div>
+      <GroupLabel note="In coins">Payouts</GroupLabel>
+      <div className={sheetCls}>{[...PAYABLE_KINDS, PAGE_REWARD].map(row)}</div>
       <p className="mt-2 text-sm text-muted-foreground">Raising a number doesn't pay again for what's already been earned. 0 switches one off.</p>
 
       <GroupLabel note="At stops with a location">Checkpoint drops</GroupLabel>

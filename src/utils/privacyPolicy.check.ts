@@ -69,11 +69,19 @@ const cases: Array<[string, () => void]> = [
     // push_subscriptions: user_id references auth.users on delete cascade, and
     // delete_account_data deletes the auth user (case 16 in
     // sql/push/2026-12-20-push.test.sql checks the cascade on the database).
-    const followsAlong = new Set(["diary_reactions", "couple_hero_copy", "push_subscriptions"]);
+    // diary_gifts: from_user and to_user follow auth.users, and triggers give
+    // the coins back (part 7 of sql/diary-gifts/diary-gifts.test.sql).
+    const followsAlong = new Set(["diary_gifts", "diary_reactions", "couple_hero_copy", "push_subscriptions"]);
     const forgotten = Object.entries(SAVED_TABLES)
       .filter(([table, words]) => words !== null && !followsAlong.has(table) && !new RegExp(`\\b${table}\\b`).test(sql))
       .map(([table]) => table);
     assert.deepEqual(forgotten, []);
+  }],
+  ["gifts sent with a page are covered: saved, in the notification, and after an account goes", () => {
+    assert.equal(SAVED_TABLES.diary_gifts, "gifts you send with a page");
+    assert.match(section("others"), /whether a gift came with it, never/);
+    assert.match(section("deleting"), /gifts? (they've|you sent)/i);
+    assert.match(section("deleting"), /coins/);
   }],
   ["phone notifications are covered as soon as the site asks for them", () => {
     if (/pushManager/i.test(code)) assert.match(text, /notification/i);

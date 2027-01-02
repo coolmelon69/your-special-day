@@ -299,7 +299,7 @@ const reactionsFor = async (entryId: string): Promise<DiaryReaction[]> =>
  * therefore passes client validation and is refused by Postgres, which the user
  * only sees as a Save button that does nothing. Trim once, here, on the way out.
  */
-const entryFields = (draft: DiaryEntryDraft) => {
+export const entryFields = (draft: DiaryEntryDraft) => {
   const title = typeof draft.title === "string" ? draft.title.trim() : "";
   return {
     // Left out unless the draft says something about it, so a rewrite that
@@ -312,6 +312,28 @@ const entryFields = (draft: DiaryEntryDraft) => {
     body: typeof draft.body === "string" ? draft.body.trim() : "",
     mood: draft.mood ?? null,
   };
+};
+
+/**
+ * Upload a page's photos once the page itself is saved, and put them on it. If
+ * an upload fails the page and every photo that did land are kept.
+ */
+export const attachNewPhotos = async (saved: DiaryEntryRow, files: File[]): Promise<DiaryEntry> => {
+  if (!supabase) return rowToEntry(saved, []);
+
+  const photos = await uploadPhotos(saved.user_id, saved.id, files);
+  if (photos.length === 0) return rowToEntry(saved, []);
+
+  const { data, error } = await supabase
+    .from("diary_entries")
+    .update({ photos })
+    .eq("id", saved.id)
+    .select()
+    .single();
+
+  // The entry stands; only the photo URLs failed to attach.
+  if (error || !data) console.error("Error attaching diary photos:", error);
+  return rowToEntry((data ?? saved) as DiaryEntryRow, []);
 };
 
 /**
@@ -356,26 +378,7 @@ export const createEntry = async (
       return null;
     }
 
-    let row = data as DiaryEntryRow;
-
-    const photos = await uploadPhotos(scope.userId, row.id, files);
-    if (photos.length > 0) {
-      const { data: withPhotos, error: photoError } = await supabase
-        .from("diary_entries")
-        .update({ photos })
-        .eq("id", row.id)
-        .select()
-        .single();
-
-      if (photoError || !withPhotos) {
-        // The entry stands; only the photo URLs failed to attach.
-        console.error("Error attaching diary photos:", photoError);
-      } else {
-        row = withPhotos as DiaryEntryRow;
-      }
-    }
-
-    return rowToEntry(row, []);
+    return await attachNewPhotos(data as DiaryEntryRow, files);
   } catch (err) {
     console.error("Error in createEntry:", err);
     return null;

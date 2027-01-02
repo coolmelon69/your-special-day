@@ -16,6 +16,8 @@ import MoodPicker from "./MoodPicker";
 import PhotoStrip from "./PhotoStrip";
 import PostcardPicker, { CardChoices } from "./postcard/PostcardPicker";
 import type { StagedPhoto } from "./PhotoStrip";
+import GiftPicker, { GiftReceipt } from "./gifts/GiftPicker";
+import { giftByKey, type GiftKey, type GiftKind } from "@/utils/gifts";
 
 interface DiaryComposerProps {
   open: boolean;
@@ -28,6 +30,12 @@ interface DiaryComposerProps {
   names: Record<string, string>;
   currentUserId: string | null;
   isLinked: boolean;
+  /** Gifts can go with a new page. Left out, nothing is said about them. */
+  gifts?: {
+    coins: number | null;
+    /** Null when it went, otherwise what to tell the writer. */
+    onSend: (pageId: string, draft: DiaryEntryDraft, files: File[], gift: GiftKind) => Promise<string | null>;
+  };
   onCreate: (draft: DiaryEntryDraft, files: File[]) => Promise<boolean>;
   onUpdate: (
     id: string,
@@ -93,6 +101,7 @@ const DiaryComposer = ({
   names,
   currentUserId,
   isLinked,
+  gifts,
   onCreate,
   onUpdate,
 }: DiaryComposerProps) => {
@@ -108,10 +117,15 @@ const DiaryComposer = ({
   const [step, setStep] = useState<"write" | "card">("write");
   /** PLAIN or a design's key. */
   const [design, setDesign] = useState<string>(PLAIN);
+  const [giftKey, setGiftKey] = useState<GiftKey | null>(null);
+  /** Made up once per page and sent with every try, so a retry is never a second page. */
+  const pageId = useRef("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const isEditing = entry !== null;
+  // A gift goes with a new page only: rewriting one leaves its gift as it was sent.
+  const gift = gifts && !isEditing && isLinked ? giftByKey(giftKey) : null;
 
   /** Every blob URL handed to a preview, so none outlive the composer. */
   const blobUrls = useRef<string[]>([]);
@@ -137,6 +151,8 @@ const DiaryComposer = ({
       setPicked([]);
       setStep("write");
       setDesign(entry?.design ?? PLAIN);
+      setGiftKey(null);
+      pageId.current = crypto.randomUUID();
       setError(null);
       setNotice(null);
       setHydrated(true);
@@ -250,6 +266,12 @@ const DiaryComposer = ({
 
     setError(null);
     const files = picked.map((item) => item.file);
+    if (gift) {
+      const problem = await gifts!.onSend(pageId.current, draft, files, gift);
+      if (problem) setError(problem);
+      else onOpenChange(false);
+      return;
+    }
     const saved = isEditing
       ? await onUpdate(entry.id, draft, files, removed)
       : await onCreate(draft, files);
@@ -318,7 +340,10 @@ const DiaryComposer = ({
 
           <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
             {step === "card" ? (
-              <PostcardPicker {...cards} />
+              <div className="space-y-6">
+                <PostcardPicker {...cards} />
+                {gift && <GiftReceipt gift={gift} coins={gifts!.coins} />}
+              </div>
             ) : (
               <div className="space-y-6">
                 <div>
@@ -370,6 +395,18 @@ const DiaryComposer = ({
                   </p>
                   <CardChoices {...cards} />
                 </div>
+
+                {gifts && !isEditing && (
+                  <GiftPicker
+                    value={giftKey}
+                    onChange={(key) => {
+                      setError(null);
+                      setGiftKey(key);
+                    }}
+                    coins={gifts.coins}
+                    isLinked={isLinked}
+                  />
+                )}
 
                 <div>
                   <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
@@ -442,7 +479,7 @@ const DiaryComposer = ({
                 ) : (
                   <>
                     <Send className="h-4 w-4" aria-hidden />
-                    Send it
+                    {gift ? <span className="whitespace-nowrap tracking-[0.04em]">Send it for {gift.price} coins</span> : "Send it"}
                   </>
                 )}
               </button>

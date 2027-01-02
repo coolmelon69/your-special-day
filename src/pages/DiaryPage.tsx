@@ -8,12 +8,16 @@ import { Skeleton } from "@/components/ui/skeleton";
 import DiaryComposer from "@/components/diary/DiaryComposer";
 import DiaryEntryCard from "@/components/diary/DiaryEntryCard";
 import NotifyMeButton from "@/components/diary/NotifyMeButton";
+import GiftOpened from "@/components/diary/gifts/GiftOpened";
+import GiftShelf from "@/components/diary/gifts/GiftShelf";
 import { useDiary, useDiaryUnread } from "@/hooks/useDiary";
+import { useDiaryGifts } from "@/hooks/useDiaryGifts";
 import { usePostcards } from "@/hooks/usePostcards";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { sortEntries } from "@/utils/diaryValidation";
-import { findDesign } from "@/utils/postcardDesigns";
-import type { DiaryEntry } from "@/types/diary";
+import { cardNames, findDesign } from "@/utils/postcardDesigns";
+import type { DiaryGift } from "@/utils/gifts";
+import type { DiaryEntry, DiaryEntryDraft } from "@/types/diary";
 
 /** §8 primary CTA. Full width on a phone, where it is the only thing to press. */
 const PRIMARY_CTA =
@@ -70,6 +74,40 @@ const DiaryPage = () => {
   const { markSeen } = useDiaryUnread();
   const { adminAccount } = useAdventure();
   const { photoDesigns, hidden, names, isLoading: cardsLoading } = usePostcards();
+
+  const gifts = useDiaryGifts(currentUserId);
+  const [shelfOpen, setShelfOpen] = useState(false);
+  const [opened, setOpened] = useState<DiaryGift | null>(null);
+  // "me" and "you" are what the card says when it has no names to go by.
+  const { to, from } = cardNames(currentUserId, names);
+  const partnerName = to === "you" ? "your partner" : to;
+
+  const openGift = async (gift: DiaryGift) => {
+    const inside = await gifts.open(gift);
+    if (!inside) return;
+    setShelfOpen(false);
+    setOpened(inside);
+  };
+
+  const create = async (draft: DiaryEntryDraft, files: File[]) => {
+    const saved = await createEntry(draft, files);
+    if (saved) void gifts.settle(0);
+    return saved;
+  };
+
+  const remove = async (id: string) => {
+    const gone = await deleteEntry(id);
+    if (gone) gifts.refresh();
+    return gone;
+  };
+
+  const readPage = (entryId: string) => {
+    setShelfOpen(false);
+    // After the sheet has let go of the page, or the scroll is refused.
+    window.setTimeout(() => {
+      document.querySelector(`[data-entry-id="${entryId}"]`)?.scrollIntoView({ block: "center" });
+    }, 350);
+  };
 
   const [composerOpen, setComposerOpen] = useState(false);
   const [editing, setEditing] = useState<DiaryEntry | null>(null);
@@ -152,6 +190,17 @@ const DiaryPage = () => {
               >
                 <PenLine className="h-4 w-4" aria-hidden />
                 Write today's page
+              </button>
+            )}
+
+            {gifts.gifts.length > 0 && (
+              <button
+                type="button"
+                data-testid="gift-shelf-open"
+                onClick={() => setShelfOpen(true)}
+                className={`mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-[10px] border border-border bg-card px-5 py-3 font-mono text-[11px] uppercase tracking-[0.14em] text-foreground transition-gentle hover:border-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:mt-4 sm:w-auto sm:align-top ${ordered.length > 0 ? "sm:ml-3" : ""}`}
+              >
+                Gift shelf
               </button>
             )}
 
@@ -276,7 +325,10 @@ const DiaryPage = () => {
                       isOwn={!!currentUserId && entry.userId === currentUserId}
                       currentUserId={currentUserId}
                       onEdit={openEdit}
-                      onDelete={deleteEntry}
+                      onDelete={remove}
+                      gift={gifts.byEntry.get(entry.id) ?? null}
+                      onOpenGift={openGift}
+                      openingGift={gifts.openingId === gifts.byEntry.get(entry.id)?.id && !!gifts.openingId}
                       onReact={toggleReaction}
                     />
                   );
@@ -291,14 +343,34 @@ const DiaryPage = () => {
         open={composerOpen}
         onOpenChange={setComposerOpen}
         entry={editing}
-        isSaving={isSaving}
+        isSaving={isSaving || gifts.isSending}
         photoDesigns={photoDesigns}
         hiddenDesigns={hidden}
         names={names}
         currentUserId={currentUserId}
         isLinked={isLinked}
-        onCreate={createEntry}
+        gifts={gifts.ready ? { coins: gifts.coins, onSend: gifts.sendGift } : undefined}
+        onCreate={create}
         onUpdate={updateEntry}
+      />
+      <GiftShelf
+        open={shelfOpen}
+        onOpenChange={setShelfOpen}
+        gifts={gifts.gifts}
+        entries={ordered}
+        partner={partnerName}
+        onOpenGift={openGift}
+        onReadPage={readPage}
+      />
+      <GiftOpened
+        gift={opened}
+        to={from === "me" ? "you" : from}
+        from={partnerName}
+        onClose={() => setOpened(null)}
+        onShelf={() => {
+          setOpened(null);
+          setShelfOpen(true);
+        }}
       />
     </>
   );

@@ -156,6 +156,10 @@ for (const [, key, amount] of rewardsSql.matchAll(/^\s*\('(\w+)',\s*(\d+)\)/gm))
   seeded.set(key, Number(amount));
 }
 
+// The diary page's row came later, as a copy for every shop.
+const pageSql = readFileSync(new URL("../../sql/diary-gifts/2027-01-02-diary-gifts.sql", import.meta.url), "utf8");
+seeded.set("page", Number(/'page', (\d+) from public\.coin_rewards/.exec(pageSql)?.[1]));
+
 assert.equal(
   seeded.size,
   REWARD_KEYS.length,

@@ -33,6 +33,7 @@ import { type RewardKey } from "@/utils/coinRewardKeys";
 // reason-key spelling live in `coinRewardKeys.ts` — importable without a
 // Supabase client. Re-exported here so callers have one place to import from.
 export {
+  PAGE_REWARD,
   PAYABLE_KINDS,
   SETTING_KEYS,
   REWARD_KEYS,

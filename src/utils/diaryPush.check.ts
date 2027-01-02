@@ -135,6 +135,20 @@ const run = async () => {
   }
   {
     const w = makeWorld();
+    const asked: string[] = [];
+    const deps = { ...depsFor(w), hasGift: async (id: string) => (asked.push(id), true) };
+    await handleNotify(deps, A, { kind: "diary_entry", id: "entry-1" });
+    const body = JSON.parse(w.sent[0]?.payload ?? "{}");
+    assert("a page with a gift says so, and never which one", body.body === "From Shafeeq, with a gift" && asked[0] === "entry-1");
+  }
+  {
+    const w = makeWorld();
+    const deps = { ...depsFor(w), hasGift: async () => { throw new Error("no such table"); } };
+    const r = await handleNotify(deps, A, { kind: "diary_entry", id: "entry-1" });
+    assert("the notification still goes when gifts can't be read", r.status === "sent" && JSON.parse(w.sent[0]?.payload ?? "{}").body === "From Shafeeq");
+  }
+  {
+    const w = makeWorld();
     w.entry = { ...entry(), body: "dear diary secret" } as World["entry"];
     await handleNotify(depsFor(w), A, { kind: "diary_entry", id: "entry-1" });
     assert("entry body never reaches the push service", !w.sent.some((s) => s.payload.includes("secret")));
