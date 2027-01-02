@@ -9,7 +9,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { LIVE_APP_URL, NAV_CTA } from "./links";
+import { LIVE_APP_URL } from "./links";
+import { FOCUS_RING, NAV_CTA } from "./styles";
 import { cn } from "@/lib/utils";
 
 const NAV_LINKS = [
@@ -56,7 +57,7 @@ const LandingMasthead = ({ appUrl = LIVE_APP_URL }: LandingMastheadProps) => {
               <li key={link.label}>
                 <a
                   href={link.href}
-                  className="inline-flex min-h-[44px] items-center font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                  className={cn("inline-flex min-h-[44px] items-center font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-foreground", FOCUS_RING)}
                 >
                   {link.label}
                 </a>
@@ -73,7 +74,7 @@ const LandingMasthead = ({ appUrl = LIVE_APP_URL }: LandingMastheadProps) => {
             <SheetTrigger asChild>
               <button
                 type="button"
-                className="inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-[#d9d0e4] bg-card text-foreground lg:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className={cn("inline-flex h-11 w-11 items-center justify-center rounded-[10px] border border-launch-line bg-card text-foreground lg:hidden", FOCUS_RING)}
                 aria-label="Open navigation menu"
               >
                 <Menu className="h-5 w-5" aria-hidden="true" />

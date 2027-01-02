@@ -77,7 +77,7 @@ const cases: Array<[string, () => Promise<void>]> = [
     assert.match(notice, /NOTICE_TEXT/);
   }],
   ["it is part of the open site, not of the password screen", async () => {
-    const app = file("src/App.tsx");
+    const app = file("src/SiteGate.tsx");
     assert.equal(app.split("<LocationNotice />").length - 1, 1);
     const site = app.slice(app.indexOf('view === "lockscreen"'), app.indexOf("const SiteGate = "));
     assert.ok(site.indexOf("<LocationNotice />") > site.indexOf(") : ("), "after the password screen's branch");

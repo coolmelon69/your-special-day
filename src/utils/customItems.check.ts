@@ -248,8 +248,8 @@ assert.doesNotMatch(
   "slug and author come from the database",
 );
 
-const app = read("src/App.tsx");
-assert.match(app, /path="\/our-shop" element=\{<PageWrapper><OurShopPage \/><\/PageWrapper>\}/, "the page has a route");
+const gate = read("src/SiteGate.tsx");
+assert.match(gate, /path="\/our-shop" element=\{<PageWrapper><OurShopPage \/><\/PageWrapper>\}/, "the page has a route");
 const bagTab = read("src/components/BagTab.tsx");
 assert.ok(bagTab.includes("withBagCopy("), "the bag reads the copy that was bought");
 assert.ok(read("src/components/ShopTab.tsx").includes("heldInBag(items, slug)"), "the shop counts every stack");

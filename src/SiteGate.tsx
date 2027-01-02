@@ -1,0 +1,169 @@
+import { useState } from "react";
+import { Routes, Route, useLocation } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { AdventureProvider, useAdventure } from "@/contexts/AdventureContext";
+import NavigationBar from "@/components/NavigationBar";
+import Arrival from "@/components/Arrival";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import LocationNotice from "@/components/LocationNotice";
+import HomePage from "./pages/HomePage";
+import StampsPage from "./pages/StampsPage";
+import CouponsPage from "./pages/CouponsPage";
+import MemoryBookPage from "./pages/MemoryBookPage";
+import DiaryPage from "./pages/DiaryPage";
+import WrappedPage from "./pages/WrappedPage";
+import AdminLoginPage from "./pages/AdminLoginPage";
+import AdminPanelPage from "./pages/AdminPanelPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
+import ScanQRPage from "./pages/ScanQRPage";
+import RedemptionSuccessPage from "./pages/RedemptionSuccessPage";
+import MysteryGiftRevealPage from "./pages/MysteryGiftRevealPage";
+import NotFound from "./pages/NotFound";
+import CameraPage from "./pages/CameraPage";
+import CafesPage from "./pages/CafesPage";
+import CafeCategoryPage from "./pages/CafeCategoryPage";
+import CafeAchievementsPage from "./pages/CafeAchievementsPage";
+import LockscreenPage from "./pages/LockscreenPage";
+import TrainerCardPage from "./pages/TrainerCardPage";
+import OurShopPage from "./pages/OurShopPage";
+import PrintGiftsPage from "./pages/PrintGiftsPage";
+import { isSiteUnlocked } from "@/utils/adminAuth";
+import { isSiteLockExempt, siteGateView } from "@/utils/siteAccess";
+import { useDayReminders } from "@/hooks/useDayReminders";
+import { useSettlePage } from "@/hooks/useSettlePage";
+
+// Day-of reminders run app-wide while the site is open (see useDayReminders).
+const DayReminders = () => {
+  useDayReminders();
+  return null;
+};
+
+const pageVariants = {
+  initial: { opacity: 0, scale: 0.96, y: 10 },
+  animate: { opacity: 1, scale: 1, y: 0 },
+  exit: { opacity: 0, scale: 0.96, y: -10 },
+};
+
+const pageTransition = {
+  duration: 0.5,
+  ease: [0.22, 1, 0.36, 1] as const,
+};
+
+const PageWrapper = ({ children }: { children: React.ReactNode }) => (
+  <motion.div
+    initial="initial"
+    animate="animate"
+    exit="exit"
+    variants={pageVariants}
+    transition={pageTransition}
+  >
+    {children}
+  </motion.div>
+);
+
+const AnimatedRoutes = () => {
+  const location = useLocation();
+  const settlePage = useSettlePage();
+  
+  return (
+    <AnimatePresence mode="wait" onExitComplete={settlePage}>
+      <Routes location={location} key={location.pathname}>
+        <Route path="/" element={<PageWrapper><HomePage /></PageWrapper>} />
+        <Route path="/stamps" element={<PageWrapper><StampsPage /></PageWrapper>} />
+        <Route path="/coupons" element={<PageWrapper><CouponsPage /></PageWrapper>} />
+        <Route path="/memory-book" element={<PageWrapper><MemoryBookPage /></PageWrapper>} />
+        <Route path="/diary" element={<PageWrapper><DiaryPage /></PageWrapper>} />
+        <Route path="/wrapped" element={<PageWrapper><WrappedPage /></PageWrapper>} />
+        <Route path="/reset-password" element={<PageWrapper><ResetPasswordPage /></PageWrapper>} />
+        <Route path="/admin/login" element={<PageWrapper><AdminLoginPage /></PageWrapper>} />
+        <Route path="/admin" element={<PageWrapper><AdminPanelPage /></PageWrapper>} />
+        <Route path="/scan-qr" element={<PageWrapper><ScanQRPage /></PageWrapper>} />
+        <Route path="/redemption-success" element={<PageWrapper><RedemptionSuccessPage /></PageWrapper>} />
+        <Route path="/gift-reveal" element={<PageWrapper><MysteryGiftRevealPage /></PageWrapper>} />
+        <Route path="/camera" element={<PageWrapper><CameraPage /></PageWrapper>} />
+        <Route path="/cafes" element={<PageWrapper><CafesPage /></PageWrapper>} />
+        <Route path="/cafes/achievements" element={<PageWrapper><CafeAchievementsPage /></PageWrapper>} />
+        <Route path="/cafes/:slug" element={<PageWrapper><CafeCategoryPage /></PageWrapper>} />
+        <Route path="/trainer-card" element={<PageWrapper><TrainerCardPage /></PageWrapper>} />
+        <Route path="/our-shop" element={<PageWrapper><OurShopPage /></PageWrapper>} />
+        <Route path="/print/gifts" element={<PageWrapper><PrintGiftsPage /></PageWrapper>} />
+        {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+        <Route path="*" element={<PageWrapper><NotFound /></PageWrapper>} />
+      </Routes>
+    </AnimatePresence>
+  );
+};
+
+// Reads the admin's site-lock toggle from context, so it must live inside
+// AdventureProvider — see SiteGate below for why the provider wraps the
+// lockscreen too.
+const SiteContent = ({
+  passwordLocked,
+  onUnlock,
+}: {
+  passwordLocked: boolean;
+  onUnlock: () => void;
+}) => {
+  const { siteLockSetting } = useAdventure();
+  const location = useLocation();
+  const hostname = window.location.hostname;
+  const view = siteGateView(
+    siteLockSetting,
+    passwordLocked,
+    isSiteLockExempt(location.pathname, hostname)
+  );
+
+  // The nav sits outside the page's boundary, so one page crashing leaves the
+  // nav on screen and she can still get to every other page. The boundary
+  // clears itself on navigation; "Try again" remounts the page.
+  // While the lock toggle is still loading, a plain screen in the page's own
+  // colour: no password box that flashes and vanishes when the lock is off,
+  // and no site before we know the lock is off.
+  if (view === "loading") {
+    return <main className="min-h-screen bg-background" aria-busy="true" />;
+  }
+
+  return view === "lockscreen" ? (
+    <LockscreenPage onUnlock={onUnlock} />
+  ) : (
+    <>
+      <ErrorBoundary>
+        <NavigationBar />
+      </ErrorBoundary>
+      <ErrorBoundary>
+        <Arrival />
+      </ErrorBoundary>
+      <ErrorBoundary>
+        <DayReminders />
+        <LocationNotice />
+      </ErrorBoundary>
+      <ErrorBoundary resetKeys={[location.pathname]}>
+        <AnimatedRoutes />
+      </ErrorBoundary>
+    </>
+  );
+};
+
+const SiteGate = () => {
+  const location = useLocation();
+  const [unlocked, setUnlocked] = useState(isSiteUnlocked());
+  const isPublicPath =
+    location.pathname === "/cafes" || location.pathname.startsWith("/cafes/");
+  const passwordLocked = !isPublicPath && !unlocked;
+
+  // The provider wraps the lockscreen too, deliberately: it renders the
+  // first-login trainer onboarding and the partner-code step *instead of* its
+  // children, so a signed-in visitor who hasn't unlocked yet still gets to set
+  // their name/team and redeem an invite code. The lockscreen is what they fall
+  // through to afterwards — linking is not a way past the password.
+  //
+  // Kept as one tree rather than an early return so unlocking doesn't unmount
+  // and remount the provider (which would re-run every Supabase loader).
+  return (
+    <AdventureProvider>
+      <SiteContent passwordLocked={passwordLocked} onUnlock={() => setUnlocked(true)} />
+    </AdventureProvider>
+  );
+};
+
+export default SiteGate;

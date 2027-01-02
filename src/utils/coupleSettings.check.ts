@@ -122,6 +122,7 @@ const cases: Array<[string, () => Promise<void> | void]> = [
     const outside = routes.slice(routes.indexOf("const SiteOrOpenPage"));
     assert.match(outside, /path="\/site-lock"/);
     assert.doesNotMatch(routes.slice(0, routes.indexOf("const SiteOrOpenPage")), /path="\/site-lock"/);
+    assert.doesNotMatch(code("src/SiteGate.tsx"), /site-lock"/);
     // And the password box is there whether the lock is on or off.
     assert.doesNotMatch(code("src/pages/SiteLockPage.tsx"), /\{(lockOn|siteLockEnabled)( === true)? && \(\s*<form/);
   }],

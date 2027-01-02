@@ -61,6 +61,24 @@ export default {
   				DEFAULT: 'hsl(var(--rose))',
   				light: 'hsl(var(--rose-light))'
   			},
+  			/* The launch page's paper, ink and lilac washes (src/components/landing) */
+  			launch: {
+  				ink: '#5b5266',
+  				plum: '#362650',
+  				rose: '#b4467d',
+  				violet: { light: '#efe7f7', line: '#dfd1ee', dark: '#7f43b4' },
+  				line: '#d9d0e4',
+  				paper: '#fdfcfa',
+  				ticket: '#e3d9ea',
+  				perforation: '#dfd4e8',
+  				stub: { from: '#faf5fd', to: '#fdf8fb' },
+  				track: '#e5deee',
+  				wash: { DEFAULT: '#f5effa', deep: '#f3edf8', deepest: '#ede6f4', rose: '#f8eef6' },
+  				album: { DEFAULT: '#e3dce9', line: '#d3c9dc' },
+  				phone: { DEFAULT: '#231e29', notch: '#1b1720' },
+  				tape: '#f5f1e5',
+  				imprint: '#f37c20'
+  			},
   			sidebar: {
   				DEFAULT: 'hsl(var(--sidebar-background))',
   				foreground: 'hsl(var(--sidebar-foreground))',
@@ -71,6 +89,11 @@ export default {
   				border: 'hsl(var(--sidebar-border))',
   				ring: 'hsl(var(--sidebar-ring))'
   			}
+		},
+		backgroundImage: {
+			/* The light in the launch page's film photos */
+			'photo-warm': 'linear-gradient(135deg, #5d3a68 0%, #c16b81 50%, #f3be91 100%)',
+			'photo-dusk': 'linear-gradient(135deg, #3c3468 0%, #8e67a8 52%, #e49bb6 100%)'
 		},
 		borderRadius: {
 			lg: 'var(--radius)',

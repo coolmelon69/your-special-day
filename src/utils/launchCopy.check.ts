@@ -95,7 +95,7 @@ test("9 the launch page's link is just Cafés", () => {
 });
 test("10 the launch page's example greets any occasion", () => {
   none(/Happy birthday, love/i);
-  has("src/components/landing/HeroKeepsakeStage.tsx", "Our day together.");
+  has("src/components/landing/PhoneMock.tsx", "Our day together.");
 });
 test("11 no photo-lab jargon under the gallery", () => {
   none(/Photo finishing|Order 01|\} exp\b|\} printed\b/i);
