@@ -10,13 +10,12 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { authEmailError, signUpStep } from "./signUpStep.ts";
 
 type Result = { user: unknown; session: unknown; error: { message?: string; code?: string; status?: number } | null };
 type Step = { kind: "signed-in" } | { kind: "check-email" | "error"; message: string };
-const step = async (r: Partial<Result>, email = "ana@example.com"): Promise<Step> => {
-  const m = (await import("./signUpStep.ts")) as unknown as { signUpStep: (r: Result, email: string) => Step };
-  return m.signUpStep({ user: null, session: null, error: null, ...r }, email);
-};
+const step = async (r: Partial<Result>, email = "ana@example.com"): Promise<Step> =>
+  signUpStep({ user: null, session: null, error: null, ...r }, email);
 const text = (s: Step) => ("message" in s ? s.message : "");
 
 const strip = (f: string) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
@@ -87,6 +86,14 @@ const cases: Array<[string, () => Promise<void> | void]> = [
   }],
   ["screen readers hear the message", () => {
     assert.match(strip("src/components/AuthForm.tsx"), /role="status"[\s\S]{0,300}\{successMessage\}/);
+  }],
+  ["a reset email uses the same friendly limit copy as sign-up", async () => {
+    const reset = form.slice(form.indexOf("const handleForgotPassword"), form.indexOf("const handleRegister"));
+    assert.match(reset, /authEmailError\(/);
+    assert.doesNotMatch(reset, /result\.error\.message/);
+    const mapped = authEmailError({ message: "email rate limit exceeded", code: "over_email_send_rate_limit" }, "Failed to send reset email. Please try again.");
+    assert.doesNotMatch(mapped, /rate limit/i);
+    assert.match(mapped, /hour/);
   }],
 ];
 

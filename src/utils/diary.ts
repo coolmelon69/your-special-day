@@ -594,7 +594,7 @@ export const toggleReaction = async (entryId: string, emoji: ReactionKey): Promi
  * needed, and that saves the extra profile read `currentScope` would do.
  *
  * An UPDATE, never an upsert: `profiles` has NOT NULL columns with no defaults
- * (display_name, birthday, trainer_name, avatar_id), so inserting a bare row
+ * (display_name, trainer_name, avatar_id), so inserting a bare row
  * here would fail. A user without a profile row hasn't finished onboarding.
  */
 export const markDiarySeen = async (): Promise<void> => {

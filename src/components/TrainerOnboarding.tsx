@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Check, Sparkles } from "lucide-react";
 import { DisplayHeading, Eyebrow } from "@/components/editorial";
 import PokeSprite from "@/components/PokeSprite";
 import { AVATAR_PRESETS, TEAMS, avatarFor, teamFor, trainerIdFor } from "@/utils/trainerCard";
+import { birthdayAllowed } from "@/utils/birthday";
 import { cn } from "@/lib/utils";
 
 export interface TrainerOnboardingData {
@@ -70,7 +71,7 @@ const TrainerOnboarding = ({ onSubmit, isSubmitting, userId, error }: TrainerOnb
 
   const stepValid: Record<Step, boolean> = {
     name: displayName.trim().length > 0,
-    birthday: birthday.length > 0 && birthday <= today,
+    birthday: birthdayAllowed(birthday, today),
     nickname: trainerName.trim().length > 0,
     buddy: true,
     team: true,
@@ -171,11 +172,14 @@ const TrainerOnboarding = ({ onSubmit, isSubmitting, userId, error }: TrainerOnb
                   eyebrow="One more thing"
                   title={
                     <>
-                      When's your <em>birthday</em>?
+                      When's your <em>birthday</em>? (optional)
                     </>
                   }
-                  hint="It's saved with your trainer card. Nothing else in the app uses it yet."
+                  hint="Optional. You can continue without adding it."
                 >
+                  <label htmlFor="birthday" className="mb-2 block text-sm font-medium text-foreground">
+                    Birthday
+                  </label>
                   <input
                     id="birthday"
                     type="date"
@@ -369,7 +373,7 @@ const TrainerOnboarding = ({ onSubmit, isSubmitting, userId, error }: TrainerOnb
                 )
               ) : (
                 <>
-                  Next
+                  {step === "birthday" && !birthday ? "Skip" : "Next"}
                   <ArrowRight className="h-4 w-4" aria-hidden />
                 </>
               )}

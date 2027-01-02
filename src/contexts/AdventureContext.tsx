@@ -8,6 +8,7 @@ import { accountOnDevice, checkCurrentUser, onAuthStateChange } from "@/utils/au
 import type { User as SupabaseUser } from "@supabase/supabase-js";
 import { deletePhotoFromStorage } from "@/utils/photoUpload";
 import { loadProfileResult, createProfile, saveProfile, buySku, buyItem, redeemItem, type BuyItemResult, type Profile } from "@/utils/profile";
+import { storedBirthday } from "@/utils/birthday";
 import { loadCoupleResult, type Couple } from "@/utils/couples";
 import type { AdminAccount } from "@/utils/adminAccess";
 import { rollDrop, type Drop } from "@/utils/pokeItems";
@@ -1187,6 +1188,7 @@ export const AdventureProvider = ({ children }: { children: ReactNode }) => {
       const newProfile: Profile = {
         userId: user.id,
         ...data,
+        birthday: storedBirthday(data.birthday),
         photoUrl: null,
         createdAt: null,
         coupleId: null,

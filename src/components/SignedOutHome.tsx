@@ -9,14 +9,20 @@ import { WRAPPED_TEMPLATE_DEFAULTS, MOCK_STATS } from "@/components/wrapped/copy
 import { useAuthForm, type AuthTab } from "@/hooks/useAuthForm";
 import { cn } from "@/lib/utils";
 
-/** A placeholder until the headline is settled. The last word is shown in rose italic. */
-const HEADLINE = ["Plan dates together, without the group chat", "chaos."] as const;
+/** Swap these two lines together. The last word of the headline is rose italic. */
+const SIGNED_OUT_HERO = {
+  headline: "Plan dates together, without the group chat chaos.",
+  subline: "Date apa hari ni? Plan sama2, simpan kenangan sama2.",
+} as const;
 
 const STEPS = [
   { icon: Users, title: "Connect with your partner", text: "Share one plan between the two of you." },
-  { icon: MapPin, title: "Pick your stops", text: "Add the places you want to go, in order." },
-  { icon: Ticket, title: "Check in at each stop to unlock surprise coupons", text: "Arrive, collect the stamp, and a coupon can open." },
+  { icon: MapPin, title: "Pick your stops", text: "Build your day: pick cafés and add stops." },
+  { icon: Ticket, title: "Check in, unlock coupons", text: "Arrive, collect the stamp, and a coupon can open." },
 ];
+
+const headlineLead = SIGNED_OUT_HERO.headline.slice(0, SIGNED_OUT_HERO.headline.lastIndexOf(" "));
+const headlineLast = SIGNED_OUT_HERO.headline.slice(headlineLead.length + 1);
 
 const WRAP = "mx-auto w-full max-w-[1200px] px-4 min-[360px]:px-6 md:px-10";
 const HEADING = "display font-serif font-semibold tracking-tight text-foreground";
@@ -27,10 +33,10 @@ const Hero = () => (
   <section className={cn(WRAP, "grid items-center gap-7 pt-6 md:pt-12 min-[1100px]:grid-cols-[1.05fr_0.95fr] min-[1100px]:gap-12")}>
     <div>
       <h1 className={cn(HEADING, "text-[40px] leading-[0.98] min-[360px]:text-[46px] md:text-[60px] min-[1100px]:text-[74px]")}>
-        {HEADLINE[0]} <em>{HEADLINE[1]}</em>
+        {headlineLead} <em>{headlineLast}</em>
       </h1>
       <p lang="ms" className="mt-3.5 text-base text-foreground md:mt-5 md:text-lg">
-        Date apa hari ni? Plan sama2, simpan kenangan sama2.
+        {SIGNED_OUT_HERO.subline}
       </p>
       <div className="mt-[22px] flex flex-col items-center gap-1 md:mt-7 md:flex-row md:gap-5">
         <Link

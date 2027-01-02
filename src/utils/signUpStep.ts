@@ -23,19 +23,23 @@ export type SignUpStep = { kind: "signed-in" } | { kind: "check-email" | "error"
 
 const FAILED = "We couldn't create your account. Please try again.";
 
-const errorMessage = ({ message = "", code }: NonNullable<SignUpAnswer["error"]>): string => {
+/** Sign-up and password-reset emails share Supabase's send limits. */
+export const authEmailError = (
+  { message = "", code }: { message?: string; code?: string },
+  fallback: string,
+): string => {
   // Asked twice within the minute. Supabase uses the same code for this one.
   const wait = /after (\d+) seconds?/i.exec(message);
   if (wait) return `Please wait ${wait[1]} seconds, then try again.`;
   // The project has sent all the emails it may for now.
   if (code === "over_email_send_rate_limit" || /email rate limit/i.test(message)) {
-    return "We can't send any more sign-up emails right now. Please try again in about an hour.";
+    return "We can't send any more emails right now. Please try again in about an hour.";
   }
-  return message || FAILED;
+  return message || fallback;
 };
 
 export const signUpStep = ({ user, session, error }: SignUpAnswer, email: string): SignUpStep => {
-  if (error) return { kind: "error", message: errorMessage(error) };
+  if (error) return { kind: "error", message: authEmailError(error, FAILED) };
   if (!user) return { kind: "error", message: FAILED };
   if (session) return { kind: "signed-in" };
   return {
