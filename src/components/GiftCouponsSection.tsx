@@ -10,6 +10,8 @@ import { NotReady } from "./StopsNotReady";
 import SampleNote from "./SampleNote";
 import { DisplayHeading } from "@/components/editorial";
 import { cn } from "@/lib/utils";
+import { deviceStore } from "@/utils/guestProgress";
+import { markDevice } from "@/utils/startHere";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { useHeroCopy } from "@/hooks/useHeroCopy";
 import { HERO_DEFAULTS } from "@/utils/heroCopy";
@@ -336,6 +338,8 @@ const GiftCouponsSection = ({ itineraryState }: GiftCouponsSectionProps) => {
     setRedeemError(null);
     setSelectedCoupon(coupon);
     setIsModalOpen(true);
+    // Ticks "Pull your unlocked coupon" on the home page's Start here.
+    if (user && isCouponUnlocked(coupon)) markDevice(deviceStore(), user.id, { couponOpened: true });
   };
 
   const handleRedeem = async (id: number): Promise<boolean> => {

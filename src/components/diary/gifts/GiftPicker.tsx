@@ -25,7 +25,7 @@ const GiftPicker = ({ value, onChange, coins, isLinked }: GiftPickerProps) => {
       <div data-testid="gift-picker">
         <p className={LABEL}>Add a gift (optional)</p>
         <p className="mt-2 font-sans text-sm leading-relaxed text-muted-foreground">
-          <Link to="/trainer-card" className="tap-44 font-semibold text-rose underline underline-offset-4">
+          <Link to="/partner" className="tap-44 font-semibold text-rose underline underline-offset-4">
             Link your partner to send a gift
           </Link>
           . This page saves either way.

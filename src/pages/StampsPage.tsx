@@ -12,6 +12,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useLocation } from "react-router-dom";
 import StampCollectionSection from "@/components/StampCollectionSection";
+import EmptyStops from "@/components/EmptyStops";
+import LocationNotice from "@/components/LocationNotice";
 import SampleNote from "@/components/SampleNote";
 import StopsNotReady from "@/components/StopsNotReady";
 import Footer from "@/components/Footer";
@@ -323,6 +325,7 @@ const StampsPage = () => {
   const completedStamps = itineraryState.filter((i) => i.isPast).length;
   const totalStamps = itineraryState.length;
   const nextStop = itineraryState.find((i) => !i.isPast);
+  const nothingYet = user !== null && stopsReady && totalStamps === 0;
 
   return (
     <>
@@ -333,6 +336,13 @@ const StampsPage = () => {
 
       <main className="overflow-x-hidden pt-16 md:pt-20">
         <OfflineSyncPill />
+        {nothingYet ? (
+          <EmptyStops />
+        ) : (
+        <>
+        <div className="container px-6">
+          <LocationNotice className="mt-6 max-w-xl" />
+        </div>
         {/* Editorial hero */}
         <section className="py-14 md:py-24">
           <div className="container px-6 grid lg:grid-cols-[1.05fr_1fr] gap-12 lg:gap-20 items-center">
@@ -449,6 +459,8 @@ const StampsPage = () => {
             onStampClick={handleStampClick}
             sprites={sprites}
           />
+        )}
+        </>
         )}
 
         {/* Pixel Modal */}

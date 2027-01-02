@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowRight, CheckSquare, Gift } from "lucide-react";
+import { ArrowRight, CircleDot, Ticket } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Eyebrow, EditorialFigure } from "@/components/editorial";
 import HeroHeading from "@/components/HeroHeading";
@@ -84,7 +84,7 @@ const HeroSection = ({ copy }: HeroSectionProps) => {
               onClick={() => navigate("/stamps")}
               className="inline-flex items-center gap-2 rounded-[10px] px-3 py-3 font-sans font-medium text-muted-foreground transition-gentle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
-              <CheckSquare className="h-4 w-4" />
+              <CircleDot className="h-4 w-4" />
               Stamps
             </button>
 
@@ -92,7 +92,7 @@ const HeroSection = ({ copy }: HeroSectionProps) => {
               onClick={() => navigate("/coupons")}
               className="inline-flex items-center gap-2 rounded-[10px] px-3 py-3 font-sans font-medium text-muted-foreground transition-gentle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             >
-              <Gift className="h-4 w-4" />
+              <Ticket className="h-4 w-4" />
               Coupons
             </button>
           </motion.div>

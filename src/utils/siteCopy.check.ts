@@ -549,7 +549,7 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/pages/MemoryBookPage.tsx",
       before: "Start capturing photos at stamps to build your memory book — every adventure deserves a page.",
-      after: "Take photos at your stamps to start building your memory book.",
+      after: "Add a photo when you check in at a stop, and it goes in your Memory book.",
     },
     {
       file: "src/components/DevelopFilmPanel.tsx",
@@ -596,32 +596,32 @@ const CASES: Record<string, CopyCase[]> = {
     {
       file: "src/components/LinkPartner.tsx",
       before: "Your journeys are shared from here — stamps, coupons, timeline, and photos, all one story now.",
-      after: "From now on you share your stamps, coupons, timeline and photos.",
+      after: "From now on you share your stops, stamps, coupons, diary and photos.",
     },
     {
       file: "src/components/LinkPartner.tsx",
       before: "journey — their stamps, coupons, timeline and photos become yours too, and every one from here on is shared.",
-      after: "journey. Their stamps, coupons, timeline and photos become yours too, and all new ones are shared.",
+      after: "day. Their stops, stamps, coupons, diary and photos become yours too, and new ones are shared.",
     },
     {
       file: "src/components/LinkPartner.tsx",
       before: "Your bag, coins, and trainer card stay personal — you each remain a distinct trainer.",
-      after: "Your bag, coins and trainer card stay personal. You're still two separate trainers.",
+      after: "Your bag, coins and trainer card stay yours. You're still two separate trainers.",
     },
     {
       file: "src/components/LinkPartner.tsx",
       before: "not merged — and the link is permanent, so there's no undo for this one.",
-      after: "Anything you set up or collected on your own is deleted: stops, stamps, coupons, photos and cafés. The link is permanent, so you can't undo it.",
+      after: "Linking is permanent. Anything you set up or collected on your own is deleted when you join: stops, stamps, coupons, photos and cafés.",
     },
     {
       file: "src/components/LinkPartner.tsx",
       before: "enter it below to join their world.",
-      after: "enter it below to join them.",
+      after: "Your partner sends it to you. It has six letters and numbers.",
     },
     {
       file: "src/components/LinkPartner.tsx",
       before: "Enter the code they generated to share one journey from here on.",
-      after: "Enter your partner's code to start sharing one journey.",
+      after: "To keep yours, send them your code instead.",
     },
     {
       file: "src/utils/couples.ts",

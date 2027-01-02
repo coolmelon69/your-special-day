@@ -20,6 +20,8 @@ import { useAdventure } from "@/contexts/AdventureContext";
 import { useCustomWrappedSlides } from "@/hooks/useCustomWrappedSlides";
 import { useWrappedTemplateCopy } from "@/hooks/useWrappedTemplateCopy";
 import { FALLBACK_SOUNDTRACK_SRC } from "@/utils/wrappedSoundtrack";
+import { deviceStore } from "@/utils/guestProgress";
+import { markDevice } from "@/utils/startHere";
 import { resolveWrappedAudioSrc } from "@/utils/wrappedAudio";
 
 /** Long enough for the contact sheet to drift past at a readable pace. */
@@ -51,6 +53,13 @@ const WrappedPage = () => {
       cancelled = true;
     };
   }, [copy, copyReady]);
+
+  // Ticks the last step of Start here, once there's a day to play back.
+  const userId = useAdventure().user?.id;
+  const playing = stopsStatus === "ready" && copyReady && audioReady;
+  useEffect(() => {
+    if (playing && userId && !stats.isMock) markDevice(deviceStore(), userId, { wrappedOpened: true });
+  }, [playing, userId, stats.isMock]);
 
   // Bumping the key remounts StoryShell, which resets it to slide one.
   const [runKey, setRunKey] = useState(0);

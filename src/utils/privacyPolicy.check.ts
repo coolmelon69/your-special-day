@@ -97,6 +97,10 @@ const cases: Array<[string, () => void]> = [
     assert.match(section("who-sees"), /partner/);
     assert.match(section("who-sees"), /run(s|ning)? (this|the) site/);
   }],
+  ["it says that an invite code shows its maker's first name, before anyone links", () => {
+    assert.match(section("who-sees"), /invite code can see your first name/);
+  }],
+  ["it says the phone remembers the setup steps", () => assert.match(section("device"), /setup steps/)],
   ["it says where the data is kept", () => assert.match(section("where"), /Mumbai, India/)],
   ["what happens to shared memories matches the rule the server uses", () => {
     const del = section("deleting");

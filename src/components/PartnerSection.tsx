@@ -1,51 +1,34 @@
-import { useEffect, useState } from "react";
-import { Heart } from "lucide-react";
-import LinkPartner from "@/components/LinkPartner";
-import InviteCode from "@/components/InviteCode";
+import { ArrowRight, Heart } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { PartnerChoices } from "@/components/PartnerSetup";
 import { useAdventure } from "@/contexts/AdventureContext";
-import { loadCoupleTeams } from "@/utils/couples";
+import { usePartnerName } from "@/hooks/usePartnerName";
+import { linkedSince } from "@/utils/linkedSince";
 
 /** On the profile: who you're linked with, or both ways to get linked. */
 const PartnerSection = () => {
-  const { adminAccount, couple, isLinked, refreshCouple } = useAdventure();
-  const [partnerName, setPartnerName] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isLinked) return;
-    let cancelled = false;
-    void loadCoupleTeams().then((team) => {
-      if (!cancelled) setPartnerName(team?.find((member) => !member.isSelf)?.displayName ?? null);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [isLinked]);
+  const { adminAccount, couple, isLinked } = useAdventure();
+  const navigate = useNavigate();
+  const partnerName = usePartnerName();
 
   // Until the couple is read, "not linked" would be a guess.
   if (!adminAccount.checked) return null;
-
-  if (isLinked) {
-    const since = couple?.linkedAt
-      ? new Date(couple.linkedAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })
-      : null;
-    return (
-      <div className="rounded-2xl border border-border bg-card p-6">
-        <p className="flex items-center gap-2 font-medium text-foreground">
-          <Heart className="h-4 w-4 shrink-0 text-rose" aria-hidden />
-          {partnerName ? `Linked with ${partnerName}` : "Linked with your partner"}
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {since ? `Since ${since}. ` : ""}You share stamps, coupons, photos and the timeline.
-        </p>
-      </div>
-    );
-  }
+  if (!isLinked) return <PartnerChoices onPick={(way) => navigate(`/partner?do=${way}`)} />;
 
   return (
-    <div className="space-y-4">
-      <InviteCode />
-      <LinkPartner variant="settings" onLinked={refreshCouple} />
-    </div>
+    <Link
+      to="/partner"
+      className="flex items-center gap-4 rounded-2xl border border-border bg-card p-6 transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 font-medium text-foreground">
+          <Heart className="h-4 w-4 shrink-0 text-rose" aria-hidden />
+          {partnerName ? `Linked with ${partnerName}` : "Linked with your partner"}
+        </span>
+        <span className="mt-1 block text-sm text-quiet">{linkedSince(couple?.linkedAt)}You share stamps, coupons, photos and the timeline.</span>
+      </span>
+      <ArrowRight className="h-[18px] w-[18px] shrink-0 text-primary" aria-hidden />
+    </Link>
   );
 };
 

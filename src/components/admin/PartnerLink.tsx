@@ -184,8 +184,8 @@ const PartnerLink = () => {
       )}
       {loadState === "ready" && !linked && (
         <LinkPartner
-          variant="settings"
-          className="rounded-none border-0 border-t"
+          as="h2"
+          className="border-t border-border p-4 sm:p-6"
           onLinked={() => {
             forgetLastStops(deviceStore());
             window.location.reload();

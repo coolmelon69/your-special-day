@@ -9,6 +9,7 @@ import PokeCoin from "@/components/PokeCoin";
 import TrainerCard, { type BadgeSlot, type FavouritePlace } from "@/components/TrainerCard";
 import BagTab from "@/components/BagTab";
 import ShopTab from "@/components/ShopTab";
+import ProfileDetailsForm from "@/components/ProfileDetailsForm";
 import PartnerSection from "@/components/PartnerSection";
 import { useAdventure } from "@/contexts/AdventureContext";
 import { useAllCafePlaces } from "@/hooks/useCafes";
@@ -419,6 +420,7 @@ const TrainerCardPage = () => {
                             onPhotoSelected={handlePhoto}
                             isSaving={isSavingPhoto}
                           />
+                          <ProfileDetailsForm profile={profile} />
                           <PartnerSection />
                         </div>
                       )}

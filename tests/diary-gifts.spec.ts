@@ -208,6 +208,7 @@ test("6 with no partner yet there's nothing to buy, only a way to link one", asy
   const { sent } = await open(page, { linked: false, entries: [] });
   await write(page);
   await expect(page.getByTestId("gift-picker")).toContainText("Link your partner to send a gift");
+  await expect(page.getByTestId("gift-picker").getByRole("link", { name: "Link your partner to send a gift" })).toHaveAttribute("href", "/partner");
   await expect(page.getByTestId("gift-picker").getByRole("button", { name: /coins/ })).toHaveCount(0);
   await toLastStep(page);
   await page.getByTestId("diary-submit").click();

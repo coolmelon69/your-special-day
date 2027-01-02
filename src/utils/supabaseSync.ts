@@ -1,5 +1,6 @@
 import { supabase, isSupabaseAvailable } from "./supabaseClient";
 import { accountOnDevice, getCurrentSession, getCurrentUser } from "./auth";
+import { forgetSharedReads, shareInFlight } from "./shareInFlight";
 import type { ItineraryItem } from "@/components/TimelineSection";
 import type { Photo } from "@/components/TimelineSection";
 import type { CustomStamp, CustomCoupon, AdminSettings } from "@/types/admin";
@@ -1208,6 +1209,7 @@ const saveSiteSwitch = async (column: "site_lock_enabled" | "crystal_ball_enable
     .update({ [column]: on, last_modified: now, updated_at: now })
     .eq("id", "global")
     .select("*");
+  forgetSharedReads();
   if (error) console.error(`Error saving ${column}:`, error);
   return !error && data?.[0]?.[column] === on;
 };
@@ -1222,11 +1224,9 @@ export const loadGlobalAdminSettings = async (): Promise<(HiddenDefaults & { sit
   }
 
   try {
-    const { data, error } = await supabase
-      .from("global_admin_settings")
-      .select("*")
-      .eq("id", "global")
-      .maybeSingle();
+    const { data, error } = await shareInFlight("site-settings", async () =>
+      supabase!.from("global_admin_settings").select("*").eq("id", "global").maybeSingle(),
+    );
 
     if (error) {
       console.error("Error loading global admin settings:", error);
@@ -1261,8 +1261,11 @@ export const loadCoupleSettings = async (): Promise<{ ok: true; row: CoupleSetti
     // The saved session, not a round trip: on a weak signal a signed-in couple
     // must not look signed out.
     // One that ran out and can't be renewed yet isn't signed out either.
-    if (!(await getCurrentSession())) return accountOnDevice() ? { ok: false } : { ok: true, row: null };
-    const { data, error } = await supabase.rpc("my_couple_settings");
+    const session = await getCurrentSession();
+    if (!session) return accountOnDevice() ? { ok: false } : { ok: true, row: null };
+    const { data, error } = await shareInFlight(`couple-settings:${session.user.id}`, async () =>
+      supabase!.rpc("my_couple_settings"),
+    );
     if (error) {
       console.error("Error loading the couple's settings:", error);
       return { ok: false };
@@ -1283,6 +1286,7 @@ export const saveCoupleSettings = async (changes: Partial<CoupleSettings>): Prom
     const { error } = await supabase
       .from("couple_settings")
       .upsert({ owner_id: user.id, ...coupleSettingsColumns(changes), updated_at: new Date().toISOString() }, { onConflict: "owner_id" });
+    forgetSharedReads();
     if (error) console.error("Error saving the couple's settings:", error);
     return !error;
   } catch (error) {
