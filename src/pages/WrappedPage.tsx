@@ -29,7 +29,7 @@ const GALLERY_DURATION_MS = 12000;
 
 const WrappedPage = () => {
   const navigate = useNavigate();
-  const { stopsStatus, user } = useAdventure();
+  const { stopsStatus } = useAdventure();
   const stats = useWrappedStats(useSpentCouponCount());
   const customSlides = useCustomWrappedSlides();
   const { copy, ready: copyReady } = useWrappedTemplateCopy();
@@ -54,9 +54,9 @@ const WrappedPage = () => {
     };
   }, [copy, copyReady]);
 
-  const playing = stopsStatus === "ready" && copyReady && audioReady;
   // Ticks the last step of Start here, once there's a day to play back.
-  const userId = user?.id;
+  const userId = useAdventure().user?.id;
+  const playing = stopsStatus === "ready" && copyReady && audioReady;
   useEffect(() => {
     if (playing && userId && !stats.isMock) markDevice(deviceStore(), userId, { wrappedOpened: true });
   }, [playing, userId, stats.isMock]);
@@ -110,7 +110,7 @@ const WrappedPage = () => {
         <title>{`Your ${stats.year ? `${stats.year} ` : ""}Wrapped - Your Special Day`}</title>
       </Helmet>
       {/* The story starts playing by itself, so it waits for its numbers. */}
-      {playing ? (
+      {stopsStatus === "ready" && copyReady && audioReady ? (
         <StoryShell
           key={runKey}
           slides={slides}
