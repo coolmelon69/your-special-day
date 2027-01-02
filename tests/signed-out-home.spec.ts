@@ -27,7 +27,7 @@ async function open(page: Page, { signedIn = false, siteLock = false, wrongPassw
   const sent: { to: string; body: Record<string, unknown> }[] = [];
   const problems: string[] = [];
   page.on("console", (message) => {
-    // Google's fonts are out of reach in a test run; that isn't the page's doing.
+    // Google's fonts can be out of reach in a test run; that isn't the page's doing.
     if (["error", "warning"].includes(message.type()) && !/fonts\.g|ERR_|React Router Future/.test(message.text() + message.location().url)) problems.push(message.text());
   });
   page.on("pageerror", (error) => problems.push(error.message));
@@ -67,6 +67,8 @@ async function open(page: Page, { signedIn = false, siteLock = false, wrongPassw
   });
   await page.goto(path);
   await page.locator("h1, main:not([aria-busy])").first().waitFor();
+  // The page is laid out again when its fonts arrive, so measure it after that.
+  await page.waitForFunction(() => document.fonts.status === "loaded" && [...document.fonts].some((font) => font.status === "loaded"), null, { timeout: 4000 }).catch(() => undefined);
   return { sent, problems };
 }
 
@@ -136,6 +138,13 @@ for (const [name, viewport] of Object.entries({ phone: PHONE, desktop: DESKTOP }
       await page.goBack();
       await settled(page);
       expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      // On a short screen the card can go all the way up, and must stop below the bar.
+      await page.setViewportSize({ width: viewport.width, height: 450 });
+      await page.getByRole("link", { name: "Get started" }).click();
+      await settled(page);
+      const top = (await account(page).boundingBox())!.y - bar.height;
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(top).toBeLessThan(30);
     });
 
     test("Log in, in the bar and in the hero, opens the login form on the page", async ({ page }) => {
@@ -147,6 +156,8 @@ for (const [name, viewport] of Object.entries({ phone: PHONE, desktop: DESKTOP }
         await logIn.click();
         await settled(page);
         await expect(account(page).getByRole("heading", { name: "Welcome back" })).toBeFocused();
+        await expect(account(page).getByRole("heading", { name: "Welcome back" })).toBeInViewport();
+        await expect(account(page).getByLabel("Password", { exact: true })).toBeInViewport();
         await expect(page.getByRole("dialog")).toHaveCount(0);
         await account(page).getByRole("button", { name: "Sign up" }).click();
         await expect(account(page).getByRole("heading", { name: "Plan your next date." })).toBeVisible();
@@ -171,7 +182,7 @@ for (const [name, viewport] of Object.entries({ phone: PHONE, desktop: DESKTOP }
       expect(problems).toEqual([]);
       const pictures = page.getByTestId("collage").locator("img");
       expect(await pictures.count()).toBeGreaterThanOrEqual(2);
-      for (const picture of await pictures.all())
+      for (const picture of await page.locator("img").all())
         expect(await picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0 && img.hasAttribute("width") && img.hasAttribute("height") && img.hasAttribute("alt"))).toBe(true);
     });
   });
@@ -185,7 +196,9 @@ for (const width of [320, 390, 640, 768, 1280]) {
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
     const bar = page.getByRole("navigation").first();
     const brand = (await bar.getByRole("link", { name: /Your Special Day/ }).boundingBox())!;
+    await expect(bar.getByRole("link", { name: "Log in", exact: true })).toHaveText("Log in", { useInnerText: true });
     const logIn = (await bar.getByRole("link", { name: "Log in", exact: true }).boundingBox())!;
+    expect(logIn.width).toBeGreaterThan(40);
     const menu = (await bar.getByRole("button", { name: "Open menu" }).boundingBox())!;
     expect(brand.x + brand.width).toBeLessThanOrEqual(logIn.x);
     expect(logIn.x + logIn.width).toBeLessThanOrEqual(menu.x);
@@ -203,6 +216,7 @@ test.describe("on a phone", () => {
   test("the headings step down in order: one h1, h2 sections, h3 steps in a numbered list", async ({ page }) => {
     await open(page);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    expect(await page.locator("main :is(h1, h2, h3)").evaluateAll((all) => all.map((h) => h.tagName))).toEqual(["H1", "H2", "H3", "H3", "H3", "H2", "H2"]);
     await expect(page.locator("main ol > li h3")).toHaveText(["Connect with your partner", "Pick your stops", "Check in at each stop to unlock surprise coupons"]);
     await expect(page).toHaveTitle("Your Special Day");
     await expect(page.locator('meta[name="description"]').last()).toHaveAttribute("content", "A date-planning app for couples. Plan your stops together, check in at each one and save your memories.");
@@ -230,8 +244,10 @@ test.describe("on a phone", () => {
   test("the menu still leads everywhere", async ({ page }) => {
     await open(page);
     await page.getByRole("button", { name: "Open menu" }).click();
-    for (const label of ["Home", "Stamps", "Coupons", "Scan QR", "Memory Book", "Cafés"])
-      await expect(page.getByRole("dialog").getByRole("link", { name: label })).toBeVisible();
+    const menu = page.getByRole("dialog");
+    for (const [label, to] of Object.entries({ Home: "/", Stamps: "/stamps", Coupons: "/coupons", "Scan QR": "/scan-qr", "Memory Book": "/memory-book", Diary: "/diary", Cafés: "/cafes" }))
+      await expect(menu.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", to);
+    await expect(menu.getByText("Profile")).toBeVisible();
   });
 
   test("signing up takes an email and one password, then says to check the email", async ({ page }) => {
@@ -279,7 +295,7 @@ test.describe("on a phone", () => {
       await form.locator("form").getByRole("button", { name: "Log in" }).click();
     };
     await fill();
-    await expect(form.getByRole("alert")).toBeVisible();
+    await expect(form.getByRole("alert")).toContainText("Invalid login credentials");
     await page.route("https://stub.supabase.co/auth/v1/token**", (route) => route.fulfill({ json: SESSION }));
     await fill();
     await expect(page.locator("#gallery")).toBeVisible();
@@ -295,20 +311,24 @@ test.describe("on a phone", () => {
     await form.getByRole("button", { name: "Send Reset Link" }).click();
     await expect(form.getByRole("status").first()).toContainText("reset email sent");
     expect(sent.map((call) => call.to)).toEqual(["recover"]);
+    expect(sent[0].body).toMatchObject({ email: "ana@example.com" });
     await form.getByRole("button", { name: "Back to log in" }).click();
     await expect(form.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   });
 
   test("the keyboard reaches everything in reading order, with a visible ring", async ({ page }) => {
     await open(page);
+    // A drop shadow isn't a ring: the look has to change when the keyboard arrives.
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>("a, button, input").forEach((el) => { el.dataset.still = getComputedStyle(el).boxShadow; }));
     const seen: string[] = [];
     for (let i = 0; i < 20; i++) {
       await page.keyboard.press("Tab");
+      await page.waitForTimeout(250);
       const at = await page.evaluate(() => {
         const el = document.activeElement as HTMLElement | null;
         if (!el || el === document.body) return null;
         const look = getComputedStyle(el);
-        return { name: (el.getAttribute("aria-label") || el.innerText || el.getAttribute("type") || "").trim(), ring: look.boxShadow !== "none" || (look.outlineStyle !== "none" && look.outlineWidth !== "0px") };
+        return { name: (el.getAttribute("aria-label") || el.innerText || el.getAttribute("type") || "").trim(), ring: look.boxShadow !== el.dataset.still || (look.outlineStyle !== "none" && look.outlineWidth !== "0px" && !/, 0\)$|transparent/.test(look.outlineColor)) };
       });
       if (!at) break;
       expect(at.ring, `a ring on "${at.name}"`).toBe(true);
@@ -322,37 +342,49 @@ test.describe("on a phone", () => {
 
   test("everything to press is big enough for a thumb", async ({ page }) => {
     await open(page);
-    const small = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("nav a, nav button, main a, main button, main input, footer a")]
-      .filter((el) => el.getClientRects().length)
-      // A link inside a sentence is as tall as its line.
-      .filter((el) => getComputedStyle(el).display !== "inline")
-      .map((el) => { const grown = getComputedStyle(el, "::after"); return { name: el.innerText || el.getAttribute("aria-label") || el.id, w: Math.max(el.offsetWidth, parseFloat(grown.minWidth) || 0), h: Math.max(el.offsetHeight, parseFloat(grown.minHeight) || 0) }; })
-      .filter(({ w, h }) => w < 44 || h < 44));
-    expect(small).toEqual([]);
+    for (const state of ["sign up", "log in", "forgot password"]) {
+      if (state !== "sign up") await account(page).getByRole("button", { name: state === "log in" ? "Log in" : "Forgot password?" }).click();
+      const small = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("nav a, nav button, main a, main button, main input, footer a")]
+        .filter((el) => el.getClientRects().length)
+        // A link inside a sentence is as tall as its line.
+        .filter((el) => getComputedStyle(el).display !== "inline")
+        .map((el) => { const grown = getComputedStyle(el, "::after"); return { name: el.innerText || el.getAttribute("aria-label") || el.id, w: Math.max(el.offsetWidth, parseFloat(grown.minWidth) || 0), h: Math.max(el.offsetHeight, parseFloat(grown.minHeight) || 0) }; })
+        .filter(({ w, h }) => w < 44 || h < 44));
+      expect(small, state).toEqual([]);
+    }
   });
 
   test("small writing has enough contrast", async ({ page }) => {
-    await open(page);
-    const faint = await page.evaluate(() => {
-      const numbers = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number);
-      const light = (color: string) => {
-        const [r, g, b] = numbers(color).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      };
-      const behind = (el: Element | null): string => {
-        for (; el; el = el.parentElement) { const color = getComputedStyle(el).backgroundColor, [, , , a = 1] = numbers(color); if (a > 0.85) return color; }
-        return "rgb(255, 255, 255)";
-      };
-      return [...document.querySelectorAll<HTMLElement>("#root *")]
-        .filter((el) => el.getClientRects().length && [...el.childNodes].some((node) => node.nodeType === 3 && /[\p{L}\p{N}]/u.test(node.textContent!)))
-        .map((el) => {
-          const look = getComputedStyle(el), a = light(look.color), b = light(behind(el));
-          const size = parseFloat(look.fontSize), large = size >= 24 || (size >= 18.66 && Number(look.fontWeight) >= 700);
-          return { text: el.textContent!.slice(0, 40), ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), need: large ? 3 : 4.5 };
-        })
-        .filter(({ ratio, need }) => ratio < need);
-    });
-    expect(faint).toEqual([]);
+    await open(page, { wrongPassword: true });
+    for (const state of ["sign up", "error"]) {
+      if (state === "error") {
+        await account(page).getByRole("button", { name: "Log in" }).click();
+        await account(page).getByLabel("Email").fill("ana@example.com");
+        await account(page).getByLabel("Password", { exact: true }).fill("secret1");
+        await account(page).locator("form").getByRole("button", { name: "Log in" }).click();
+        await expect(account(page).getByRole("alert")).toBeVisible();
+      }
+      const faint = await page.evaluate(() => {
+        const numbers = (color: string) => (color.match(/[\d.]+/g) ?? []).map(Number);
+        const light = (color: string) => {
+          const [r, g, b] = numbers(color).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; });
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const behind = (el: Element | null): string => {
+          for (; el; el = el.parentElement) { const color = getComputedStyle(el).backgroundColor, [, , , a = 1] = numbers(color); if (a > 0.85) return color; }
+          return "rgb(255, 255, 255)";
+        };
+        return [...document.querySelectorAll<HTMLElement>("#root *")]
+          .filter((el) => el.getClientRects().length && [...el.childNodes].some((node) => node.nodeType === 3 && /[\p{L}\p{N}]/u.test(node.textContent!)))
+          .map((el) => {
+            const look = getComputedStyle(el), a = light(look.color), b = light(behind(el));
+            const size = parseFloat(look.fontSize), large = size >= 24 || (size >= 18.66 && Number(look.fontWeight) >= 700);
+            return { text: el.textContent!.slice(0, 40), ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), need: large ? 3 : 4.5 };
+          })
+          .filter(({ ratio, need }) => ratio < need);
+      });
+      expect(faint, state).toEqual([]);
+    }
   });
 
   test("with reduced motion, Get started jumps at once", async ({ page }) => {
@@ -402,6 +434,7 @@ test.describe("on a phone", () => {
     await open(page, { signedIn: true });
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Plan your day together");
     await expect(page.locator("#gallery")).toContainText("Your photos");
+    await expect(page.locator("#gallery").getByRole("button", { name: /Turn frame 01 over/ })).toContainText("Breakfast Quest");
     await expect(page.getByRole("link", { name: "Open Camera" })).toBeVisible();
     await expect(page.locator("footer")).toContainText("keep it in one place");
     expect(await page.evaluate(() => (window as unknown as { flashed?: boolean }).flashed)).toBeUndefined();
