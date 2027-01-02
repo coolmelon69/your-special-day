@@ -67,14 +67,14 @@ const cases: Array<[string, () => Promise<void> | void]> = [
   }],
 
   ["nothing in the app uses the old shared ranks", () => assert.deepEqual(using(/from\("trainer_card_config"\)/), [])],
-  ["the only things saved for the whole site are the lock and the crystal ball", () => {
+  ["the only things saved for the whole site are the lock, the crystal ball and Wrapped", () => {
     assert.deepEqual(using(/from\("global_admin_settings"\)/), ["src/utils/supabaseSync.ts"]);
     const sync = code("src/utils/supabaseSync.ts");
     const writes = [...sync.matchAll(/from\("global_admin_settings"\)\s*\.(upsert|insert|update|delete)\(([\s\S]*?)\)\s*\./g)];
     assert.equal(writes.length, 1, "expected exactly one write to the whole-site row");
     assert.equal(writes[0][1], "update");
     assert.match(writes[0][2], /^\{ \[column\]: on, last_modified: now, updated_at: now \}$/);
-    assert.match(sync, /\(column: "site_lock_enabled" \| "crystal_ball_enabled", on: boolean\)/);
+    assert.match(sync, /\(column: "site_lock_enabled" \| "crystal_ball_enabled" \| "wrapped_enabled" \| "wrapped_custom_audio_enabled", on: boolean\)/);
   }],
   ["stamps, coupons, ranks and diary cards don't ask who owns the site", () => {
     for (const f of ["StampsManager", "CouponsManager", "TrainerLevelsManager", "postcards/PostcardsManager", "PartnerSettings"])

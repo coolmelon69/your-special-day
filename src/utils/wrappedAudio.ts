@@ -1,6 +1,8 @@
 import { supabase, isSupabaseAvailable } from "@/utils/supabaseClient";
 import { audioExtensionFor, checkAudioBytes, checkAudioFile } from "@/utils/audioUploadGuard";
 import { FALLBACK_SOUNDTRACK_SRC, customSoundtrackPath, isFlatCoupleAudioPath, soundtrackAudioSrc, soundtrackChoiceFromCopy } from "@/utils/wrappedSoundtrack";
+import { customAudioAllowed, playedSoundtrackId } from "@/utils/wrappedSite";
+import { loadGlobalAdminSettings } from "@/utils/supabaseSync";
 import type { WrappedTemplateCopy } from "@/types/admin";
 
 export const COUPLE_AUDIO_BUCKET = "couple-wrapped-audio";
@@ -14,10 +16,12 @@ export const signCoupleAudio = async (path: string): Promise<string | null> => {
 };
 
 export const resolveWrappedAudioSrc = async (copy: WrappedTemplateCopy): Promise<string | undefined> => {
-  const choice = soundtrackChoiceFromCopy(copy);
+  const customAudioOn = customAudioAllowed((await loadGlobalAdminSettings())?.wrappedCustomAudioEnabled);
+  const played = { ...copy, soundtrack: playedSoundtrackId(copy, customAudioOn) };
+  const choice = soundtrackChoiceFromCopy(played);
   if (choice.id === "none") return undefined;
   if (choice.id !== "custom") return soundtrackAudioSrc(choice.id);
-  const path = customSoundtrackPath(copy);
+  const path = customSoundtrackPath(played);
   if (!path) return FALLBACK_SOUNDTRACK_SRC;
   return (await signCoupleAudio(path)) ?? FALLBACK_SOUNDTRACK_SRC;
 };

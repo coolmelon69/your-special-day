@@ -9,12 +9,15 @@ import Footer from "@/components/Footer";
 import { useCrystalBall } from "@/hooks/useCrystalBall";
 import StartHereCard from "@/components/StartHereCard";
 import { useHeroWords } from "@/hooks/useHeroCopy";
+import { useWrappedSite } from "@/hooks/useWrappedSite";
 import { heroDescription, heroPageTitle } from "@/utils/heroCopy";
+import { wrappedShows } from "@/utils/wrappedSite";
 
 const HomePage = () => {
   const words = useHeroWords();
   const heroCopy = words.copy;
   const showCrystalBall = useCrystalBall();
+  const { wrappedOn } = useWrappedSite();
 
   return (
     <>
@@ -27,7 +30,7 @@ const HomePage = () => {
         <StartHereCard words={words} />
         <HeroSection copy={heroCopy} />
         <GallerySection />
-        <WrappedTeaserCard />
+        {wrappedShows(wrappedOn) && wrappedOn && <WrappedTeaserCard />}
         {showCrystalBall && <FortuneTellerSection />}
         <Footer />
         <Link 
