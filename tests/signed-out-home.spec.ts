@@ -217,7 +217,7 @@ test.describe("on a phone", () => {
     await open(page);
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     expect(await page.locator("main :is(h1, h2, h3)").evaluateAll((all) => all.map((h) => h.tagName))).toEqual(["H1", "H2", "H3", "H3", "H3", "H2", "H2"]);
-    await expect(page.locator("main ol > li h3")).toHaveText(["Connect with your partner", "Pick your stops", "Check in at each stop to unlock surprise coupons"]);
+    await expect(page.locator("main ol > li h3")).toHaveText(["Connect with your partner", "Pick your stops", "Check in, unlock coupons"]);
     await expect(page).toHaveTitle("Your Special Day");
     await expect(page.locator('meta[name="description"]').last()).toHaveAttribute("content", "A date-planning app for couples. Plan your stops together, check in at each one and save your memories.");
   });

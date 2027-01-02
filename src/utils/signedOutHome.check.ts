@@ -35,6 +35,12 @@ const cases: Array<[string, () => void]> = [
   }],
   ["no step promises a vibe picker or a plan made for them", () => {
     assert.doesNotMatch(read(HOME), /\bvibe|get a plan/i);
+    assert.match(read(HOME), /Pick your stops/);
+    assert.match(read(HOME), /pick cafés and add stops/);
+  }],
+  ["the headline and Malay line sit in one constant", () => {
+    assert.match(read(HOME), /SIGNED_OUT_HERO/);
+    assert.equal(read(HOME).match(/Date apa hari ni/g)?.length, 1);
   }],
   ["one password box: no confirm field anywhere a person signs up", () => {
     for (const file of ["src/components/AuthModal.tsx", "src/components/AuthForm.tsx", "src/hooks/useAuthForm.ts"])

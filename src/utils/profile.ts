@@ -6,6 +6,7 @@ import type { Rarity } from "@/utils/pokeItems";
 import { parseItems, type OwnedItem } from "@/utils/bagItems";
 import type { ProfileRead } from "@/utils/profileLoad";
 import { getSignedPhotoUrl } from "./signedPhoto";
+import { storedBirthday } from "./birthday";
 
 export { qtyOf, type OwnedItem } from "@/utils/bagItems";
 
@@ -16,7 +17,7 @@ const PHOTO_BUCKET = "stamp-photos";
 export interface Profile {
   userId: string;
   displayName: string;
-  birthday: string; // ISO date, "YYYY-MM-DD"
+  birthday: string | null; // ISO date, "YYYY-MM-DD", or null when skipped
   trainerName: string;
   avatarId: string;
   /** TeamId from `trainerCard.ts`. Null for profiles created before teams existed. */
@@ -79,7 +80,7 @@ export const loadProfileResult = async (userId: string): Promise<ProfileRead<Pro
       profile: {
         userId: data.user_id,
         displayName: data.display_name,
-        birthday: data.birthday,
+        birthday: storedBirthday(data.birthday),
         trainerName: data.trainer_name,
         avatarId: data.avatar_id,
         teamId: data.team_id ?? null,
@@ -122,7 +123,7 @@ export const createProfile = async (profile: Profile): Promise<"created" | "exis
     const { error } = await supabase.from("profiles").insert({
       user_id: profile.userId,
       display_name: profile.displayName,
-      birthday: profile.birthday,
+      birthday: storedBirthday(profile.birthday),
       trainer_name: profile.trainerName,
       avatar_id: profile.avatarId,
       team_id: profile.teamId,
@@ -157,7 +158,7 @@ export const saveProfile = async (profile: Profile): Promise<boolean> => {
     const { error } = await supabase.from("profiles").upsert({
       user_id: profile.userId,
       display_name: profile.displayName,
-      birthday: profile.birthday,
+      birthday: storedBirthday(profile.birthday),
       trainer_name: profile.trainerName,
       avatar_id: profile.avatarId,
       team_id: profile.teamId,

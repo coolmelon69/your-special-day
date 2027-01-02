@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { signUp, signIn, resetPassword, resendConfirmation, type SignUpResult, type SignInResult } from "@/utils/auth";
-import { signUpStep } from "@/utils/signUpStep";
+import { authEmailError, signUpStep } from "@/utils/signUpStep";
 
 export type AuthTab = "login" | "register" | "forgot-password";
 
@@ -80,7 +80,7 @@ export const useAuthForm = (initialTab: AuthTab, onSignedIn?: () => void) => {
       const result = await resetPassword(email.trim());
 
       if (result.error) {
-        setError(result.error.message || "Failed to send reset email. Please try again.");
+        setError(authEmailError(result.error, "Failed to send reset email. Please try again."));
       } else {
         setSuccessMessage("Password reset email sent! Check your inbox for instructions.");
         setEmail("");
