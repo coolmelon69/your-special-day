@@ -17,7 +17,7 @@ const EditorialIntroBand = () => (
         Photos from a date day tend to sit in a camera roll and get forgotten. Plan the stops, hide a few surprises, and keep the day in{" "}
         <em className="italic text-rose">one place</em> you can open later.
       </p>
-      <div className="mt-8 grid grid-cols-1 gap-5 border-t border-[#d9d0e4] pt-6 md:mt-12 md:grid-cols-3 md:gap-6 md:pt-9">
+      <div className="mt-8 grid grid-cols-1 gap-5 border-t border-launch-line pt-6 md:mt-12 md:grid-cols-3 md:gap-6 md:pt-9">
         {STATS.map((stat, index) => (
           <StatBlock
             key={stat.label}

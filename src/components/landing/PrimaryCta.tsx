@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Magnetic } from "@/components/editorial/Magnetic";
-import { PRIMARY_CTA } from "./links";
+import { PRIMARY_CTA } from "./styles";
 import { cn } from "@/lib/utils";
 
 interface PrimaryCtaProps {

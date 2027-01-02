@@ -19,21 +19,22 @@ const code = files.map(read).join("\n");
 
 const cases: Array<[string, () => void | Promise<void>]> = [
   // --- 2. Loading ----------------------------------------------------------
-  ["2 no page's code is in the first file", () => {
-    const first = ["src/App.tsx", "src/main.tsx", "src/lazyPages.ts"].filter(existsSync).map(read).join("\n");
+  ["2 what every visitor downloads first holds no page and no app", () => {
+    const first = ["src/App.tsx", "src/main.tsx", "src/components/lazyPage.tsx"].map(read).join("\n");
     assert.deepEqual([...first.matchAll(/^import .* from "(?:@|\.)\/pages\/.*$/gm)].map((m) => m[0]), []);
-    for (const heavy of ["AdventureContext", "NavigationBar", "supabaseClient", "Arrival"]) {
+    for (const heavy of ["AdventureContext", "NavigationBar", "supabaseClient", "Arrival", "SiteGate"]) {
       assert.ok(!new RegExp(`from "[^"]*${heavy}"`).test(first), `${heavy} is still loaded for every visitor`);
     }
   }],
-  ["2 every page file is opened from the list of pages", () => {
-    const list = read("src/lazyPages.ts");
-    for (const name of readdirSync("src/pages").filter((f) => /\.tsx$/.test(f))) {
-      const page = name.replace(".tsx", "");
-      // The password screen is part of the gate, so it's there the moment the lock is on.
-      if (page === "LockscreenPage") assert.match(read("src/SiteGate.tsx"), /import LockscreenPage/);
-      else assert.ok(list.includes(`import("@/pages/${page}")`), page);
+  ["2 the launch page and the app are fetched apart", () => {
+    const app = read("src/App.tsx");
+    for (const file of ["./SiteGate", "./pages/LandingPage", "./pages/PrivacyPage", "./pages/DeleteAccountPage", "./pages/SiteLockPage"]) {
+      assert.ok(app.includes(`lazyPage(() => import("${file}"))`), file);
     }
+  }],
+  ["2 the app's own pages stay together, so they open with no signal", () => {
+    assert.ok(!/import\(/.test(read("src/SiteGate.tsx")));
+    assert.match(read("src/SiteGate.tsx"), /import StampsPage from/);
   }],
 
   // --- 3. Shared links -----------------------------------------------------

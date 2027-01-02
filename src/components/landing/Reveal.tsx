@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { EDITORIAL_EASE } from "./links";
+import { EDITORIAL_EASE } from "./styles";
 
 interface RevealProps {
   children: React.ReactNode;

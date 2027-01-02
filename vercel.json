@@ -1,5 +1,17 @@
 {
+  "redirects": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "launch-special-day.vercel.app" }],
+      "destination": "/launch",
+      "permanent": false
+    }
+  ],
   "rewrites": [
+    {
+      "source": "/launch",
+      "destination": "/launch.html"
+    },
     {
       "source": "/(.*)",
       "destination": "/index.html"

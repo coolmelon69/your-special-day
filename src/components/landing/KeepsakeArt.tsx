@@ -1,3 +1,7 @@
+/** The launch page's little drawings. They own their colours, the way a picture does. */
+
+const STAMP_INK = "#c94f8d";
+
 export const FilmPhotoSvg = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 180 136" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true">
     <defs>
@@ -45,23 +49,23 @@ export const RubberStampSvg = ({ size = 134 }: { size?: number }) => (
       <path id="landing-top-arc" d="M 23,67 A 44,44 0 1,1 111,67" />
       <path id="landing-bot-arc" d="M 19,69 A 48,48 0 0,0 115,69" />
     </defs>
-    <circle cx="67" cy="67" r="60" fill="none" stroke="#d8649e" strokeWidth="2" strokeOpacity="0.88" />
-    <circle cx="67" cy="67" r="54" fill="none" stroke="#d8649e" strokeWidth="1" strokeDasharray="3 2.5" strokeOpacity="0.72" />
-    <circle cx="67" cy="67" r="35" fill="none" stroke="#d8649e" strokeWidth="1" strokeOpacity="0.55" />
-    <text fill="#d8649e" fontFamily="DM Mono, monospace" fontSize="8.2" fontWeight="500" letterSpacing="1.8">
+    <circle cx="67" cy="67" r="60" fill="none" stroke="hsl(var(--rose))" strokeWidth="2" strokeOpacity="0.88" />
+    <circle cx="67" cy="67" r="54" fill="none" stroke="hsl(var(--rose))" strokeWidth="1" strokeDasharray="3 2.5" strokeOpacity="0.72" />
+    <circle cx="67" cy="67" r="35" fill="none" stroke="hsl(var(--rose))" strokeWidth="1" strokeOpacity="0.55" />
+    <text fill="hsl(var(--rose))" fontFamily="DM Mono, monospace" fontSize="8.2" fontWeight="500" letterSpacing="1.8">
       <textPath href="#landing-top-arc" startOffset="50%" textAnchor="middle">
         GPS VERIFIED
       </textPath>
     </text>
-    <text fill="#d8649e" fontFamily="DM Mono, monospace" fontSize="7.6" fontWeight="500" letterSpacing="1.2">
+    <text fill="hsl(var(--rose))" fontFamily="DM Mono, monospace" fontSize="7.6" fontWeight="500" letterSpacing="1.2">
       <textPath href="#landing-bot-arc" startOffset="50%" textAnchor="middle">
         1:04 PM · Nº 03
       </textPath>
     </text>
-    <text x="67" y="63" textAnchor="middle" fill="#c94f8d" fontFamily="Cormorant Garamond, serif" fontSize="14.5" fontWeight="700" fontStyle="italic">
+    <text x="67" y="63" textAnchor="middle" fill={STAMP_INK} fontFamily="Cormorant Garamond, serif" fontSize="14.5" fontWeight="700" fontStyle="italic">
       Kopi
     </text>
-    <text x="67" y="77" textAnchor="middle" fill="#c94f8d" fontFamily="Cormorant Garamond, serif" fontSize="14.5" fontWeight="700" fontStyle="italic">
+    <text x="67" y="77" textAnchor="middle" fill={STAMP_INK} fontFamily="Cormorant Garamond, serif" fontSize="14.5" fontWeight="700" fontStyle="italic">
       Break
     </text>
   </svg>
@@ -69,12 +73,12 @@ export const RubberStampSvg = ({ size = 134 }: { size?: number }) => (
 
 export const MiniStampSvg = () => (
   <svg viewBox="0 0 96 96" width="84" height="84" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <circle cx="48" cy="48" r="42" fill="none" stroke="#d8649e" strokeWidth="1.8" />
-    <circle cx="48" cy="48" r="36" fill="none" stroke="#d8649e" strokeWidth="1" strokeDasharray="2.5 2" />
-    <text x="48" y="43" textAnchor="middle" fill="#b4467d" fontFamily="DM Mono, monospace" fontSize="7.5" letterSpacing="1.2">
+    <circle cx="48" cy="48" r="42" fill="none" stroke="hsl(var(--rose))" strokeWidth="1.8" />
+    <circle cx="48" cy="48" r="36" fill="none" stroke="hsl(var(--rose))" strokeWidth="1" strokeDasharray="2.5 2" />
+    <text x="48" y="43" textAnchor="middle" className="fill-launch-rose" fontFamily="DM Mono, monospace" fontSize="7.5" letterSpacing="1.2">
       GPS VERIFIED
     </text>
-    <text x="48" y="57" textAnchor="middle" fill="#c94f8d" fontFamily="Cormorant Garamond, serif" fontSize="13" fontWeight="700" fontStyle="italic">
+    <text x="48" y="57" textAnchor="middle" fill={STAMP_INK} fontFamily="Cormorant Garamond, serif" fontSize="13" fontWeight="700" fontStyle="italic">
       Stamped ✓
     </text>
   </svg>
@@ -82,15 +86,15 @@ export const MiniStampSvg = () => (
 
 export const QrMark = () => (
   <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <rect x="2" y="2" width="10" height="10" rx="2" stroke="#9053c6" strokeWidth="2" />
-    <rect x="5" y="5" width="4" height="4" fill="#9053c6" />
-    <rect x="24" y="2" width="10" height="10" rx="2" stroke="#9053c6" strokeWidth="2" />
-    <rect x="27" y="5" width="4" height="4" fill="#9053c6" />
-    <rect x="2" y="24" width="10" height="10" rx="2" stroke="#9053c6" strokeWidth="2" />
-    <rect x="5" y="27" width="4" height="4" fill="#9053c6" />
-    <rect x="16" y="16" width="5" height="5" fill="#d8649e" />
-    <rect x="24" y="24" width="10" height="4" fill="#9053c6" />
-    <rect x="24" y="30" width="4" height="4" fill="#9053c6" />
+    <rect x="2" y="2" width="10" height="10" rx="2" stroke="hsl(var(--primary))" strokeWidth="2" />
+    <rect x="5" y="5" width="4" height="4" fill="hsl(var(--primary))" />
+    <rect x="24" y="2" width="10" height="10" rx="2" stroke="hsl(var(--primary))" strokeWidth="2" />
+    <rect x="27" y="5" width="4" height="4" fill="hsl(var(--primary))" />
+    <rect x="2" y="24" width="10" height="10" rx="2" stroke="hsl(var(--primary))" strokeWidth="2" />
+    <rect x="5" y="27" width="4" height="4" fill="hsl(var(--primary))" />
+    <rect x="16" y="16" width="5" height="5" fill="hsl(var(--rose))" />
+    <rect x="24" y="24" width="10" height="4" fill="hsl(var(--primary))" />
+    <rect x="24" y="30" width="4" height="4" fill="hsl(var(--primary))" />
   </svg>
 );
 
@@ -103,4 +107,22 @@ export const Tape = ({ className }: { className?: string }) => (
         "polygon(0 8%, 7% 0, 16% 8%, 28% 1%, 42% 9%, 57% 2%, 72% 8%, 86% 1%, 100% 7%, 100% 93%, 88% 100%, 74% 92%, 59% 99%, 44% 92%, 29% 99%, 15% 92%, 0 95%)",
     }}
   />
+);
+
+/** The day's route across the receipt. */
+export const RouteSvg = () => (
+  <svg viewBox="0 0 180 34" width="160" height="34" aria-hidden="true">
+    <path d="M8 26 C38 6, 62 28, 92 14 S144 4, 172 18" fill="none" className="stroke-primary" strokeWidth="2.2" strokeLinecap="round" />
+    <circle cx="8" cy="26" r="4" className="fill-rose" />
+    <circle cx="92" cy="14" r="3.5" className="fill-primary" />
+    <circle cx="172" cy="18" r="4" className="fill-rose" />
+  </svg>
+);
+
+export const MiniRouteSvg = () => (
+  <svg viewBox="0 0 64 40" width="64" height="40" aria-hidden="true">
+    <path d="M6 32 Q22 8 36 22 T58 8" fill="none" className="stroke-primary" strokeWidth="2" strokeLinecap="round" />
+    <circle cx="6" cy="32" r="3" className="fill-rose" />
+    <circle cx="58" cy="8" r="3" className="fill-primary" />
+  </svg>
 );
