@@ -14,6 +14,9 @@ import { DEFAULT_REWARDS } from "./coinRewardKeys.ts";
 
 const sql = readFileSync("sql/per-couple-coins/2026-12-28-per-couple-coins.sql", "utf8");
 const standard = Object.fromEntries([...sql.matchAll(/^\s*\(null, '(\w+)', (\d+)\)/gm)].map(([, key, n]) => [key, Number(n)]));
+// The diary page's row came later, and was given to every shop at once.
+const pageSql = readFileSync("sql/diary-gifts/2027-01-02-diary-gifts.sql", "utf8");
+standard.page = Number(/'page', (\d+) from public\.coin_rewards/.exec(pageSql)?.[1]);
 assert.deepEqual(standard, DEFAULT_REWARDS, "the standard amounts drifted between coinRewardKeys.ts and the database");
 assert.doesNotMatch(sql, /is_pair_owner\(\)/, "being any couple's owner must never be enough to change amounts");
 
