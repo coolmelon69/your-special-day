@@ -55,7 +55,8 @@ test("5 the gallery never captions a photo with its stop's filing name", async (
   await stub(page, { signedIn: true, hold: { match: /stamps_progress|custom_stamps|admin_settings\?/, until: stops.wait } });
   await page.goto("/");
   const gallery = page.locator("#gallery");
-  await gallery.scrollIntoViewIfNeeded();
+  // The page is drawn again once the account has been read.
+  await expect(() => gallery.scrollIntoViewIfNeeded({ timeout: 1000 })).toPass();
   await expect(gallery.getByRole("button", { name: /Turn frame 01 over/ })).toBeVisible();
   await expect(gallery).not.toContainText("9:00 AM-");
   stops.open();
@@ -66,7 +67,7 @@ test("11 the gallery's envelope counts the photos in plain words", async ({ page
   await stub(page, { signedIn: true });
   await page.goto("/");
   const envelope = page.locator("#gallery .album-back.mx-auto");
-  await envelope.scrollIntoViewIfNeeded();
+  await expect(() => envelope.scrollIntoViewIfNeeded({ timeout: 1000 })).toPass();
   await expect(envelope).toContainText("Your photos");
   await expect(envelope).toContainText("1 photo");
   await expect(envelope).not.toContainText(/exp|printed|order/i);
@@ -103,7 +104,7 @@ for (const width of [390, 1440]) {
       await stub(page);
       await page.goto("/memory-book");
       await page.getByRole("button", { name: "Log in or create an account" }).click();
-      await expect(page.getByPlaceholder("your@email.com")).toBeVisible();
+      await expect(page.getByRole("dialog").getByLabel("Email")).toBeVisible();
       await noOverflow(page);
     });
 

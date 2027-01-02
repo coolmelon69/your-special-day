@@ -20,8 +20,8 @@ const step = async (r: Partial<Result>, email = "ana@example.com"): Promise<Step
 const text = (s: Step) => ("message" in s ? s.message : "");
 
 const strip = (f: string) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "");
-const modal = strip("src/components/AuthModal.tsx");
-const register = modal.slice(modal.indexOf("const handleRegister"), modal.indexOf("const handleLogin"));
+const form = strip("src/hooks/useAuthForm.ts");
+const register = form.slice(form.indexOf("const handleRegister"), form.indexOf("const handleLogin"));
 const auth = strip("src/utils/auth.ts");
 
 const NEW = { id: "1", identities: [{ id: "x" }] };
@@ -83,10 +83,10 @@ const cases: Array<[string, () => Promise<void> | void]> = [
     assert.match(register, /kind === "check-email"/);
     assert.doesNotMatch(register, /else if \(result\.user\)/);
     const checkEmail = register.slice(register.indexOf('kind === "check-email"'), register.indexOf("else {", register.indexOf('kind === "check-email"')));
-    assert.doesNotMatch(checkEmail, /onClose|onSuccess/);
+    assert.doesNotMatch(checkEmail, /onSignedIn/);
   }],
   ["screen readers hear the message", () => {
-    assert.match(modal, /role="status"[\s\S]{0,300}\{successMessage\}/);
+    assert.match(strip("src/components/AuthForm.tsx"), /role="status"[\s\S]{0,300}\{successMessage\}/);
   }],
 ];
 

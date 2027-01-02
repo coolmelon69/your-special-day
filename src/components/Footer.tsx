@@ -9,9 +9,29 @@ const LINKS = [
   { to: "/privacy", label: "Privacy" },
 ];
 
-/** On every page, for every couple, so it names the site and nobody in it. */
-const Footer = () => {
+/** On every page, for every couple, so it names the site and nobody in it.
+ *  `compact` is for the visitor's homepage, which has said the rest already. */
+const Footer = ({ compact = false }: { compact?: boolean }) => {
   const year = new Date().getFullYear();
+
+  if (compact) {
+    return (
+      <footer className="mx-auto flex w-full max-w-[1200px] flex-col items-center gap-2 px-6 py-7 font-mono text-xs text-quiet md:flex-row md:justify-between md:px-10">
+        <p>{year} · Your Special Day</p>
+        <nav aria-label="Footer" className="flex gap-6">
+          {LINKS.filter(({ to }) => to === "/cafes" || to === "/privacy").map(({ to, label }) => (
+            <Link
+              key={to}
+              to={to}
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </footer>
+    );
+  }
 
   return (
     <footer className="border-t border-border bg-accent/30">

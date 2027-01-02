@@ -129,7 +129,7 @@ const cases: Array<[string, () => void]> = [
     assert.match(file("src/App.tsx"), /isAlwaysOpenPath/);
   }],
   ["people can find the policy: footer, sign-up, first-time setup and account menu", () => {
-    for (const f of ["src/components/Footer.tsx", "src/components/AuthModal.tsx", "src/components/TrainerOnboarding.tsx", "src/components/NavigationBar.tsx"])
+    for (const f of ["src/components/Footer.tsx", "src/components/AuthForm.tsx", "src/components/TrainerOnboarding.tsx", "src/components/NavigationBar.tsx"])
       assert.match(file(f), /\/privacy/, f);
   }],
   ["people can find account deletion: account menu and the policy page", () => {
