@@ -67,7 +67,7 @@ test("nothing is asked of the database until someone is signed in", () => {
   assert.equal([...hook.matchAll(/enabled: !!owner/g)].length, 2);
 });
 test("/cafes stays open while the site lock is on", () => {
-  assert.match(readFileSync("src/App.tsx", "utf8"), /location\.pathname === "\/cafes"/);
+  assert.match(readFileSync("src/SiteGate.tsx", "utf8"), /location\.pathname === "\/cafes"/);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

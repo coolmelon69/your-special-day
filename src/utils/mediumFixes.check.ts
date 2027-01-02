@@ -29,7 +29,7 @@ assert.equal(resetKeysChanged(["/a", 1], ["/a"]), true, "a different length coun
 assert.equal(resetKeysChanged([], []), false);
 
 {
-  const app = read("src/App.tsx");
+  const app = read("src/SiteGate.tsx");
   // The nav must sit outside the boundary that guards the pages, so a crashing
   // page leaves the nav on screen.
   const siteContent = app.slice(app.indexOf("const SiteContent"), app.indexOf("const SiteGate"));
